@@ -1294,21 +1294,36 @@ body.learner-shell-active #learner-shell {
   top: 12px;
   left: 12px;
   z-index: 45;
+  width: 44px;
+  height: 44px;
+  padding: 0;
   border: none;
   background: var(--ls-card);
   color: var(--ls-text);
   border-radius: 10px;
-  padding: 8px 12px;
+  font-size: 20px;
   font-weight: 800;
+  line-height: 1;
+  align-items: center;
+  justify-content: center;
   box-shadow: var(--ls-shadow);
   cursor: pointer;
 }
 
 @media (max-width: 860px) {
-  .ls-mobile-toggle { display: block; }
+  .ls-mobile-toggle { display: flex; }
   /* The hamburger floats over the open drawer's header, so keep the wordmark
      clear of it instead of letting the icon sit on top of the title. */
   #learner-sidebar .ls-brand { padding-left: 54px; }
+  /* The hamburger opens and closes the drawer, so the small × in the header is
+     a second, overlapping close button on a phone. One control is enough. */
+  body.ls-sidebar-open #learner-sidebar .ls-sidebar-close { display: none; }
+  /* While the drawer is out, the same button is the way back, so say so. */
+  body.ls-sidebar-open .ls-mobile-toggle {
+    background: var(--ls-accent-soft);
+    color: var(--ls-active-text);
+    box-shadow: 0 0 0 2px rgba(234, 88, 12, 0.25);
+  }
   #learner-sidebar {
     position: fixed;
     left: 0;
