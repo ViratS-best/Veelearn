@@ -1230,7 +1230,9 @@ function initializeApp() {
     }
     if (document.cookie.includes("token=") || authToken || (typeof validateAuthToken === "function" && validateAuthToken())) {
         fetchUserProfile();
-    } else {
+    } else if (document.getElementById("landing-page")) {
+        // Static pages (blog articles, subject pages) load script.js for shared
+        // helpers but have no SPA sections to switch to.
         showLandingPage();
         if (new URLSearchParams(window.location.search).get("auth") === "register") {
             showAuthSection("register");
@@ -2148,6 +2150,10 @@ function setupNavigationListeners() {
 
     if (homeLink) {
         homeLink.addEventListener("click", (e) => {
+            // Static pages (blog, subject pages) also use id="home-link" but do
+            // not contain the SPA sections. Let the anchor navigate normally there.
+            const landing = document.getElementById("landing-page");
+            if (!landing) return;
             e.preventDefault();
             if (currentUser) {
                 showDashboard();

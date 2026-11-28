@@ -7,27 +7,11 @@
   <link rel="icon" type="image/png" href="/VEELEARN.png" loading="lazy">
   <link rel="shortcut icon" href="/VEELEARN.png" loading="lazy">
   <meta name="description"
-    content="Free interactive math learning platform. Master algebra, calculus, geometry, statistics, linear algebra, and differential equations through visual simulations and LaTeX support. Perfect for K-12 and college students." />
-  <title>Math Learning Hub | Free Interactive Math Simulations | Algebra, Calculus, Statistics</title>
-  <!-- Resource Hints for Performance -->
-  <link rel="preload" href="styles.css" as="style">
-  <link rel="preload" href="styles-redesign.css" as="style">
-  <link rel="preload" href="styles-humanized.css" as="style">
-  <link rel="preload" href="script.js" as="script">
-  <link rel="prefetch" href="physics.html">
-  <link rel="prefetch" href="chemistry.html">
-  <link rel="prefetch" href="simulators.html">
-  <link rel="prefetch" href="blog.html">
-  <link rel="prefetch" href="index.html">
-  <link rel="stylesheet" href="styles.css" />
-  <link rel="stylesheet" href="styles-redesign.css" />
-  <link rel="stylesheet" href="styles-humanized.css" />
-  <link rel="stylesheet" href="loading-states.css" />
-  <link rel="stylesheet" href="error-handler.css" />
-  <link rel="stylesheet" href="validation.css" />
-  <link rel="stylesheet" href="keyboard-shortcuts.css" />
-  <link rel="stylesheet" href="luxury-editorial.css" />
-  <meta name="keywords" content="math learning, interactive math simulations, algebra, calculus, geometry, statistics, linear algebra, differential equations, free math education, PhET math, graphing, mathematical notation" />
+    content="AI maths tutor for K-12 and college: a written lesson for every skill, then guided practice with hints until it's mastered. Algebra, geometry, calculus, statistics." />
+  <title>Free Math Practice & AI Tutor — Algebra to Calculus</title>
+  <link rel="preload" href="math-hub.css?v=2" as="style">
+  <link rel="stylesheet" href="math-hub.css?v=2" />
+  <meta name="keywords" content="AI math tutor, math practice, mastery-based math, algebra help, geometry, calculus, statistics, free math help, interactive math practice, K-12 math, college math" />
   <meta name="author" content="Veelearn by Virat" />
   <meta name="robots" content="index, follow" />
   <link rel="canonical" href="https://veelearn.org/math.html" />
@@ -35,25 +19,25 @@
   <!-- Open Graph / Facebook -->
   <meta property="og:type" content="website" />
   <meta property="og:url" content="https://veelearn.org/math.html" />
-  <meta property="og:title" content="Math Learning Hub | Free Interactive Math Simulations" />
-  <meta property="og:description" content="Master algebra, calculus, geometry, statistics, linear algebra, and differential equations through visual simulations and LaTeX support. Perfect for K-12 and college students." />
-  <meta property="og:image" content="https://veelearn.org/VEELEARN.png" />
+  <meta property="og:title" content="Free Math Practice & AI Tutor — Algebra to Calculus" />
+  <meta property="og:description" content="A written lesson for every skill, then guided practice that tracks mastery. Algebra, geometry, calculus and statistics, free for K-12 and college." />
+  <meta property="og:image" content="https://veelearn.org/assets/og-image.png" />
   <meta property="og:site_name" content="Veelearn" />
   <meta property="og:locale" content="en_US" />
   
   <!-- Twitter -->
   <meta name="twitter:card" content="summary_large_image" />
   <meta name="twitter:url" content="https://veelearn.org/math.html" />
-  <meta name="twitter:title" content="Math Learning Hub | Free Interactive Math Simulations" />
-  <meta name="twitter:description" content="Master algebra, calculus, geometry, statistics, linear algebra, and differential equations through visual simulations and LaTeX support." />
-  <meta name="twitter:image" content="https://veelearn.org/VEELEARN.png" />
+  <meta name="twitter:title" content="Free Math Practice & AI Tutor — Algebra to Calculus" />
+  <meta name="twitter:description" content="A written lesson for every skill, then guided practice that tracks mastery. Free for K-12 and college." />
+  <meta name="twitter:image" content="https://veelearn.org/assets/og-image.png" />
   
   <script type="application/ld+json">
 {
   "@context": "https://schema.org",
   "@type": "CollectionPage",
   "name": "Math Learning Hub",
-  "description": "Free interactive math learning platform with simulations for algebra, calculus, geometry, statistics, linear algebra, and differential equations",
+  "description": "Free interactive math learning platform with practice for algebra, calculus, geometry, statistics, linear algebra, and differential equations",
   "url": "https://veelearn.org/math.html",
   "publisher": {
     "@type": "Organization",
@@ -92,7 +76,7 @@
       "name": "What math topics can I learn on Veelearn?",
       "acceptedAnswer": {
         "@type": "Answer",
-        "text": "Veelearn offers comprehensive mathematics education from elementary arithmetic through advanced college-level topics. You can learn algebra (linear equations, quadratics, polynomials, functions), calculus (limits, derivatives, integrals, series, multivariable calculus), geometry (Euclidean geometry, trigonometry, coordinate geometry, proofs), statistics (probability, distributions, hypothesis testing, regression, data analysis), linear algebra (matrices, vectors, transformations, eigenvalues), and differential equations (first-order, second-order, systems, modeling). Each topic includes interactive simulations, step-by-step explanations, practice problems, and real-world applications."
+        "text": "Veelearn offers comprehensive mathematics education from elementary arithmetic through advanced college-level topics. You can learn algebra (linear equations, quadratics, polynomials, functions), calculus (limits, derivatives, integrals, series, multivariable calculus), geometry (Euclidean geometry, trigonometry, coordinate geometry, proofs), statistics (probability, distributions, hypothesis testing, regression, data analysis), linear algebra (matrices, vectors, transformations, eigenvalues), and differential equations (first-order, second-order, systems, modeling). Each topic includes interactive practice, step-by-step explanations, practice problems, and real-world applications."
       }
     },
     {
@@ -100,7 +84,7 @@
       "name": "Is Veelearn completely free for math education?",
       "acceptedAnswer": {
         "@type": "Answer",
-        "text": "Yes, Veelearn is 100% free for all students, educators, and learners worldwide. Our math learning platform provides access to 20+ PhET math simulations, interactive courses, quizzes, and community-created content without any cost, subscriptions, or hidden fees. We are funded by The Hack Foundation as a nonprofit educational initiative because we believe that quality mathematics education should be accessible to everyone regardless of their financial situation or geographic location."
+        "text": "Yes, Veelearn is 100% free for all students, educators, and learners worldwide. Our math learning platform provides access to a written lesson for every skill, interactive courses, quizzes, and community-created content without any cost, subscriptions, or hidden fees. We are funded by The Hack Foundation as a nonprofit educational initiative because we believe that quality mathematics education should be accessible to everyone regardless of their financial situation or geographic location."
       }
     },
     {
@@ -108,7 +92,7 @@
       "name": "How can I overcome math anxiety and build confidence?",
       "acceptedAnswer": {
         "@type": "Answer",
-        "text": "Veelearn is designed specifically to help students overcome math anxiety through interactive, low-stakes learning. Our simulations allow you to experiment with mathematical concepts without fear of making mistakes, as you can always reset and try again. Start with topics you're comfortable with and gradually increase difficulty. Use our visualizations to build intuitive understanding before tackling symbolic manipulation. Practice regularly with our quizzes to build confidence through mastery. Remember that mathematics is a skill that improves with practice, and our platform provides a safe, supportive environment for learning at your own pace."
+        "text": "Veelearn is designed specifically to help students overcome math anxiety through interactive, low-stakes learning. Our practice allow you to experiment with mathematical concepts without fear of making mistakes, as you can always reset and try again. Start with topics you're comfortable with and gradually increase difficulty. Use our visualizations to build intuitive understanding before tackling symbolic manipulation. Practice regularly with our quizzes to build confidence through mastery. Remember that mathematics is a skill that improves with practice, and our platform provides a safe, supportive environment for learning at your own pace."
       }
     },
     {
@@ -124,7 +108,7 @@
       "name": "How can I use Veelearn for standardized test preparation (SAT, ACT, GRE)?",
       "acceptedAnswer": {
         "@type": "Answer",
-        "text": "Veelearn is an excellent resource for standardized test preparation. Our algebra, geometry, statistics, and calculus content directly align with the mathematics sections of major standardized tests. Use our interactive simulations to build conceptual understanding of topics that appear frequently on these exams. Practice with our quizzes to build speed and accuracy. The visual approach helps you remember formulas and understand problem-solving strategies better than memorization alone. Many students find that visual understanding makes test questions more intuitive and less intimidating."
+        "text": "Veelearn is an excellent resource for standardized test preparation. Our algebra, geometry, statistics, and calculus content directly align with the mathematics sections of major standardized tests. Use our interactive practice to build conceptual understanding of topics that appear frequently on these exams. Practice with our quizzes to build speed and accuracy. The visual approach helps you remember formulas and understand problem-solving strategies better than memorization alone. Many students find that visual understanding makes test questions more intuitive and less intimidating."
       }
     },
     {
@@ -132,7 +116,7 @@
       "name": "Can I earn volunteer hours by creating math content on Veelearn?",
       "acceptedAnswer": {
         "@type": "Answer",
-        "text": "Absolutely! Veelearn encourages students to create educational content and earn verified volunteer hours for their contributions. You can create math courses, build custom mathematical simulations using our visual programming engine, write explanations and tutorials, solve and share problem sets, or translate existing content into other languages. Each approved contribution earns volunteer hours that can be used for college applications, scholarship requirements, or community service requirements. This system helps build your portfolio while making mathematics education accessible to more students worldwide."
+        "text": "Absolutely! Veelearn encourages students to create educational content and earn verified volunteer hours for their contributions. You can create math courses, build custom mathematical practice using our visual programming engine, write explanations and tutorials, solve and share problem sets, or translate existing content into other languages. Each approved contribution earns volunteer hours that can be used for college applications, scholarship requirements, or community service requirements. This system helps build your portfolio while making mathematics education accessible to more students worldwide."
       }
     }
   ]
@@ -158,165 +142,166 @@
   ]
 }
 </script>
+  <script src="ai-credit-notice.js?v=5" defer></script>
 </head>
 
 <body>
-  <header>
-    <h1>Veelearn</h1>
-    <nav>
-      <a href="index.html" id="home-link">Home</a>
-      <a href="blog.html" id="blog-link">Blog</a>
-      <a href="math.html" id="math-link" style="color: var(--primary);">Math</a>
-      <a href="simulator-marketplace.html" id="marketplace-link">Marketplace</a>
-    </nav>
+  <header class="hub-head">
+    <div class="hub-wrap">
+      <a class="hub-brand" href="index.html">Veelearn</a>
+      <nav class="hub-nav" aria-label="Main">
+        <a href="index.html">Home</a>
+        <a href="math.html" aria-current="page">Math</a>
+        <a href="physics.html">Physics</a>
+        <a href="chemistry.html">Chemistry</a>
+        <a href="compare.html">Compare</a>
+        <a href="blog.html">Blog</a>
+      </nav>
+      <a class="hub-cta" href="index.html?auth=register&amp;from=math-nav">Start learning free</a>
+    </div>
   </header>
 
   <main>
-    <section id="math-hub" style="padding: 40px 20px;">
-      <div style="max-width: 1200px; margin: 0 auto;">
-        <div style="text-align: center; margin-bottom: 50px;">
-          <h1 style="font-size: 48px; margin-bottom: 16px;">∑ Math Learning Hub</h1>
-          <p style="color: var(--text-muted); font-size: 18px; max-width: 800px; margin: 0 auto; line-height: 1.6;">
-            Master mathematics through interactive visualizations and professional LaTeX support. Explore algebra, calculus, geometry, statistics, linear algebra, and differential equations with hands-on learning designed for K-12 and college students.
-          </p>
-        </div>
+    <section class="math-hero">
+      <div class="hub-wrap">
+        <h1><span class="sigma" aria-hidden="true">&Sigma;</span> Math Learning Hub</h1>
+        <p>Master mathematics through written lessons, worked examples and mastery-tracked practice. Explore algebra, calculus, geometry, statistics, linear algebra and differential equations with hands-on learning designed for K-12 and college students.</p>
+      </div>
+    </section>
 
-        <div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 25px; margin-bottom: 50px;">
-          <div class="topic-card" style="background: var(--bg-card); border: 1px solid var(--border); border-radius: 12px; padding: 30px;">
-            <div style="font-size: 48px; margin-bottom: 16px;">📐</div>
-            <h3 style="margin: 0 0 12px 0; font-size: 22px;">Algebra</h3>
-            <p style="color: var(--text-muted); font-size: 14px; line-height: 1.6;">Linear equations, quadratics, polynomials, factoring, functions, and systems of equations.</p>
-          </div>
-          
-          <div class="topic-card" style="background: var(--bg-card); border: 1px solid var(--border); border-radius: 12px; padding: 30px;">
-            <div style="font-size: 48px; margin-bottom: 16px;">📈</div>
-            <h3 style="margin: 0 0 12px 0; font-size: 22px;">Calculus</h3>
-            <p style="color: var(--text-muted); font-size: 14px; line-height: 1.6;">Limits, derivatives, integrals, series, multivariable calculus, and applications.</p>
-          </div>
-          
-          <div class="topic-card" style="background: var(--bg-card); border: 1px solid var(--border); border-radius: 12px; padding: 30px;">
-            <div style="font-size: 48px; margin-bottom: 16px;">🔷</div>
-            <h3 style="margin: 0 0 12px 0; font-size: 22px;">Geometry</h3>
-            <p style="color: var(--text-muted); font-size: 14px; line-height: 1.6;">Euclidean geometry, trigonometry, coordinate geometry, proofs, and spatial reasoning.</p>
-          </div>
-          
-          <div class="topic-card" style="background: var(--bg-card); border: 1px solid var(--border); border-radius: 12px; padding: 30px;">
-            <div style="font-size: 48px; margin-bottom: 16px;">📊</div>
-            <h3 style="margin: 0 0 12px 0; font-size: 22px;">Statistics</h3>
-            <p style="color: var(--text-muted); font-size: 14px; line-height: 1.6;">Probability, distributions, hypothesis testing, regression, and data analysis.</p>
-          </div>
-          
-          <div class="topic-card" style="background: var(--bg-card); border: 1px solid var(--border); border-radius: 12px; padding: 30px;">
-            <div style="font-size: 48px; margin-bottom: 16px;">🔢</div>
-            <h3 style="margin: 0 0 12px 0; font-size: 22px;">Linear Algebra</h3>
-            <p style="color: var(--text-muted); font-size: 14px; line-height: 1.6;">Matrices, vectors, transformations, eigenvalues, and applications in engineering.</p>
-          </div>
-          
-          <div class="topic-card" style="background: var(--bg-card); border: 1px solid var(--border); border-radius: 12px; padding: 30px;">
-            <div style="font-size: 48px; margin-bottom: 16px;">∫</div>
-            <h3 style="margin: 0 0 12px 0; font-size: 22px;">Differential Equations</h3>
-            <p style="color: var(--text-muted); font-size: 14px; line-height: 1.6;">First-order equations, second-order equations, systems, and modeling real-world phenomena.</p>
-          </div>
-        </div>
+    <section class="hub-section">
+      <div class="hub-wrap topic-grid">
+        <article class="hub-card">
+          <div class="hub-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19h16L12 4z"/><path d="M8.5 14.5h7"/></svg></div>
+          <h2>Algebra</h2>
+          <p>Linear equations, quadratics, polynomials, factoring, functions and systems of equations.</p>
+        </article>
+        <article class="hub-card">
+          <div class="hub-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19V5M4 19h16"/><path d="M7 15l4-5 3 2 5-7"/></svg></div>
+          <h2>Calculus</h2>
+          <p>Limits, derivatives, integrals, series, multivariable calculus and applications.</p>
+        </article>
+        <article class="hub-card">
+          <div class="hub-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l7 9-7 9-7-9z"/><path d="M12 7v10"/></svg></div>
+          <h2>Geometry</h2>
+          <p>Euclidean geometry, trigonometry, coordinate geometry, proofs and spatial reasoning.</p>
+        </article>
+        <article class="hub-card">
+          <div class="hub-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 20V10M12 20V4M19 20v-7"/><path d="M3 20h18"/></svg></div>
+          <h2>Statistics</h2>
+          <p>Probability, distributions, hypothesis testing, regression and data analysis.</p>
+        </article>
+        <article class="hub-card">
+          <div class="hub-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="6" height="6" rx="1"/><rect x="14" y="4" width="6" height="6" rx="1"/><rect x="4" y="14" width="6" height="6" rx="1"/><rect x="14" y="14" width="6" height="6" rx="1"/></svg></div>
+          <h2>Linear Algebra</h2>
+          <p>Matrices, vectors, transformations, eigenvalues and applications in engineering.</p>
+        </article>
+        <article class="hub-card">
+          <div class="hub-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M15 4c-3 0-3 3-3 8s0 8-3 8"/><path d="M9 20h5"/><path d="M15 4h3"/></svg></div>
+          <h2>Differential Equations</h2>
+          <p>First-order equations, second-order equations, systems and modeling real-world phenomena.</p>
+        </article>
+      </div>
+    </section>
 
-        <!-- Related Resources Section -->
-        <div style="margin-bottom: 50px;">
-          <h2 style="margin-bottom: 30px; text-align: center;">Related Resources</h2>
-          <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 20px;">
-            <a href="simulators.html" style="text-decoration: none; background: var(--bg-card); border: 1px solid var(--border); border-radius: 12px; padding: 24px; display: block; transition: all 0.3s ease;">
-              <div style="font-size: 32px; margin-bottom: 12px;">🎮</div>
-              <h3 style="margin: 0 0 8px 0; font-size: 18px; color: var(--text-light);">Math Simulations</h3>
-              <p style="color: var(--text-muted); margin: 0; font-size: 14px;">Explore 20+ interactive math simulations from PhET. Build your own visualizations.</p>
-            </a>
-            <a href="blog.html" style="text-decoration: none; background: var(--bg-card); border: 1px solid var(--border); border-radius: 12px; padding: 24px; display: block; transition: all 0.3s ease;">
-              <div style="font-size: 32px; margin-bottom: 12px;">📝</div>
-              <h3 style="margin: 0 0 8px 0; font-size: 18px; color: var(--text-light);">Math Blog Articles</h3>
-              <p style="color: var(--text-muted); margin: 0; font-size: 14px;">Read in-depth articles about math concepts, career paths, and learning strategies.</p>
-            </a>
-            <a href="for-teachers.html" style="text-decoration: none; background: var(--bg-card); border: 1px solid var(--border); border-radius: 12px; padding: 24px; display: block; transition: all 0.3s ease;">
-              <div style="font-size: 32px; margin-bottom: 12px;">👨‍🏫</div>
-              <h3 style="margin: 0 0 8px 0; font-size: 18px; color: var(--text-light);">For Teachers</h3>
-              <p style="color: var(--text-muted); margin: 0; font-size: 14px;">Learn how to use Veelearn for math instruction. Create courses and track progress.</p>
-            </a>
-            <a href="for-students.html" style="text-decoration: none; background: var(--bg-card); border: 1px solid var(--border); border-radius: 12px; padding: 24px; display: block; transition: all 0.3s ease;">
-              <div style="font-size: 32px; margin-bottom: 12px;">👨‍🎓</div>
-              <h3 style="margin: 0 0 8px 0; font-size: 18px; color: var(--text-light);">For Students</h3>
-              <p style="color: var(--text-muted); margin: 0; font-size: 14px;">Discover how Veelearn helps students master mathematics. Earn volunteer hours creating content.</p>
-            </a>
-            <a href="physics.html" style="text-decoration: none; background: var(--bg-card); border: 1px solid var(--border); border-radius: 12px; padding: 24px; display: block; transition: all 0.3s ease;">
-              <div style="font-size: 32px; margin-bottom: 12px;">⚡</div>
-              <h3 style="margin: 0 0 8px 0; font-size: 18px; color: var(--text-light);">Physics Learning</h3>
-              <p style="color: var(--text-muted); margin: 0; font-size: 14px;">Explore physics with interactive simulations. Master mechanics, electricity, magnetism, and more.</p>
-            </a>
-            <a href="chemistry.html" style="text-decoration: none; background: var(--bg-card); border: 1px solid var(--border); border-radius: 12px; padding: 24px; display: block; transition: all 0.3s ease;">
-              <div style="font-size: 32px; margin-bottom: 12px;">⚗️</div>
-              <h3 style="margin: 0 0 8px 0; font-size: 18px; color: var(--text-light);">Chemistry Learning</h3>
-              <p style="color: var(--text-muted); margin: 0; font-size: 14px;">Explore chemistry with interactive virtual labs. Master atoms, molecules, and reactions.</p>
-            </a>
-          </div>
+    <section class="resources-band">
+      <div class="hub-wrap">
+        <h2 class="band-title">Related Resources</h2>
+        <div class="resource-grid">
+          <a class="hub-card resource-card" href="index.html?auth=register&amp;from=math-resource-tutor">
+            <div class="hub-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.8 4.2L18 9l-4.2 1.8L12 15l-1.8-4.2L6 9l4.2-1.8z"/><path d="M18 15l.9 2.1L21 18l-2.1.9L18 21l-.9-2.1L15 18l2.1-.9z"/></svg></div>
+            <h3>AI Math Tutor</h3>
+            <p>Open a skill and Vee writes the lesson, then coaches you through one question at a time.</p>
+          </a>
+          <a class="hub-card resource-card" href="index.html?auth=register&amp;from=math-resource-lessons">
+            <div class="hub-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v16H6.5A2.5 2.5 0 0 0 4 21.5z"/><path d="M4 21.5V5.5M8 7h8M8 11h6"/></svg></div>
+            <h3>Step-by-Step Lessons</h3>
+            <p>Worked examples and a reusable method for every skill, from first steps to exam level.</p>
+          </a>
+          <a class="hub-card resource-card" href="blog.html">
+            <div class="hub-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 4h14v16H5z"/><path d="M8 8h8M8 12h8M8 16h5"/></svg></div>
+            <h3>Math Blog Articles</h3>
+            <p>In-depth guides on math concepts, exam strategy and learning methods.</p>
+          </a>
+          <a class="hub-card resource-card" href="for-teachers.html">
+            <div class="hub-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h16v11H4z"/><path d="M8 20h8M12 16v4"/><path d="M8 9h5M8 12h7"/></svg></div>
+            <h3>For Teachers</h3>
+            <p>Assign sessions, watch per-student mastery and bring the tutor into your classroom.</p>
+          </a>
+          <a class="hub-card resource-card" href="for-students.html">
+            <div class="hub-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9l9-5 9 5-9 5z"/><path d="M7 11v5c2.5 2.5 7.5 2.5 10 0v-5"/><path d="M21 9v6"/></svg></div>
+            <h3>For Students</h3>
+            <p>See how Veelearn helps students master math and earn volunteer hours creating content.</p>
+          </a>
+          <a class="hub-card resource-card" href="compare.html">
+            <div class="hub-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v16M5 7h14"/><path d="M5 7l-3 6h6zM19 7l-3 6h6z"/></svg></div>
+            <h3>Compare Veelearn</h3>
+            <p>See how a free AI tutor compares with Khan Academy, Brilliant and Aristotle.</p>
+          </a>
         </div>
+      </div>
+    </section>
 
-        <div style="background: linear-gradient(135deg, rgba(102, 126, 234, 0.1), rgba(6, 182, 212, 0.1)); border: 1px solid var(--border); border-radius: 12px; padding: 40px; text-align: center; margin-bottom: 50px;">
-          <h2 style="margin: 0 0 16px 0;">Start Learning Math Today</h2>
-          <p style="color: var(--text-muted); margin: 0 0 24px 0; max-width: 600px; margin-left: auto; margin-right: auto;">
-            Join thousands of students mastering mathematics through interactive visualizations. Create your free account and start solving.
-          </p>
-          <a href="index.html" class="primary-btn" style="display: inline-block; padding: 12px 32px; text-decoration: none;">Get Started Free</a>
-        </div>
+    <section class="hub-wrap">
+      <div class="start-card">
+        <h2>Start Learning Math Today</h2>
+        <span class="start-rule" aria-hidden="true"></span>
+        <p>Join thousands of students mastering mathematics with a written lesson for every skill. Create your free account and start solving.</p>
+        <a class="start-btn" href="index.html?auth=register&amp;from=math-start">Get Started Free</a>
+      </div>
+    </section>
 
-        <!-- FAQ Section -->
-        <div style="margin-bottom: 50px;">
-          <h2 style="margin-bottom: 30px; text-align: center;">Frequently Asked Questions About Math Learning</h2>
-          <div style="display: grid; gap: 20px;">
-            <div class="faq-item" style="background: var(--bg-card); border: 1px solid var(--border); border-radius: 12px; padding: 24px;">
-              <h3 style="margin: 0 0 12px 0; font-size: 18px;">Why is mathematics important to learn?</h3>
-              <p style="color: var(--text-muted); margin: 0; line-height: 1.7;">Mathematics is the foundation of all scientific, technological, and engineering fields. It develops critical thinking, logical reasoning, problem-solving abilities, and analytical skills that are essential for success in virtually every career path. From managing finances to understanding data, from programming computers to designing buildings, mathematical knowledge enables you to understand and shape the world around you. Mathematics also builds mental discipline, improves memory, and enhances your ability to recognize patterns and make logical decisions.</p>
-            </div>
-            
-            <div class="faq-item" style="background: var(--bg-card); border: 1px solid var(--border); border-radius: 12px; padding: 24px;">
-              <h3 style="margin: 0 0 12px 0; font-size: 18px;">How do interactive math visualizations help students learn better?</h3>
-              <p style="color: var(--text-muted); margin: 0; line-height: 1.7;">Interactive math visualizations transform abstract mathematical concepts into concrete, manipulable experiences. Students can see functions graphed in real-time, manipulate geometric shapes to understand properties, observe statistical distributions change as parameters vary, and watch calculus concepts like derivatives and integrals unfold visually. Research shows that visual learning combined with interactive exploration leads to deeper conceptual understanding, better retention, and improved ability to apply mathematical knowledge to new situations compared to static textbook learning alone.</p>
-            </div>
-            
-            <div class="faq-item" style="background: var(--bg-card); border: 1px solid var(--border); border-radius: 12px; padding: 24px;">
-              <h3 style="margin: 0 0 12px 0; font-size: 18px;">What math topics can I learn on Veelearn?</h3>
-              <p style="color: var(--text-muted); margin: 0; line-height: 1.7;">Veelearn offers comprehensive mathematics education from elementary arithmetic through advanced college-level topics. You can learn algebra (linear equations, quadratics, polynomials, functions), calculus (limits, derivatives, integrals, series, multivariable calculus), geometry (Euclidean geometry, trigonometry, coordinate geometry, proofs), statistics (probability, distributions, hypothesis testing, regression, data analysis), linear algebra (matrices, vectors, transformations, eigenvalues), and differential equations (first-order, second-order, systems, modeling). Each topic includes interactive simulations, step-by-step explanations, practice problems, and real-world applications.</p>
-            </div>
-            
-            <div class="faq-item" style="background: var(--bg-card); border: 1px solid var(--border); border-radius: 12px; padding: 24px;">
-              <h3 style="margin: 0 0 12px 0; font-size: 18px;">Is Veelearn completely free for math education?</h3>
-              <p style="color: var(--text-muted); margin: 0; line-height: 1.7;">Yes, Veelearn is 100% free for all students, educators, and learners worldwide. Our math learning platform provides access to 20+ PhET math simulations, interactive courses, quizzes, and community-created content without any cost, subscriptions, or hidden fees. We are funded by The Hack Foundation as a nonprofit educational initiative because we believe that quality mathematics education should be accessible to everyone regardless of their financial situation or geographic location.</p>
-            </div>
-            
-            <div class="faq-item" style="background: var(--bg-card); border: 1px solid var(--border); border-radius: 12px; padding: 24px;">
-              <h3 style="margin: 0 0 12px 0; font-size: 18px;">How can I overcome math anxiety and build confidence?</h3>
-              <p style="color: var(--text-muted); margin: 0; line-height: 1.7;">Veelearn is designed specifically to help students overcome math anxiety through interactive, low-stakes learning. Our simulations allow you to experiment with mathematical concepts without fear of making mistakes, as you can always reset and try again. Start with topics you're comfortable with and gradually increase difficulty. Use our visualizations to build intuitive understanding before tackling symbolic manipulation. Practice regularly with our quizzes to build confidence through mastery. Remember that mathematics is a skill that improves with practice, and our platform provides a safe, supportive environment for learning at your own pace.</p>
-            </div>
-            
-            <div class="faq-item" style="background: var(--bg-card); border: 1px solid var(--border); border-radius: 12px; padding: 24px;">
-              <h3 style="margin: 0 0 12px 0; font-size: 18px;">What is LaTeX and how does Veelearn support mathematical notation?</h3>
-              <p style="color: var(--text-muted); margin: 0; line-height: 1.7;">LaTeX is a professional typesetting system used in mathematics, science, and engineering to format complex mathematical equations and formulas beautifully and precisely. Veelearn includes full LaTeX support throughout our platform, allowing you to see properly formatted mathematical notation in courses, create your own content with professional equations, and learn to read and write standard mathematical notation. This prepares you for college-level STEM courses where LaTeX is the standard for mathematical communication.</p>
-            </div>
-            
-            <div class="faq-item" style="background: var(--bg-card); border: 1px solid var(--border); border-radius: 12px; padding: 24px;">
-              <h3 style="margin: 0 0 12px 0; font-size: 18px;">How can I use Veelearn for standardized test preparation (SAT, ACT, GRE)?</h3>
-              <p style="color: var(--text-muted); margin: 0; line-height: 1.7;">Veelearn is an excellent resource for standardized test preparation. Our algebra, geometry, statistics, and calculus content directly align with the mathematics sections of major standardized tests. Use our interactive simulations to build conceptual understanding of topics that appear frequently on these exams. Practice with our quizzes to build speed and accuracy. The visual approach helps you remember formulas and understand problem-solving strategies better than memorization alone. Many students find that visual understanding makes test questions more intuitive and less intimidating.</p>
-            </div>
-            
-            <div class="faq-item" style="background: var(--bg-card); border: 1px solid var(--border); border-radius: 12px; padding: 24px;">
-              <h3 style="margin: 0 0 12px 0; font-size: 18px;">Can I earn volunteer hours by creating math content on Veelearn?</h3>
-              <p style="color: var(--text-muted); margin: 0; line-height: 1.7;">Absolutely! Veelearn encourages students to create educational content and earn verified volunteer hours for their contributions. You can create math courses, build custom mathematical simulations using our visual programming engine, write explanations and tutorials, solve and share problem sets, or translate existing content into other languages. Each approved contribution earns volunteer hours that can be used for college applications, scholarship requirements, or community service requirements. This system helps build your portfolio while making mathematics education accessible to more students worldwide.</p>
-            </div>
-          </div>
-        </div>
+    <section class="hub-wrap faq-section">
+      <h2>Frequently Asked Questions About Math Learning</h2>
+      <div class="hub-faq">
+        <details>
+          <summary>Why is mathematics important to learn?</summary>
+          <p>Mathematics is the foundation of science, technology and engineering. It builds logical reasoning and problem-solving skills that matter in almost every career, from managing finances to understanding data and designing systems.</p>
+        </details>
+        <details>
+          <summary>How does Veelearn teach a math skill?</summary>
+          <p>Every skill opens with a written lesson: the idea, a method you can reuse, worked examples and the mistakes to avoid. Then Vee asks one question at a time, gives a specific hint when you are stuck, and updates mastery as you go.</p>
+        </details>
+        <details>
+          <summary>What math topics can I learn on Veelearn?</summary>
+          <p>Algebra, calculus, geometry, statistics, linear algebra and differential equations, from elementary arithmetic through college-level material. Each topic includes lessons, worked examples, practice and real-world applications.</p>
+        </details>
+        <details>
+          <summary>Is Veelearn completely free for math education?</summary>
+          <p>Yes. Veelearn is 100% free for students, educators and learners worldwide: no subscriptions, no hidden fees. We are funded by The Hack Foundation as a nonprofit educational initiative.</p>
+        </details>
+        <details>
+          <summary>How can I overcome math anxiety and build confidence?</summary>
+          <p>Start with a skill you are comfortable with and work at your own pace. Vee explains the method before asking you to use it, gives hints instead of judgment, and lets you retry until the idea clicks.</p>
+        </details>
+        <details>
+          <summary>What is LaTeX and how does Veelearn support mathematical notation?</summary>
+          <p>LaTeX is the standard typesetting system for mathematics and science. Veelearn renders proper mathematical notation throughout lessons and practice, so equations stay readable instead of turning into plain text.</p>
+        </details>
+        <details>
+          <summary>How can I use Veelearn for SAT, ACT or GRE preparation?</summary>
+          <p>Our algebra, geometry, statistics and calculus content covers the math these exams test. Use the mastery tracking and exam sprints to focus on the skills that need the most work, then practise at exam pace.</p>
+        </details>
+        <details>
+          <summary>Can I earn volunteer hours by creating math content?</summary>
+          <p>Yes. Students can create math courses, write explanations and build practice sets. Approved contributions earn verified volunteer hours for school requirements, scholarships and college applications.</p>
+        </details>
       </div>
     </section>
   </main>
 
-  <footer>
-    <p>&copy; 2026 Veelearn. A Hack Foundation Project.</p>
+  <footer class="hub-foot">
+    <div class="hub-wrap">
+      <p>&copy; 2026 Veelearn. A Hack Foundation Project.</p>
+      <nav aria-label="Footer">
+        <a href="index.html">Home</a>
+        <a href="math.html">Math</a>
+        <a href="physics.html">Physics</a>
+        <a href="chemistry.html">Chemistry</a>
+        <a href="compare.html">Compare</a>
+        <a href="blog.html">Blog</a>
+      </nav>
+    </div>
   </footer>
-
-  <script src="script.js"></script>
 </body>
 </html>

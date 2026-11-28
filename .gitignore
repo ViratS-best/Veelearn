@@ -59,3 +59,8 @@ manim_grade8/voice/
 
 # Python build cache (tools/build_open_bank.py downloads parquet here)
 .cache/
+
+.seo-tmp/
+.secrets/
+.veelearn/
+.env.seo

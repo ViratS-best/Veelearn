@@ -10,10 +10,10 @@
   <link rel="shortcut icon" href="/VEELEARN.png" loading="lazy">
   <title>Veelearn — Free AI STEM Tutor, Lessons & Practice</title>
   <!-- Resource Hints for Performance -->
-  <link rel="preload" href="styles.css" as="style">
+  <link rel="preload" href="styles.css?v=11" as="style">
   <link rel="preload" href="script.js?v=39" as="script">
   <!-- Heavy marketing pages are loaded on demand (no prefetch storm) -->
-  <link rel="stylesheet" href="styles.css?v=10" />
+  <link rel="stylesheet" href="styles.css?v=11" />
   <link rel="stylesheet" href="styles-redesign.css?v=3" />
   <link rel="stylesheet" href="styles-humanized.css" />
   <link rel="stylesheet" href="styles-learner-shell.css?v=21" />
@@ -33,7 +33,7 @@
     <link rel="stylesheet" href="loading-states.css" />
     <link rel="stylesheet" href="mobile-responsive.css?v=2" />
   </noscript>
-  <meta name="keywords" content="AI STEM tutor, free AI tutor for students, mastery-based learning, personalized STEM lessons, AI math tutor, AI physics tutor, AI chemistry tutor, free STEM practice, interactive simulations, K-12 STEM, college STEM, volunteer hours" />
+  <meta name="keywords" content="AI STEM tutor, free AI tutor for students, mastery-based learning, personalized STEM lessons, AI math tutor, AI physics tutor, AI chemistry tutor, free STEM practice, K-12 STEM, college STEM, volunteer hours" />
   <meta name="author" content="Veelearn by Virat" />
   <meta name="robots" content="index, follow" />
   <link rel="canonical" href="https://veelearn.org/" />
@@ -61,7 +61,7 @@
   "name": "Veelearn",
   "url": "https://veelearn.org",
   "logo": "https://veelearn.org/VEELEARN.png",
-  "description": "Free AI STEM tutor for K-12 and college students: a written lesson for every skill, mastery-tracked practice, 120+ interactive simulations and volunteer hours for creators.",
+  "description": "Free AI STEM tutor for K-12 and college students: a written lesson for every skill, mastery-tracked practice and volunteer hours for creators.",
   "sameAs": [
     "https://www.hackclub.com",
     "https://github.com/ViratS-best/Veelearn",
@@ -205,26 +205,32 @@
     .vl-pill-x { background: none; border: none; color: var(--ls-muted, var(--text-muted, #64748b)); cursor: pointer; font-size: 15px; }
   </style>
   <link rel="stylesheet" href="responsive.css?v=1" />
+  <link rel="stylesheet" href="how-it-works-v2.css?v=1" />
+  <link rel="stylesheet" href="home-hub.css?v=13" />
+  <script src="ai-credit-notice.js?v=5" defer></script>
 </head>
 
-<body>
-  <header>
-    <h1>Veelearn</h1>
-    <nav>
-      <a href="index.html" id="home-link">Home</a>
-      <a href="blog.html" id="blog-link">Blog</a>
-      <a href="#" id="dashboard-link" style="display: none">Dashboard</a>
-      <button id="logout-button" style="display: none">Logout</button>
-      <a href="outline.html" id="outline-link">Outlines</a>
-      <a href="simulator-marketplace.html" id="marketplace-link">Marketplace</a>
-      <a href="#" id="login-link">Login</a>
-      <a href="#" id="register-link">Register</a>
-      <button id="global-search-btn" title="Search Veelearn"
-        style="background: transparent; border: 1px solid #667eea; padding: 5px 10px; color: white; border-radius: 4px; cursor: pointer;">🔍
-        Search</button>
-      <button id="animation-pref-btn" title="Toggle animation mode (Short/Long with epic battle scenes!)">⚙️
-        Animations</button>
-    </nav>
+<body class="hub-home">
+  <header class="site-head">
+    <div class="wrap">
+      <a class="brand" href="index.html">Veelearn</a>
+      <nav class="nav" aria-label="Main">
+        <a href="index.html" id="home-link">Home</a>
+        <a href="math.html">Math</a>
+        <a href="physics.html">Physics</a>
+        <a href="chemistry.html">Chemistry</a>
+        <a href="compare.html">Compare</a>
+        <a href="blog.html" id="blog-link">Blog</a>
+      </nav>
+      <div class="head-actions">
+        <a class="head-link" href="outline.html" id="outline-link">Outlines</a>
+        <a class="head-link" href="#" id="dashboard-link" style="display: none">Dashboard</a>
+        <button class="head-link" id="logout-button" style="display: none">Logout</button>
+        <button class="head-search" id="global-search-btn" type="button" title="Search Veelearn">Search</button>
+        <a class="head-link" href="#" id="login-link">Login</a>
+        <a class="btn btn-primary btn-sm" href="index.html?auth=register&amp;from=home-nav" id="register-link">Start learning free</a>
+      </div>
+    </div>
   </header>
 
   <!-- ANIMATION PREFERENCE MODAL (outside sticky header for correct overlay) -->
@@ -291,8 +297,14 @@
     <!-- LANDING PAGE SECTION -->
     <section id="landing-page">
       <div class="hero">
-        <h1>Free AI-Powered STEM Learning for K-12 & College Students</h1>
-        <p>Veelearn writes a lesson for every skill you open, then coaches you through practice — one question at a time — until it's mastered. Maths, physics, chemistry and biology for K-12 and college, with 120+ interactive simulations, exam sprints, and volunteer hours for students who create courses.</p>
+        <span class="kicker">AI-powered STEM learning</span>
+        <h1>Free AI-Powered STEM Learning <span class="hl">for K-12 &amp; College Students</span></h1>
+        <p>Veelearn writes a lesson for every skill you open, then coaches you through practice — one question at a time — until it's mastered. Maths, physics, chemistry and biology for K-12 and college, with exam sprints, mastery tracking, and volunteer hours for students who create courses.</p>
+        <ul class="trust">
+          <li>Free to use</li>
+          <li>Lesson-first tutoring</li>
+          <li>No paywall, ever</li>
+        </ul>
         <div class="hero-actions">
           <button id="get-started-btn" class="primary-btn">Get Started for Free</button>
           <button id="view-courses-btn" class="secondary-btn">Browse Courses</button>
@@ -304,6 +316,11 @@
         </div>
       </div>
 
+      <div class="home-section-head">
+        <h2>Everything you need to master a skill</h2>
+        <p>One system for lessons, practice, mastery tracking and classroom progress.</p>
+      </div>
+
       <div class="features-grid">
         <div class="feature-card">
           <div class="feature-icon">🧠</div>
@@ -311,9 +328,9 @@
           <p>Every skill opens with a written lesson built for it — the idea, worked examples at the difficulty of your card, and the traps to avoid. Vee then asks one question at a time, gives a specific hint when you're stuck, and draws the situation on the board when a picture helps.</p>
         </div>
         <div class="feature-card">
-          <div class="feature-icon">⚛️</div>
-          <h3>120+ Physics & Chemistry Simulations</h3>
-          <p>Access over 120+ high-quality PhET HTML5 simulations covering physics, chemistry, biology, and math. Fully integrated into courses for hands-on STEM learning.</p>
+          <div class="feature-icon">📈</div>
+          <h3>Mastery Tracking &amp; Exam Sprints</h3>
+          <p>Every answer updates mastery for that skill. When an exam is close, Vee builds a short sprint plan around the skills you need most.</p>
         </div>
         <div class="feature-card">
           <div class="feature-icon">∑</div>
@@ -321,19 +338,19 @@
           <p>Professional mathematical notation for complex equations. Perfect for calculus, algebra, physics formulas, and advanced STEM coursework.</p>
         </div>
         <div class="feature-card">
-          <div class="feature-icon">🏗️</div>
-          <h3>Block-Based Programming Engine</h3>
-          <p>Build custom physics simulations with our visual drag-and-drop editor. No coding required - perfect for students and educators to create interactive experiments.</p>
+          <div class="feature-icon">🃏</div>
+          <h3>Flashcards, Notes &amp; Read-Aloud</h3>
+          <p>Turn missed questions into flashcards, save a session as searchable notes, and have any lesson read aloud in the browser.</p>
         </div>
         <div class="feature-card">
-          <div class="feature-icon">🌍</div>
-          <h3>Community Simulator Marketplace</h3>
-          <p>Discover, fork, and remix thousands of simulations created by educators worldwide. Share your creations and earn volunteer hours for contributing to STEM education.</p>
+          <div class="feature-icon">👪</div>
+          <h3>Teacher &amp; Parent Progress Reports</h3>
+          <p>Teachers assign sessions and see per-student mastery. Parents can opt into a weekly progress digest by email.</p>
         </div>
         <div class="feature-card">
           <div class="feature-icon">📝</div>
           <h3>Create & Publish Educational Content</h3>
-          <p>Design and publish your own STEM courses with embedded simulations, quizzes, and assessments. Share your knowledge with the global community and earn volunteer hours for every published course.</p>
+          <p>Design and publish your own STEM courses with lessons, question sets, and assessments. Share them with the community and earn volunteer hours.</p>
         </div>
         <div class="feature-card">
           <div class="feature-icon">🏫</div>
@@ -347,23 +364,27 @@
         </div>
       </div>
 
-      <div class="how-it-works">
-        <h2>How Veelearn Transforms STEM Education</h2>
+      <div class="how-it-works how-it-works-v2">
+        <div class="hiw-head">
+          <span class="hiw-eyebrow">How it works</span>
+          <h2>How Veelearn Transforms STEM Education</h2>
+          <p class="hiw-sub">Three steps from your first sign-in to a skill you actually own.</p>
+        </div>
         <div class="steps-grid">
           <div class="step">
-            <span class="step-num">1</span>
+            <span class="step-num" aria-hidden="true">01</span>
             <h4>Create Your Free Account</h4>
-            <p>Sign up in seconds as a student or educator. No credit card required. Join a global community of learners passionate about science, technology, engineering, and mathematics.</p>
+            <p>Sign up in seconds as a student or educator — no credit card, no catch.</p>
           </div>
           <div class="step">
-            <span class="step-num">2</span>
-            <h4>Explore Interactive STEM Courses</h4>
-            <p>Browse our extensive library of K-12 and college-level courses in physics, chemistry, biology, and mathematics. Each course includes embedded PhET simulations and interactive exercises.</p>
+            <span class="step-num" aria-hidden="true">02</span>
+            <h4>Open a Skill and Learn It</h4>
+            <p>Pick a course and open any skill. Vee writes the lesson first: the idea, worked examples, and the traps to avoid.</p>
           </div>
           <div class="step">
-            <span class="step-num">3</span>
-            <h4>Learn Through Hands-On Practice</h4>
-            <p>Master complex concepts by interacting with simulations, solving real-world problems, and testing your knowledge with quizzes. Track your progress and earn certificates.</p>
+            <span class="step-num" aria-hidden="true">03</span>
+            <h4>Practice Until It's Mastered</h4>
+            <p>Answer one question at a time, get a specific hint when you're stuck, and watch mastery climb toward your goals.</p>
           </div>
         </div>
       </div>
