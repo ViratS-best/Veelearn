@@ -19,9 +19,9 @@ const LETTERS = 'ABCDEFGH';
 const PACK_MIN = 8;
 const PACK_MAX = 12;
 
-const LESSON_MODEL = String(process.env.VEELEARN_LESSON_MODEL || '').trim() || 'openai/gpt-6-luna';
-const LESSON_REASONING = /^openai\/gpt-6-luna/i.test(LESSON_MODEL) ? { effort: 'none' } : null;
-const QUESTION_MODEL = String(process.env.VEELEARN_OUTLINE_MODEL || '').trim() || 'google/gemini-3.5-flash-lite';
+const LESSON_MODEL = String(process.env.VEELEARN_LESSON_MODEL || '').trim() || 'anthropic/claude-haiku-5.5';
+const LESSON_REASONING = /^(openai\/gpt-6-luna|anthropic\/claude-haiku)/i.test(LESSON_MODEL) ? { effort: 'none' } : null;
+const QUESTION_MODEL = String(process.env.VEELEARN_OUTLINE_MODEL || '').trim() || 'anthropic/claude-haiku-5.5';
 
 /** The lesson's fixed sections, in the order the page draws them. */
 const LESSON_HEADINGS = [

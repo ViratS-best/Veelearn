@@ -1,19 +1,23 @@
 'use strict';
 
 /**
- * RETIRED PROVIDER — OpenRouter is no longer used anywhere in Veelearn.
- *
- * Every AI call now goes through Hack Club AI
+ * Every AI call goes through Hack Club AI
  * (https://ai.hackclub.com/proxy/v1/chat/completions), the same client the
  * notes → master-course pipeline already uses (`./hackclub-ai.js`): one key,
  * `file` parts for PDFs, JSON forced when the caller asks for it.
  *
+ * The model chain lives in that module and ends in `openrouter/free`, a free
+ * Hack Club model id, so a throttled lead model or an exhausted balance still
+ * answers. This client inherits the whole chain without a second provider or key.
+ *
  * It exposes one shape — `aiChatCompletion(messages, opts) -> string` — and a
- * streaming variant that reads the proxy's OpenAI-compatible SSE frames. The
- * tutor, editor help, simulator help, session AI and calendar parsing all
- * receive these functions as parameters, so every caller shares one provider,
- * one key and one model. Error codes are generic (`AI_RATE_LIMITED`, ...) and
- * map onto the 429 / 503 / 504 responses the handlers already send.
+ * streaming variant that reads the proxy's OpenAI-compatible SSE frames; when
+ * the stream cannot start, the one-shot call (and therefore the model chain) is
+ * replayed as a single delta, so a streaming endpoint reaches the fallback too.
+ * The tutor, editor help, simulator help, session AI and calendar parsing all
+ * receive these functions as parameters, so every caller shares one chain. Error
+ * codes are generic (`AI_RATE_LIMITED`, ...) and map onto the 429 / 503 / 504
+ * responses the handlers already send.
  *
  * Callers that want structured output pass `{ jsonMust: true }`; the default is
  * prose, because forcing JSON on the tutor would break its reply.
@@ -25,12 +29,11 @@ const hackclub = require('./hackclub-ai');
 const HACKCLUB_URL = 'https://ai.hackclub.com/proxy/v1/chat/completions';
 
 /**
- * The model the whole product uses. The standard gpt-6-luna (not `:nitro`, which
- * routes to the expensive providers) costs the same as the GLM flash it replaces
- * and can be told not to reason, so a call returns prose instead of spending a
- * minute thinking before it writes anything.
+ * The lead model, matching `./hackclub-ai.js`: Claude Haiku 5.5, then luna, then
+ * `openrouter/free`. Standard ids only (never `:nitro`, which routes to the
+ * expensive providers).
  */
-const DEFAULT_MODEL = 'openai/gpt-6-luna';
+const DEFAULT_MODEL = 'anthropic/claude-haiku-5.5';
 const DEFAULT_TIMEOUT_MS = 60000;
 const MAX_RETRY_DELAY_MS = 800;
 
@@ -95,11 +98,6 @@ function adaptError(e) {
     err.code = 'AI_ERROR';
     err.status = status || 502;
     return err;
-}
-
-function isFatal(e) {
-    const code = String((e && e.code) || '');
-    return code === 'HACKCLUB_NOT_CONFIGURED' || code === 'HACKCLUB_RATE_LIMITED';
 }
 
 function sleep(ms) {
@@ -249,7 +247,10 @@ async function aiChatCompletionStream(messages, opts = {}) {
 
         if (full.trim()) return full.trim();
     } catch (e) {
-        if (isFatal(e)) throw adaptError(e);
+        // Any stream failure — rate limit, out of balance, 5xx, timeout — falls
+        // through to the one-shot call, which walks the model chain down to
+        // `openrouter/free` instead of ending the turn with an error.
+        console.warn('[ai] stream unavailable, replaying one-shot:', e.code || e.message);
         await sleep(MAX_RETRY_DELAY_MS);
     }
 

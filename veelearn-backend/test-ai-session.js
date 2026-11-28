@@ -30,18 +30,19 @@ function ok(name, cond, detail) {
 }
 
 // --------------------------------------------------------- the one provider
-// OpenRouter is retired: every AI call goes through Hack Club AI with gemma.
+// One provider: every AI call goes through Hack Club AI on the model chain.
 const chatClient = require('./ai-chat');
 const hackclub = require('./hackclub-ai');
 
-// gpt-6-luna replaces the GLM flash: same price, and it can be told not to
-// reason, which is what stops a turn sitting silent before it writes.
-ok('the shared model is gpt-6-luna', chatClient.DEFAULT_MODEL === 'openai/gpt-6-luna', chatClient.DEFAULT_MODEL);
-ok('the Hack Club client defaults to the same model', hackclub.DEFAULT_MODEL === 'openai/gpt-6-luna', hackclub.DEFAULT_MODEL);
+// The product chain is claude-haiku-5.5 → gpt-6-luna → openrouter/free. Haiku
+// and luna can both be told not to reason, so a turn writes instead of waiting.
+ok('the shared model is claude-haiku-5.5', chatClient.DEFAULT_MODEL === 'anthropic/claude-haiku-5.5', chatClient.DEFAULT_MODEL);
+ok('the Hack Club client defaults to the same model', hackclub.DEFAULT_MODEL === 'anthropic/claude-haiku-5.5', hackclub.DEFAULT_MODEL);
 ok('no pipeline still leads with the old GLM', !/z-ai\/glm-5\.3-flash:nitro/.test(fs.readFileSync(path.join(__dirname, 'ai-chat.js'), 'utf8')) && !/z-ai\/glm-5\.3-flash:nitro/.test(fs.readFileSync(path.join(__dirname, 'hackclub-ai.js'), 'utf8')));
 ok(
-    'luna is asked for no reasoning, other models are left alone',
-    JSON.stringify(hackclub.reasoningFor('openai/gpt-6-luna')) === JSON.stringify({ effort: 'none' }) &&
+    'haiku and luna are asked for no reasoning, other models are left alone',
+    JSON.stringify(hackclub.reasoningFor('anthropic/claude-haiku-5.5')) === JSON.stringify({ effort: 'none' }) &&
+        JSON.stringify(hackclub.reasoningFor('openai/gpt-6-luna')) === JSON.stringify({ effort: 'none' }) &&
         hackclub.reasoningFor('google/gemini-3.5-flash-lite') === null &&
         JSON.stringify(hackclub.reasoningFor('openai/gpt-6-luna', { effort: 'high' })) ===
             JSON.stringify({ effort: 'high' })
@@ -54,12 +55,26 @@ ok(
         fs.readFileSync(path.join(__dirname, 'ai-chat.js'), 'utf8')
     )
 );
-ok('the free twin is only a fallback now', (hackclub.DEFAULT_FALLBACK_MODELS || []).includes('google/gemma-4-26b-a4b-it:free'));
+ok(
+    'the fallback chain is exactly luna then openrouter/free',
+    JSON.stringify(hackclub.DEFAULT_FALLBACK_MODELS) === JSON.stringify(['openai/gpt-6-luna', 'openrouter/free']),
+    JSON.stringify(hackclub.DEFAULT_FALLBACK_MODELS)
+);
 ok('the endpoint is Hack Club, not OpenRouter', /ai\.hackclub\.com/.test(fs.readFileSync(path.join(__dirname, 'hackclub-ai.js'), 'utf8')));
-ok('no backend file still calls the OpenRouter API', !/openrouter\.ai/i.test(fs.readFileSync(path.join(__dirname, 'ai-chat.js'), 'utf8').replace(/^\s*\*.*$/gm, '')));
+// Hack Club is the only provider. `openrouter/free` is one of its model ids and
+// the last link in the chain, so an exhausted balance still answers.
+const hackclubSrc = fs.readFileSync(path.join(__dirname, 'hackclub-ai.js'), 'utf8');
+ok('openrouter/free is a Hack Club fallback model', (hackclub.DEFAULT_FALLBACK_MODELS || []).includes('openrouter/free'));
+ok(
+    'the chain ends with openrouter/free',
+    hackclub.getHackClubModelCandidates().slice(-1)[0] === 'openrouter/free',
+    hackclub.getHackClubModelCandidates().join(',')
+);
+ok('the chain starts with claude-haiku-5.5', hackclub.DEFAULT_MODEL === 'anthropic/claude-haiku-5.5', hackclub.DEFAULT_MODEL);
+ok('there is no second provider or endpoint', !/openrouter\.ai\/api/.test(hackclubSrc) && !/OPENROUTER_API_KEY/.test(hackclubSrc));
 
-// Luna is the product's model now, so the board, the lesson and every other
-// caller share it — with reasoning off, which is what keeps replies coming.
+// Haiku leads the chain, so the board, the lesson and every other caller share
+// it — with reasoning off, which is what keeps replies coming.
 const sessionAiSrc = fs.readFileSync(path.join(__dirname, 'session-ai.js'), 'utf8');
 const builderRoutesSrc = fs.readFileSync(path.join(__dirname, 'outline-build-routes.js'), 'utf8');
 ok(
@@ -70,7 +85,7 @@ ok(
     'the board asks for reasoning effort none whatever it is pinned to',
     /const BOARD_REASONING = \{ effort: 'none' \};/.test(sessionAiSrc)
 );
-ok('the outline filler keeps its own model instead of the board\'s', !/claude-haiku/.test(builderRoutesSrc));
+ok('the outline filler uses the product chain', /anthropic\/claude-haiku-5\.5/.test(builderRoutesSrc));
 const scenePrompt = require('./board-scene').SYSTEM_PROMPT;
 ok(
     'a thinking model is told to write only the scene',
@@ -108,7 +123,7 @@ ok('a stale dots model in env falls back to the default', (() => {
     const model = hackclub.getHackClubModel();
     if (before === undefined) delete process.env.HACKCLUBAI_MODEL;
     else process.env.HACKCLUBAI_MODEL = before;
-    return model === 'openai/gpt-6-luna';
+    return model === 'anthropic/claude-haiku-5.5';
 })());
 ok('a deliberate model override still wins', (() => {
     const before = process.env.HACKCLUBAI_MODEL;
@@ -119,12 +134,13 @@ ok('a deliberate model override still wins', (() => {
     return model === 'google/gemma-4-31b-it:free';
 })());
 
-ok('the chain leads with Luna, then the free twin', (() => {
+ok('the chain is haiku, then luna, then openrouter/free', (() => {
     const list = hackclub.getHackClubModelCandidates();
     return (
-        list[0] === 'openai/gpt-6-luna' &&
-        list[1] === 'google/gemma-4-26b-a4b-it:free' &&
-        list.includes('google/gemini-3.5-flash-lite')
+        list.length === 3 &&
+        list[0] === 'anthropic/claude-haiku-5.5' &&
+        list[1] === 'openai/gpt-6-luna' &&
+        list[2] === 'openrouter/free'
     );
 })());
 ok('the chain never repeats a model', (() => {
@@ -139,12 +155,20 @@ ok('no key means an empty list', (() => {
     if (before !== undefined) process.env.HACKCLUBAI_KEY = before;
     return list.length === 0;
 })());
+ok('an extra fallback from env still comes before the built-in free model', (() => {
+    const before = process.env.HACKCLUBAI_FALLBACK_MODELS;
+    process.env.HACKCLUBAI_FALLBACK_MODELS = 'explicit/extra';
+    const list = hackclub.getHackClubModelCandidates();
+    if (before === undefined) delete process.env.HACKCLUBAI_FALLBACK_MODELS;
+    else process.env.HACKCLUBAI_FALLBACK_MODELS = before;
+    return list.indexOf('explicit/extra') > -1 && list.indexOf('explicit/extra') < list.indexOf('openrouter/free');
+})());
 
 const savedModel = process.env.HACKCLUBAI_MODEL;
 process.env.HACKCLUBAI_MODEL = 'google/other-model:free';
 const candidateList = chatClient.getModelCandidates({ model: 'explicit/model' });
 ok('an explicit model is tried first', candidateList[0] === 'explicit/model', candidateList.join(','));
-ok('the env model and gemma are both candidates', candidateList.includes('google/other-model:free') && candidateList.includes('google/gemma-4-26b-a4b-it:free'));
+ok('the env model and the rest of the chain are both candidates', candidateList.includes('google/other-model:free') && candidateList.includes('openai/gpt-6-luna'));
 if (savedModel === undefined) delete process.env.HACKCLUBAI_MODEL;
 else process.env.HACKCLUBAI_MODEL = savedModel;
 
@@ -495,8 +519,8 @@ ok(
 );
 ok(
     'the lesson is written without a reasoning pause',
-    /const LESSON_MODEL =/.test(engineSrc) &&
-        /openai\/gpt-6-luna/.test(engineSrc) &&
+            /const LESSON_MODEL =/.test(engineSrc) &&
+        /anthropic\/claude-haiku-5\.5/.test(engineSrc) &&
         /reasoning: LESSON_REASONING/.test(engineSrc)
 );
 ok(
@@ -967,8 +991,53 @@ ok('a finished item advances even if the model asks to stay', createSessionAI.de
                 }
             });
             ok('a 429 on the lead model retries instead of failing', out.content === 'eight sevens is fifty-six', JSON.stringify(out).slice(0, 120));
-            ok('the retry walks to the next model in the chain', asked[0] === 'openai/gpt-6-luna' && asked[1] === 'google/gemma-4-26b-a4b-it:free', JSON.stringify(asked));
-            ok('the caller is told which model answered', reported === 'google/gemma-4-26b-a4b-it:free', String(reported));
+            ok('the retry walks to the next model in the chain', asked[0] === 'anthropic/claude-haiku-5.5' && asked[1] === 'openai/gpt-6-luna', JSON.stringify(asked));
+            ok('the caller is told which model answered', reported === 'openai/gpt-6-luna', String(reported));
+        } finally {
+            axios.post = realPost;
+            if (savedKey === undefined) delete process.env.HACKCLUBAI_KEY;
+            else process.env.HACKCLUBAI_KEY = savedKey;
+        }
+    }
+
+    // ---- an exhausted balance must not take every AI endpoint down
+    // Hack Club answers 402 "Insufficient balance" for the paid models when the
+    // account is empty. The chain now ends in `openrouter/free`, a free Hack Club
+    // model, so the turn still answers — same endpoint, same key.
+    {
+        const axios = require('axios');
+        const realPost = axios.post;
+        const savedKey = process.env.HACKCLUBAI_KEY;
+        process.env.HACKCLUBAI_KEY = 'hc-test-key';
+        const calls = [];
+        axios.post = async (url, body) => {
+            calls.push({ url, model: body.model, max_tokens: body.max_tokens });
+            if (body.model === 'openrouter/free') {
+                return { status: 200, data: { choices: [{ message: { content: 'free model answer' }, finish_reason: 'stop' }] } };
+            }
+            return { status: 402, data: { error: { message: 'Insufficient balance' } } };
+        };
+        try {
+            let reported = null;
+            const out = await hackclub.hackClubChatCompletion([{ role: 'user', content: 'why is 7x8=56?' }], {
+                jsonMust: false,
+                onModel: (m) => {
+                    reported = m;
+                }
+            });
+            ok('an out-of-balance Hack Club falls back to openrouter/free', out.content === 'free model answer', JSON.stringify(out).slice(0, 120));
+            ok(
+                'the fallback stays on the Hack Club endpoint',
+                calls[calls.length - 1].url === 'https://ai.hackclub.com/proxy/v1/chat/completions',
+                calls[calls.length - 1].url
+            );
+            ok(
+                'every other model is tried first',
+                calls.length > 1 && calls.slice(0, -1).every((c) => c.model !== 'openrouter/free'),
+                JSON.stringify(calls.map((c) => c.model))
+            );
+            ok('the caller is told openrouter/free answered', reported === 'openrouter/free', String(reported));
+            ok('the free model gets a token budget free models can honour', calls[calls.length - 1].max_tokens <= 8192, String(calls[calls.length - 1].max_tokens));
         } finally {
             axios.post = realPost;
             if (savedKey === undefined) delete process.env.HACKCLUBAI_KEY;

@@ -23,8 +23,8 @@ const TRACK_FALLBACK = 'math.g8';
  * told `effort: 'none'`, so the lesson is written as it streams instead of being
  * thought about first.
  */
-const LESSON_MODEL = String(process.env.VEELEARN_LESSON_MODEL || '').trim() || 'openai/gpt-6-luna';
-const LESSON_REASONING = /^openai\/gpt-6-luna/i.test(LESSON_MODEL) ? { effort: 'none' } : null;
+const LESSON_MODEL = String(process.env.VEELEARN_LESSON_MODEL || '').trim() || 'anthropic/claude-haiku-5.5';
+const LESSON_REASONING = /^(openai\/gpt-6-luna|anthropic\/claude-haiku)/i.test(LESSON_MODEL) ? { effort: 'none' } : null;
 
 /** Unit reviews must clear this share of their questions to move on. */
 const REVIEW_PASS = 0.9;

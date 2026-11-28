@@ -2,19 +2,21 @@ const axios = require('axios');
 
 const HACKCLUB_URL = 'https://ai.hackclub.com/proxy/v1/chat/completions';
 /**
- * The one model the product uses: gpt-6-luna, the standard id — never the
- * `:nitro` variant, which routes to the expensive providers. It costs the same
- * as the GLM flash it replaces and can be asked for no reasoning, so a turn
- * writes its answer instead of thinking silently for a minute first.
+ * The product's chain, exactly: Claude Haiku 5.5 first, then gpt-6-luna, then
+ * `openrouter/free`. Haiku is fast and cheap and can be asked for no reasoning,
+ * so a turn writes its answer instead of thinking silently for a minute first.
+ * Standard ids only — never a `:nitro` variant, which routes to expensive
+ * providers.
  */
-const DEFAULT_MODEL = 'openai/gpt-6-luna';
+const DEFAULT_MODEL = 'anthropic/claude-haiku-5.5';
 const DEFAULT_JSON_MODEL = DEFAULT_MODEL;
 /**
- * If the metered gemma is throttled or has a bad day, the free twin is still
- * worth a try (its cap is the only thing wrong with it), and a fast flash model
- * is the last resort so a turn never ends in silence.
+ * The rest of the chain: gpt-6-luna second, then `openrouter/free` — a free model
+ * served by the same Hack Club proxy, which routes to OpenRouter's free models,
+ * so an exhausted Hack Club balance still gets an answer. Every id here is a
+ * Hack Club model id: one key, no second provider.
  */
-const DEFAULT_FALLBACK_MODELS = ['google/gemma-4-26b-a4b-it:free', 'google/gemini-3.5-flash-lite'];
+const DEFAULT_FALLBACK_MODELS = ['openai/gpt-6-luna', 'openrouter/free'];
 const DEFAULT_TIMEOUT_MS = 180000;
 
 const JSON_MUST =
@@ -50,13 +52,13 @@ function getHackClubModelCandidates(explicit) {
 }
 
 /**
- * Luna writes the answer instead of thinking at it. Reasoning is off by default
- * for that family (and only that family), so every caller gets a reply instead
- * of a minute of silence; an explicit `reasoning` still wins.
+ * Haiku and luna write the answer instead of thinking at it. Reasoning is off by
+ * default for those families, so every caller gets a reply instead of a minute
+ * of silence; an explicit `reasoning` still wins.
  */
 function reasoningFor(model, explicit) {
     if (explicit && typeof explicit === 'object') return explicit;
-    return /^openai\/gpt-6-luna/i.test(String(model || '')) ? { effort: 'none' } : null;
+    return /^(openai\/gpt-6-luna|anthropic\/claude-haiku)/i.test(String(model || '')) ? { effort: 'none' } : null;
 }
 
 function getHackClubJsonModel() {
@@ -282,7 +284,10 @@ async function hackClubChatCompletionOnce(messages, opts = {}) {
         : toHackClubMessages(messages, { jsonMust });
     const hcMessages = packed.messages;
     const hasFiles = messagesHaveFiles(hcMessages) && !opts.fileContext?.annotations;
-    const maxTokens = opts.max_tokens ?? 32768;
+    // Free routed models cap output below a lesson's ideal budget; asking for more
+    // is a 400, so this one model gets a budget free models can honour.
+    const requestedTokens = opts.max_tokens ?? 32768;
+    const maxTokens = /^openrouter\//i.test(model) ? Math.min(requestedTokens, 8192) : requestedTokens;
     const timeoutMs = opts.timeoutMs ?? (hasFiles ? 240000 : DEFAULT_TIMEOUT_MS);
 
     const engines = hasFiles
@@ -379,8 +384,9 @@ async function hackClubChatCompletionOnce(messages, opts = {}) {
 
 /**
  * Public entry point. Walks getHackClubModelCandidates so a throttled or
- * unavailable model does not cost the caller its answer; configuration and
- * timeout errors end the call immediately because another model cannot fix them.
+ * unavailable model does not cost the caller its answer. The chain ends in
+ * `openrouter/free`, a free Hack Club model id, so an exhausted balance or a
+ * broken lead model still produces a reply instead of an error.
  */
 async function hackClubChatCompletion(messages, opts = {}) {
     const models = getHackClubModelCandidates(opts.model);
@@ -395,7 +401,11 @@ async function hackClubChatCompletion(messages, opts = {}) {
         } catch (e) {
             lastError = e;
             const retryable =
-                e.code === 'HACKCLUB_RATE_LIMITED' || e.code === 'HACKCLUB_ERROR' || e.code === 'HACKCLUB_EMPTY';
+                e.code === 'HACKCLUB_RATE_LIMITED' ||
+                e.code === 'HACKCLUB_ERROR' ||
+                e.code === 'HACKCLUB_EMPTY' ||
+                e.code === 'HACKCLUB_TIMEOUT' ||
+                e.code === 'HACKCLUB_NOT_CONFIGURED';
             if (!retryable || i === models.length - 1) throw e;
         }
     }

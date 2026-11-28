@@ -8544,11 +8544,9 @@ Post: ${content}
 
 If no dates are found, return {"events": []}.`;
 
-        // Try multiple models as fallbacks (the client also has built-in fallbacks)
-        const models = [
-            process.env.HACKCLUBAI_MODEL || 'google/gemma-4-26b-a4b-it:free',
-            'google/gemma-4-26b-a4b-it:free'
-        ];
+        // The shared chain (haiku → luna → openrouter/free) does the falling back;
+        // this loop just retries the same call once more.
+        const models = [process.env.HACKCLUBAI_MODEL || 'anthropic/claude-haiku-5.5'];
 
         let response = null;
         let lastError = null;
@@ -8638,7 +8636,7 @@ const server = app.listen(PORT, () => {
     info(`Server running on port ${PORT} `);
     info(`Environment: ${process.env.NODE_ENV || 'development'} `);
     if (getAiKeys().length) {
-        debug('✓ Hack Club AI key loaded (openai/gpt-6-luna:nitro)');
+        debug('✓ Hack Club AI key loaded (openai/gpt-6-luna; openrouter/free is the last fallback)');
     } else {
         console.warn('ℹ️ No HACKCLUBAI_KEY — AI features disabled until the key is set (see .env.example)');
     }

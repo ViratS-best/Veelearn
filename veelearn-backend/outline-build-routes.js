@@ -16,7 +16,7 @@ const express = require('express');
 const { aiChatCompletion } = require('./ai-chat');
 
 // Fast, non-reasoning model: question writing needs an answer, not a monologue.
-const FILL_MODEL = String(process.env.VEELEARN_OUTLINE_MODEL || '').trim() || 'google/gemini-3.5-flash-lite';
+const FILL_MODEL = String(process.env.VEELEARN_OUTLINE_MODEL || '').trim() || 'anthropic/claude-haiku-5.5';
 const FILL_MIN = 3;
 
 function parseObject(text) {
@@ -363,7 +363,7 @@ module.exports = function createOutlineBuildRoutes({ query, authenticateToken, l
                         // A second model occasionally reads the constraint better.
                         try {
                             text = await aiChatCompletion(messages, {
-                                model: 'google/gemma-4-26b-a4b-it',
+                                model: 'anthropic/claude-haiku-5.5',
                                 max_tokens: 4000,
                                 temperature: 0.2,
                                 budgetMs: 120000,

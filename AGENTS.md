@@ -4,6 +4,18 @@
 
 ---
 
+### ✅ MODEL CHAIN: CLAUDE HAIKU 5.5 → GPT-6 LUNA → OPENROUTER/FREE
+
+**Status**: COMPLETE (offline-verified: 263 + 73 + 113 + 122 + 91 + 32 checks green; the live Hack Club proxy was not called)
+
+- **The product chain is exactly three models**, all Hack Club model ids on the same `https://ai.hackclub.com/proxy/v1/chat/completions` call with the same `HACKCLUBAI_KEY`: `anthropic/claude-haiku-5.5` leads, `openai/gpt-6-luna` is the second try, `openrouter/free` (free, and routed by Hack Club to OpenRouter's free models) is the last. `hackclub-ai.js` and `ai-chat.js` both default to haiku; `DEFAULT_FALLBACK_MODELS = ['openai/gpt-6-luna', 'openrouter/free']`. This supersedes the luna-first notes in the sections below.
+- **Per-feature pins follow the same order.** `session-engine.js` and `unit-pack.js` lessons, the outline filler and its fallback writer, and calendar parsing all default to haiku instead of luna/gemma/gemini; the board keeps haiku. Env overrides (`VEELEARN_LESSON_MODEL`, `VEELEARN_OUTLINE_MODEL`, `HACKCLUBAI_MODEL`) still win and still fall back through the chain.
+- **Reasoning stays off.** `reasoningFor()` asks both haiku and luna for `{ effort: 'none' }`, so the lead model writes instead of thinking silently; an explicit `reasoning` still wins (the board pins effort none too).
+- **Config**: none required. `HACKCLUBAI_MODEL` replaces the lead only — leave it unset to get the chain exactly. `openrouter/free` is clamped to 8192 output tokens because free models reject bigger budgets; a failed stream replays through the one-shot call so streaming lessons reach the fallback.
+- **Tests**: `test-ai-session.js` 263 — the chain is exactly `[haiku, luna, openrouter/free]`, both defaults are haiku, haiku/luna get reasoning-off, env extras precede the built-in fallbacks, a 429 on haiku walks to luna, a 402 on both answers from `openrouter/free` on the Hack Club endpoint with the budget clamped, and no second endpoint or key exists.
+
+---
+
 ### ✅ SIGN-UP AND LOGIN AGREE ON THE EMAIL
 
 **Status**: COMPLETE (offline-verified: 91 + 195 + 113 + 73 + 122 + 32 checks green; reproduced and fixed live)
@@ -4404,3 +4416,21 @@ Totals across the six suites: **546 checks**.
 _Developed by: Veelearn Team_
 _Last Update: November 17, 2026 - Session 42 (BULK QUESTION BANK)_
 _For detailed implementation plan, see DEVELOPMENT_ROADMAP.md_
+
+---
+
+### 🔁 DAILY SEO PIPELINE — GSC → COMPARE-GRADE POST → SITEMAP → INDEXING
+
+**Schedule**: Windows Task Scheduler task `Veelearn SEO Daily` runs `node scripts\run-freebuff-daily.mjs` from the repo root at 1:30 PM Eastern (`scripts\install-task.ps1` registers it).
+
+**Blog path**: `veelearn-frontend/blog/<kebab-slug>.html`, mirrored to `docs/blog/`. Posts are static HTML; there is no frontmatter. Required head fields: `<title>` (65 chars or fewer), `<meta name="description">` (120-160), `<link rel="canonical" href="https://veelearn.org/blog/<slug>.html">`, OG and Twitter tags with `https://veelearn.org/assets/og-image.png`, and JSON-LD blocks (WebPage or Article, BreadcrumbList, FAQPage). New posts load `../compare.css` and follow `compare-khan-academy.html`: hero with kicker, h1 and lede, short-answer cards, six or more sections, a side-by-side table, worked examples, at least four FAQ items, header, signup CTA and footer.
+
+**Never duplicate a post.** The build rejects a new post whose title token overlap with any existing post is 80% or more. A new post also needs 900+ words, internal links only, exactly one `<h1>`, no inline scripts, and a `compare.css` stylesheet.
+
+**Build gate**: `npm run build:site` validates every post, inserts the new card at the top of `blog.html`, regenerates `sitemap.xml` through `tools/build-sitemap.js`, and mirrors `blog/`, `blog.html` and `sitemap.xml` into `docs/`. Exit code 1 blocks the commit.
+
+**Flow**: `scripts/collect-metrics.mjs` writes `.seo-tmp/daily-report.json` (7-day GSC pages and queries, CTR targets above 500 impressions below 1.5%, uncovered topic candidates, autocomplete, Hacker News). `scripts/run-freebuff-daily.mjs` then drives the Freebuff CLI in a 120x40 PTY (`--trust-agents`, 90 s idle watchdog), runs the build, commits `chore(seo): daily freebuff post`, pushes `master`, mirrors the docs tree to `gh-pages`, and calls `scripts/submit-index.mjs` once the URL answers 200.
+
+**Indexing**: Search Console `sitemaps.submit` plus an IndexNow ping and a URL-Inspection read-back. Google has no API that force-indexes an ordinary page; the submitted sitemap and internal links are the real levers.
+
+**Env**: `GSC_SITE_URL` (`sc-domain:veelearn.org`) and `GOOGLE_APPLICATION_CREDENTIALS` (absolute path to the service-account JSON), set in the environment or in a gitignored `.env.seo`. The service account must be a Full user on the Search Console property or sitemap submission returns 403.
