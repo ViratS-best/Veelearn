@@ -1232,6 +1232,9 @@ function initializeApp() {
         fetchUserProfile();
     } else {
         showLandingPage();
+        if (new URLSearchParams(window.location.search).get("auth") === "register") {
+            showAuthSection("register");
+        }
     }
 }
 
@@ -3284,6 +3287,138 @@ function showSuperadminDashboard() {
     loadPendingSchools();
     loadAllSchools();
     loadPendingTeachers();
+    // Superadmin-only growth analytics (never on the admin or user dashboard)
+    loadSuperadminAnalytics();
+}
+
+function loadSuperadminAnalytics() {
+    const stats = document.getElementById("sa-analytics-stats");
+    const chart = document.getElementById("sa-analytics-chart");
+    const status = document.getElementById("sa-analytics-updated");
+    const refresh = document.getElementById("sa-analytics-refresh");
+    if (!stats || !chart) return;
+
+    if (refresh) {
+        refresh.onclick = loadSuperadminAnalytics;
+        refresh.disabled = true;
+        refresh.textContent = "Refreshing…";
+    }
+    if (status) status.textContent = "Loading…";
+
+    fetch(`${API_BASE_URL}/api/superadmin/analytics`, {
+        headers: { Authorization: `Bearer ${authToken}` },
+        credentials: "include",
+        cache: "no-store"
+    })
+        .then((res) => res.json().then((body) => ({ ok: res.ok, body })))
+        .then(({ ok, body }) => {
+            if (!ok || !body || !body.success || !body.data) {
+                throw new Error((body && body.message) || "Could not load analytics");
+            }
+            renderSuperadminAnalytics(body.data);
+            if (status) {
+                const at = body.data.generatedAt ? new Date(body.data.generatedAt) : new Date();
+                status.textContent = Number.isNaN(at.getTime())
+                    ? "Updated just now"
+                    : `Updated ${at.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}`;
+            }
+        })
+        .catch((err) => {
+            console.error("Error loading superadmin analytics:", err);
+            if (status) status.textContent = "Could not load analytics";
+            stats.innerHTML = `<p class="sa-analytics-error">${escapeHtml(err.message || "Could not load analytics")}</p>`;
+            chart.innerHTML = `<p class="sa-analytics-error">Try Refresh in a moment.</p>`;
+        })
+        .finally(() => {
+            if (refresh) {
+                refresh.disabled = false;
+                refresh.textContent = "Refresh";
+            }
+        });
+}
+
+function renderSuperadminAnalytics(data) {
+    const stats = document.getElementById("sa-analytics-stats");
+    const chart = document.getElementById("sa-analytics-chart");
+    const note = document.getElementById("sa-analytics-note");
+    if (!stats || !chart) return;
+
+    const periods = Array.isArray(data.periods) ? data.periods : [];
+    if (!periods.length) {
+        stats.innerHTML = '<p class="sa-analytics-error">No analytics to show yet.</p>';
+        chart.innerHTML = "";
+        return;
+    }
+
+    const count = (value) => {
+        const n = Number(value);
+        return Number.isFinite(n) && n > 0 ? n : 0;
+    };
+    const fmt = (value) => count(value).toLocaleString();
+    const max = Math.max(1, ...periods.map((p) => Math.max(count(p.signups), count(p.learners))));
+    const width = (value) => {
+        const n = count(value);
+        return n ? Math.max(2, (n / max) * 100) : 0;
+    };
+
+    stats.innerHTML = periods
+        .map(
+            (p) => `
+        <article class="sa-analytics-stat">
+          <p class="sa-analytics-window">${escapeHtml(p.label || "Window")}<span>${escapeHtml(p.detail || "")}</span></p>
+          <div class="sa-analytics-rows">
+            <div class="sa-analytics-figure">
+              <strong>${fmt(p.signups)}</strong>
+              <div>signed up</div>
+            </div>
+            <div class="sa-analytics-figure is-learners">
+              <strong>${fmt(p.learners)}</strong>
+              <div>started learning</div>
+            </div>
+          </div>
+          <p class="sa-analytics-foot">${fmt(p.sessions)} session${count(p.sessions) === 1 ? "" : "s"} started</p>
+        </article>`
+        )
+        .join("");
+
+    chart.innerHTML = periods
+        .map((p) => {
+            const label = escapeHtml(p.label || "Window");
+            const signups = count(p.signups);
+            const learners = count(p.learners);
+            return `
+        <div class="sa-analytics-chart-row">
+          <div class="sa-analytics-chart-label">
+            <strong>${label}</strong>
+            <span>${escapeHtml(p.detail || "")}</span>
+          </div>
+          <div class="sa-analytics-bars" role="group" aria-label="${label}: ${fmt(signups)} signups, ${fmt(learners)} learners">
+            <div class="sa-analytics-track">
+              <div class="sa-analytics-bar sa-analytics-bar-signups" style="width:${width(signups).toFixed(1)}%"></div>
+              <strong class="sa-analytics-bar-value">${fmt(signups)}</strong>
+            </div>
+            <div class="sa-analytics-track">
+              <div class="sa-analytics-bar sa-analytics-bar-learners" style="width:${width(learners).toFixed(1)}%"></div>
+              <strong class="sa-analytics-bar-value">${fmt(learners)}</strong>
+            </div>
+          </div>
+        </div>`;
+        })
+        .join("");
+
+    chart.setAttribute(
+        "aria-label",
+        `Signups and learners by window. ${periods
+            .map((p) => `${p.label}: ${fmt(p.signups)} signups, ${fmt(p.learners)} learners`)
+            .join(". ")}`
+    );
+
+    if (note) {
+        const totalSessions = count(data.totals && data.totals.sessions);
+        note.textContent = totalSessions
+            ? `A learner is a distinct user with at least one session start. ${totalSessions.toLocaleString()} session starts all time.`
+            : "A learner is a distinct user with at least one session start.";
+    }
 }
 
 function showAdminDashboard() {

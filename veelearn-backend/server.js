@@ -3291,6 +3291,83 @@ app.get('/api/superadmin/users', authenticateToken, authorize('superadmin', 'adm
     });
 });
 
+// Superadmin-only growth analytics: signups and distinct learners per window.
+// Windows are counted in one pass each; "Today" is since midnight, the rest roll.
+app.get('/api/superadmin/analytics', authenticateToken, authorize('superadmin'), async (req, res) => {
+    try {
+        const [signupRows, learningRows] = await Promise.all([
+            query(`SELECT
+                       COUNT(*) AS lifetime,
+                       COUNT(CASE WHEN created_at >= CURRENT_DATE THEN 1 END) AS today,
+                       COUNT(CASE WHEN created_at >= NOW() - INTERVAL '24 hours' THEN 1 END) AS last_24h,
+                       COUNT(CASE WHEN created_at >= NOW() - INTERVAL '30 days' THEN 1 END) AS last_30d
+                   FROM users`),
+            query(`SELECT
+                       COUNT(DISTINCT s.user_id) AS lifetime,
+                       COUNT(*) AS lifetime_sessions,
+                       COUNT(DISTINCT CASE WHEN s.started_at >= CURRENT_DATE THEN s.user_id END) AS today,
+                       COUNT(DISTINCT CASE WHEN s.started_at >= NOW() - INTERVAL '24 hours' THEN s.user_id END) AS last_24h,
+                       COUNT(DISTINCT CASE WHEN s.started_at >= NOW() - INTERVAL '30 days' THEN s.user_id END) AS last_30d,
+                       COUNT(CASE WHEN s.started_at >= CURRENT_DATE THEN 1 END) AS today_sessions,
+                       COUNT(CASE WHEN s.started_at >= NOW() - INTERVAL '24 hours' THEN 1 END) AS last_24h_sessions,
+                       COUNT(CASE WHEN s.started_at >= NOW() - INTERVAL '30 days' THEN 1 END) AS last_30d_sessions
+                   FROM sessions s
+                   JOIN users u ON u.id = s.user_id`)
+        ]);
+
+        const signups = signupRows[0] || {};
+        const learning = learningRows[0] || {};
+        const n = (value) => Number(value) || 0;
+
+        res.set('Cache-Control', 'no-store');
+        apiResponse(res, 200, 'Superadmin analytics fetched successfully', {
+            generatedAt: new Date().toISOString(),
+            periods: [
+                {
+                    key: 'today',
+                    label: 'Today',
+                    detail: 'since midnight',
+                    signups: n(signups.today),
+                    learners: n(learning.today),
+                    sessions: n(learning.today_sessions)
+                },
+                {
+                    key: 'last24h',
+                    label: 'Past 24 hours',
+                    detail: 'rolling',
+                    signups: n(signups.last_24h),
+                    learners: n(learning.last_24h),
+                    sessions: n(learning.last_24h_sessions)
+                },
+                {
+                    key: 'last30d',
+                    label: 'Past 30 days',
+                    detail: 'rolling',
+                    signups: n(signups.last_30d),
+                    learners: n(learning.last_30d),
+                    sessions: n(learning.last_30d_sessions)
+                },
+                {
+                    key: 'lifetime',
+                    label: 'Lifetime',
+                    detail: 'all time',
+                    signups: n(signups.lifetime),
+                    learners: n(learning.lifetime),
+                    sessions: n(learning.lifetime_sessions)
+                }
+            ],
+            totals: {
+                users: n(signups.lifetime),
+                learners: n(learning.lifetime),
+                sessions: n(learning.lifetime_sessions)
+            }
+        });
+    } catch (error) {
+        console.error('Superadmin analytics error:', error);
+        apiResponse(res, 500, 'Could not load analytics');
+    }
+});
+
 app.put('/api/users/:id/role', authenticateToken, authorize('superadmin'), (req, res) => {
     const userId = req.params.id;
     const { role, is_admin_approved } = req.body;
