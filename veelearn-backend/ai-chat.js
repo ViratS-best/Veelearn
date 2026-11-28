@@ -6,13 +6,14 @@
  * notes → master-course pipeline already uses (`./hackclub-ai.js`): one key,
  * `file` parts for PDFs, JSON forced when the caller asks for it.
  *
- * The model chain lives in that module and ends in `openrouter/free`, a free
- * Hack Club model id, so a throttled lead model or an exhausted balance still
- * answers. This client inherits the whole chain without a second provider or key.
+ * Hack Club serves Claude Haiku 5.5 first and gpt-6-luna second. Only when both
+ * fail does the chain move to OpenRouter (`OPENROUTER_MODEL`, default
+ * `openrouter/free`), which rotates through the comma-separated
+ * `OPENROUTER_API_KEYS` list, so one rate-limited key does not end the turn.
  *
  * It exposes one shape — `aiChatCompletion(messages, opts) -> string` — and a
  * streaming variant that reads the proxy's OpenAI-compatible SSE frames; when
- * the stream cannot start, the one-shot call (and therefore the model chain) is
+ * the stream cannot start, the one-shot call (and therefore the whole chain) is
  * replayed as a single delta, so a streaming endpoint reaches the fallback too.
  * The tutor, editor help, simulator help, session AI and calendar parsing all
  * receive these functions as parameters, so every caller shares one chain. Error
@@ -29,9 +30,9 @@ const hackclub = require('./hackclub-ai');
 const HACKCLUB_URL = 'https://ai.hackclub.com/proxy/v1/chat/completions';
 
 /**
- * The lead model, matching `./hackclub-ai.js`: Claude Haiku 5.5, then luna, then
- * `openrouter/free`. Standard ids only (never `:nitro`, which routes to the
- * expensive providers).
+ * The lead model, matching `./hackclub-ai.js`: Claude Haiku 5.5, then luna, and
+ * then OpenRouter's `openrouter/free`. Standard ids only (never `:nitro`, which
+ * routes to the expensive providers).
  */
 const DEFAULT_MODEL = 'anthropic/claude-haiku-5.5';
 const DEFAULT_TIMEOUT_MS = 60000;
@@ -45,13 +46,14 @@ function sanitizeModelId(m) {
         .replace(/\s+/g, '');
 }
 
-/** The single Hack Club key, expressed as a list because callers check `.length`. */
+/** Configured provider keys, Hack Club first; callers only check `.length`. */
 function getAiKeys() {
     const key = hackclub.getHackClubKey();
-    return key ? [key] : [];
+    if (key) return [key];
+    return hackclub.getOpenRouterKeys();
 }
 
-/** Model order: explicit ask → env → the gemma default → any fallbacks in env. */
+/** Model order: explicit ask → env → haiku → any fallbacks in env. */
 function getModelCandidates(opts = {}) {
     const list = [];
     const push = (m) => {
@@ -66,31 +68,37 @@ function getModelCandidates(opts = {}) {
     return list;
 }
 
-/** Hack Club error codes → the codes the handlers already branch on. */
+/** Provider error codes → the codes the handlers already branch on. */
 function adaptError(e) {
     const code = String((e && e.code) || '');
     const status = e && e.status;
-    const err = new Error((e && e.message) || 'Hack Club AI request failed');
-    if (code === 'HACKCLUB_NOT_CONFIGURED') {
+    const err = new Error((e && e.message) || 'AI request failed');
+    if (code === 'HACKCLUB_NOT_CONFIGURED' || code === 'OPENROUTER_NOT_CONFIGURED') {
         err.code = 'AI_NOT_CONFIGURED';
         return err;
     }
-    if (code === 'HACKCLUB_RATE_LIMITED' || status === 429) {
+    if (code === 'HACKCLUB_RATE_LIMITED' || code === 'OPENROUTER_RATE_LIMITED' || status === 429) {
         err.code = 'AI_RATE_LIMITED';
         err.status = 429;
         return err;
     }
-    if (code === 'HACKCLUB_TIMEOUT' || code === 'ECONNABORTED') {
+    if (code === 'HACKCLUB_TIMEOUT' || code === 'OPENROUTER_TIMEOUT' || code === 'ECONNABORTED') {
         err.code = 'AI_TIMEOUT';
         err.status = 504;
         return err;
     }
-    if (code === 'HACKCLUB_EMPTY') {
+    if (code === 'HACKCLUB_EMPTY' || code === 'OPENROUTER_EMPTY') {
         err.code = 'AI_MODEL_UNAVAILABLE';
         err.status = 502;
         return err;
     }
-    if (status === 400 || status === 404 || code === 'HACKCLUB_ERROR') {
+    if (
+        status === 400 ||
+        status === 404 ||
+        code === 'HACKCLUB_ERROR' ||
+        code === 'OPENROUTER_ERROR' ||
+        code === 'OPENROUTER_KEY_REJECTED'
+    ) {
         err.code = 'AI_MODEL_UNAVAILABLE';
         err.status = status || 502;
         return err;
@@ -105,8 +113,8 @@ function sleep(ms) {
 }
 
 /**
- * Chat completion. Returns the reply text, exactly like the OpenRouter version
- * did, so no caller has to change.
+ * Chat completion. Returns the reply text, exactly like the old single-provider
+ * client did, so no caller has to change.
  *
  * @param {Array<{role: string, content: any}>} messages
  * @param {{ model?: string, temperature?: number, max_tokens?: number,
@@ -114,17 +122,16 @@ function sleep(ms) {
  * @returns {Promise<string>}
  */
 async function aiChatCompletion(messages, opts = {}) {
-    const key = hackclub.getHackClubKey();
-    if (!key) {
-        const err = new Error('Hack Club AI is not configured (HACKCLUBAI_KEY)');
+    if (!hackclub.getHackClubKey() && !hackclub.getOpenRouterKeys().length) {
+        const err = new Error('AI is not configured (HACKCLUBAI_KEY or OPENROUTER_API_KEYS)');
         err.code = 'AI_NOT_CONFIGURED';
         throw err;
     }
 
     const timeoutMs = Number(opts.timeoutMs) || Number(opts.budgetMs) || DEFAULT_TIMEOUT_MS;
 
-    // The model chain (free id, paid twin, flash) lives in hackclub-ai.js so the
-    // notes pipeline and this client walk exactly the same list.
+    // The chain (haiku → luna → OpenRouter) lives in hackclub-ai.js so the notes
+    // pipeline and this client walk exactly the same list.
     try {
         const out = await hackclub.hackClubChatCompletion(messages, {
             model: opts.model,
@@ -138,7 +145,7 @@ async function aiChatCompletion(messages, opts = {}) {
         });
         const content = typeof out === 'string' ? out : out && out.content;
         if (typeof content === 'string' && content.trim()) return content.trim();
-        throw Object.assign(new Error('Hack Club AI returned an empty response'), { code: 'HACKCLUB_EMPTY' });
+        throw Object.assign(new Error('AI returned an empty response'), { code: 'HACKCLUB_EMPTY' });
     } catch (e) {
         throw adaptError(e);
     }
@@ -150,111 +157,118 @@ async function aiChatCompletion(messages, opts = {}) {
  * (or no deltas at all) the one-shot call is replayed as a single delta, which
  * keeps streaming endpoints working rather than failing.
  *
+ * With no Hack Club key the stream is skipped and the one-shot call goes
+ * straight to OpenRouter.
+ *
  * @param {Array<{role: string, content: any}>} messages
  * @param {{ onDelta?: (chunk: string) => void }} [opts]
  * @returns {Promise<string>} full content
  */
 async function aiChatCompletionStream(messages, opts = {}) {
     const key = hackclub.getHackClubKey();
-    if (!key) {
-        const err = new Error('Hack Club AI is not configured (HACKCLUBAI_KEY)');
+    if (!key && !hackclub.getOpenRouterKeys().length) {
+        const err = new Error('AI is not configured (HACKCLUBAI_KEY or OPENROUTER_API_KEYS)');
         err.code = 'AI_NOT_CONFIGURED';
         throw err;
     }
 
     const onDelta = typeof opts.onDelta === 'function' ? opts.onDelta : null;
-    const model = getModelCandidates(opts)[0];
-    const packed = hackclub.toHackClubMessages(messages, { jsonMust: opts.jsonMust === true });
-    const timeoutMs = Number(opts.timeoutMs) || Number(opts.budgetMs) || DEFAULT_TIMEOUT_MS;
 
-    try {
-        const body = {
-            model,
-            messages: packed.messages,
-            temperature: opts.temperature ?? 0.35,
-            max_tokens: opts.max_tokens ?? 1024,
-            stream: true
-        };
-        // A reasoning model thinks before it writes, and none of that thinking is
-        // content: the stream stays silent for a minute and then the whole reply
-        // lands at once. Luna is asked for effort none by default.
-        const reasoning = hackclub.reasoningFor(model, opts.reasoning);
-        if (reasoning) body.reasoning = reasoning;
-        const res = await axios.post(
-            HACKCLUB_URL,
-            body,
-            {
-                headers: { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' },
-                timeout: timeoutMs,
-                responseType: 'stream',
-                validateStatus: () => true,
-                maxBodyLength: Infinity,
-                maxContentLength: Infinity
+    // Stream from Hack Club when it has a key. A stream failure (rate limit,
+    // exhausted balance, 5xx, timeout) falls through to the one-shot call, which
+    // walks haiku → luna → OpenRouter instead of ending the turn with an error.
+    if (key) {
+        const model = getModelCandidates(opts)[0];
+        const packed = hackclub.toHackClubMessages(messages, { jsonMust: opts.jsonMust === true });
+        const timeoutMs = Number(opts.timeoutMs) || Number(opts.budgetMs) || DEFAULT_TIMEOUT_MS;
+
+        try {
+            const body = {
+                model,
+                messages: packed.messages,
+                temperature: opts.temperature ?? 0.35,
+                max_tokens: opts.max_tokens ?? 1024,
+                stream: true
+            };
+            // A reasoning model thinks before it writes, and none of that thinking
+            // is content: the stream stays silent for a minute and then the whole
+            // reply lands at once. Haiku and luna are asked for effort none.
+            const reasoning = hackclub.reasoningFor(model, opts.reasoning);
+            if (reasoning) body.reasoning = reasoning;
+            const res = await axios.post(
+                HACKCLUB_URL,
+                body,
+                {
+                    headers: { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' },
+                    timeout: timeoutMs,
+                    responseType: 'stream',
+                    validateStatus: () => true,
+                    maxBodyLength: Infinity,
+                    maxContentLength: Infinity
+                }
+            );
+
+            if (res.status === 429) {
+                const err = new Error('Hack Club AI rate limited');
+                err.code = 'HACKCLUB_RATE_LIMITED';
+                throw err;
             }
-        );
-
-        if (res.status === 429) {
-            const err = new Error('Hack Club AI rate limited');
-            err.code = 'HACKCLUB_RATE_LIMITED';
-            throw err;
-        }
-        if (res.status < 200 || res.status >= 300) {
-            try {
-                res.data.destroy?.();
-            } catch (_) {
-                /* ignore */
+            if (res.status < 200 || res.status >= 300) {
+                try {
+                    res.data.destroy?.();
+                } catch (_) {
+                    /* ignore */
+                }
+                const err = new Error('Hack Club AI HTTP ' + res.status);
+                err.code = 'HACKCLUB_ERROR';
+                err.status = res.status;
+                throw err;
             }
-            const err = new Error(`Hack Club AI HTTP ${res.status}`);
-            err.code = 'HACKCLUB_ERROR';
-            err.status = res.status;
-            throw err;
-        }
 
-        let full = '';
-        let buffer = '';
-        await new Promise((resolve, reject) => {
-            res.data.on('data', (chunk) => {
-                buffer += chunk.toString('utf8');
-                const parts = buffer.split('\n');
-                buffer = parts.pop() || '';
-                for (const line of parts) {
-                    const trimmed = line.trim();
-                    if (!trimmed || trimmed.startsWith(':')) continue;
-                    if (!trimmed.startsWith('data:')) continue;
-                    const payload = trimmed.slice(5).trim();
-                    if (payload === '[DONE]') continue;
-                    try {
-                        const json = JSON.parse(payload);
-                        const delta = json?.choices?.[0]?.delta?.content ?? json?.choices?.[0]?.message?.content;
-                        if (typeof delta === 'string' && delta) {
-                            full += delta;
-                            if (onDelta) {
-                                try {
-                                    onDelta(delta);
-                                } catch (_) {
-                                    /* the caller's writer failed; keep reading */
+            let full = '';
+            let buffer = '';
+            await new Promise((resolve, reject) => {
+                res.data.on('data', (chunk) => {
+                    buffer += chunk.toString('utf8');
+                    const parts = buffer.split('\n');
+                    buffer = parts.pop() || '';
+                    for (const line of parts) {
+                        const trimmed = line.trim();
+                        if (!trimmed || trimmed.startsWith(':')) continue;
+                        if (!trimmed.startsWith('data:')) continue;
+                        const payload = trimmed.slice(5).trim();
+                        if (payload === '[DONE]') continue;
+                        try {
+                            const json = JSON.parse(payload);
+                            const delta = json?.choices?.[0]?.delta?.content ?? json?.choices?.[0]?.message?.content;
+                            if (typeof delta === 'string' && delta) {
+                                full += delta;
+                                if (onDelta) {
+                                    try {
+                                        onDelta(delta);
+                                    } catch (_) {
+                                        /* the caller's writer failed; keep reading */
+                                    }
                                 }
                             }
+                        } catch (_) {
+                            /* not a JSON frame */
                         }
-                    } catch (_) {
-                        /* not a JSON frame */
                     }
-                }
+                });
+                res.data.on('end', resolve);
+                res.data.on('error', reject);
             });
-            res.data.on('end', resolve);
-            res.data.on('error', reject);
-        });
 
-        if (full.trim()) return full.trim();
-    } catch (e) {
-        // Any stream failure — rate limit, out of balance, 5xx, timeout — falls
-        // through to the one-shot call, which walks the model chain down to
-        // `openrouter/free` instead of ending the turn with an error.
-        console.warn('[ai] stream unavailable, replaying one-shot:', e.code || e.message);
-        await sleep(MAX_RETRY_DELAY_MS);
+            if (full.trim()) return full.trim();
+        } catch (e) {
+            console.warn('[ai] stream unavailable, replaying one-shot:', e.code || e.message);
+            await sleep(MAX_RETRY_DELAY_MS);
+        }
     }
 
-    // No usable stream: replay the one-shot answer so the endpoint still works.
+    // No usable stream: replay the one-shot answer so the endpoint still works
+    // through the full chain, including the OpenRouter fallback.
     const text = await aiChatCompletion(messages, opts);
     if (onDelta && text) {
         try {

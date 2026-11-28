@@ -8544,7 +8544,7 @@ Post: ${content}
 
 If no dates are found, return {"events": []}.`;
 
-        // The shared chain (haiku → luna → openrouter/free) does the falling back;
+        // The shared chain (haiku → luna on Hack Club, then OpenRouter) does the falling back;
         // this loop just retries the same call once more.
         const models = [process.env.HACKCLUBAI_MODEL || 'anthropic/claude-haiku-5.5'];
 
@@ -8574,12 +8574,12 @@ If no dates are found, return {"events": []}.`;
         const aiResponse = response.content || response;
         
         if (!aiResponse) {
-            console.error('[Calendar AI] OpenRouter response content is empty');
+            console.error('[Calendar AI] AI response content is empty');
             return;
         }
         
         if (typeof aiResponse !== 'string') {
-            console.error('[Calendar AI] OpenRouter response is not a string:', typeof aiResponse);
+            console.error('[Calendar AI] AI response is not a string:', typeof aiResponse);
             return;
         }
 
@@ -8636,9 +8636,9 @@ const server = app.listen(PORT, () => {
     info(`Server running on port ${PORT} `);
     info(`Environment: ${process.env.NODE_ENV || 'development'} `);
     if (getAiKeys().length) {
-        debug('✓ Hack Club AI key loaded (openai/gpt-6-luna; openrouter/free is the last fallback)');
+        debug('✓ AI configured: haiku → luna on Hack Club, then OpenRouter with key rotation');
     } else {
-        console.warn('ℹ️ No HACKCLUBAI_KEY — AI features disabled until the key is set (see .env.example)');
+        console.warn('ℹ️ No HACKCLUBAI_KEY or OPENROUTER_API_KEYS — AI features disabled until a key is set (see .env.example)');
     }
 });
 

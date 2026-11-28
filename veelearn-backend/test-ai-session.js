@@ -34,8 +34,10 @@ function ok(name, cond, detail) {
 const chatClient = require('./ai-chat');
 const hackclub = require('./hackclub-ai');
 
-// The product chain is claude-haiku-5.5 → gpt-6-luna → openrouter/free. Haiku
-// and luna can both be told not to reason, so a turn writes instead of waiting.
+// The product chain is claude-haiku-5.5 → gpt-6-luna on Hack Club, then a
+// separate provider: OpenRouter with openrouter/free and rotating API keys.
+// Haiku and luna can both be told not to reason, so a turn writes instead of
+// waiting.
 ok('the shared model is claude-haiku-5.5', chatClient.DEFAULT_MODEL === 'anthropic/claude-haiku-5.5', chatClient.DEFAULT_MODEL);
 ok('the Hack Club client defaults to the same model', hackclub.DEFAULT_MODEL === 'anthropic/claude-haiku-5.5', hackclub.DEFAULT_MODEL);
 ok('no pipeline still leads with the old GLM', !/z-ai\/glm-5\.3-flash:nitro/.test(fs.readFileSync(path.join(__dirname, 'ai-chat.js'), 'utf8')) && !/z-ai\/glm-5\.3-flash:nitro/.test(fs.readFileSync(path.join(__dirname, 'hackclub-ai.js'), 'utf8')));
@@ -56,22 +58,24 @@ ok(
     )
 );
 ok(
-    'the fallback chain is exactly luna then openrouter/free',
-    JSON.stringify(hackclub.DEFAULT_FALLBACK_MODELS) === JSON.stringify(['openai/gpt-6-luna', 'openrouter/free']),
+    'the Hack Club fallback is exactly luna',
+    JSON.stringify(hackclub.DEFAULT_FALLBACK_MODELS) === JSON.stringify(['openai/gpt-6-luna']),
     JSON.stringify(hackclub.DEFAULT_FALLBACK_MODELS)
 );
-ok('the endpoint is Hack Club, not OpenRouter', /ai\.hackclub\.com/.test(fs.readFileSync(path.join(__dirname, 'hackclub-ai.js'), 'utf8')));
-// Hack Club is the only provider. `openrouter/free` is one of its model ids and
-// the last link in the chain, so an exhausted balance still answers.
 const hackclubSrc = fs.readFileSync(path.join(__dirname, 'hackclub-ai.js'), 'utf8');
-ok('openrouter/free is a Hack Club fallback model', (hackclub.DEFAULT_FALLBACK_MODELS || []).includes('openrouter/free'));
+ok('the Hack Club endpoint is called first', hackclubSrc.includes('https://ai.hackclub.com/proxy/v1/chat/completions'));
 ok(
-    'the chain ends with openrouter/free',
-    hackclub.getHackClubModelCandidates().slice(-1)[0] === 'openrouter/free',
-    hackclub.getHackClubModelCandidates().join(',')
+    'OpenRouter is a separate provider with rotating keys',
+    hackclubSrc.includes('https://openrouter.ai/api/v1/chat/completions') &&
+        hackclubSrc.includes('OPENROUTER_API_KEYS') &&
+        hackclubSrc.includes('OPENROUTER_MODEL') &&
+        hackclubSrc.includes('openRouterKeyCursor')
 );
-ok('the chain starts with claude-haiku-5.5', hackclub.DEFAULT_MODEL === 'anthropic/claude-haiku-5.5', hackclub.DEFAULT_MODEL);
-ok('there is no second provider or endpoint', !/openrouter\.ai\/api/.test(hackclubSrc) && !/OPENROUTER_API_KEY/.test(hackclubSrc));
+ok(
+    'the OpenRouter model defaults to openrouter/free',
+    hackclub.getOpenRouterModel() === 'openrouter/free',
+    hackclub.getOpenRouterModel()
+);
 
 // Haiku leads the chain, so the board, the lesson and every other caller share
 // it — with reasoning off, which is what keeps replies coming.
@@ -134,34 +138,66 @@ ok('a deliberate model override still wins', (() => {
     return model === 'google/gemma-4-31b-it:free';
 })());
 
-ok('the chain is haiku, then luna, then openrouter/free', (() => {
+ok('the Hack Club chain is haiku, then luna', (() => {
     const list = hackclub.getHackClubModelCandidates();
     return (
-        list.length === 3 &&
+        list.length === 2 &&
         list[0] === 'anthropic/claude-haiku-5.5' &&
-        list[1] === 'openai/gpt-6-luna' &&
-        list[2] === 'openrouter/free'
+        list[1] === 'openai/gpt-6-luna'
     );
 })());
-ok('the chain never repeats a model', (() => {
+ok('the Hack Club chain never repeats a model', (() => {
     const list = hackclub.getHackClubModelCandidates('google/gemma-4-26b-a4b-it');
     return new Set(list).size === list.length;
 })());
 
-ok('no key means an empty list', (() => {
+ok('OpenRouter keys are read from one comma-separated variable', (() => {
+    const before = process.env.OPENROUTER_API_KEYS;
+    process.env.OPENROUTER_API_KEYS = ' or-key-1 , or-key-2 ,, or-key-1, or-key-3 ';
+    const keys = hackclub.getOpenRouterKeys();
+    if (before === undefined) delete process.env.OPENROUTER_API_KEYS;
+    else process.env.OPENROUTER_API_KEYS = before;
+    return JSON.stringify(keys) === JSON.stringify(['or-key-1', 'or-key-2', 'or-key-3']);
+})());
+ok('OPENROUTER_MODEL replaces the free default', (() => {
+    const before = process.env.OPENROUTER_MODEL;
+    delete process.env.OPENROUTER_MODEL;
+    const fallback = hackclub.getOpenRouterModel();
+    process.env.OPENROUTER_MODEL = 'deepseek/deepseek-chat-v3:free';
+    const chosen = hackclub.getOpenRouterModel();
+    if (before === undefined) delete process.env.OPENROUTER_MODEL;
+    else process.env.OPENROUTER_MODEL = before;
+    return fallback === 'openrouter/free' && chosen === 'deepseek/deepseek-chat-v3:free';
+})());
+
+ok('no key anywhere means an empty list', (() => {
     const before = process.env.HACKCLUBAI_KEY;
+    const beforeOr = process.env.OPENROUTER_API_KEYS;
     delete process.env.HACKCLUBAI_KEY;
+    delete process.env.OPENROUTER_API_KEYS;
     const list = chatClient.getAiKeys();
     if (before !== undefined) process.env.HACKCLUBAI_KEY = before;
+    if (beforeOr !== undefined) process.env.OPENROUTER_API_KEYS = beforeOr;
     return list.length === 0;
 })());
-ok('an extra fallback from env still comes before the built-in free model', (() => {
+ok('OpenRouter alone still counts as configured', (() => {
+    const before = process.env.HACKCLUBAI_KEY;
+    const beforeOr = process.env.OPENROUTER_API_KEYS;
+    delete process.env.HACKCLUBAI_KEY;
+    process.env.OPENROUTER_API_KEYS = 'or-only';
+    const list = chatClient.getAiKeys();
+    if (before !== undefined) process.env.HACKCLUBAI_KEY = before;
+    if (beforeOr === undefined) delete process.env.OPENROUTER_API_KEYS;
+    else process.env.OPENROUTER_API_KEYS = beforeOr;
+    return JSON.stringify(list) === JSON.stringify(['or-only']);
+})());
+ok('an extra fallback from env still comes before luna', (() => {
     const before = process.env.HACKCLUBAI_FALLBACK_MODELS;
     process.env.HACKCLUBAI_FALLBACK_MODELS = 'explicit/extra';
     const list = hackclub.getHackClubModelCandidates();
     if (before === undefined) delete process.env.HACKCLUBAI_FALLBACK_MODELS;
     else process.env.HACKCLUBAI_FALLBACK_MODELS = before;
-    return list.indexOf('explicit/extra') > -1 && list.indexOf('explicit/extra') < list.indexOf('openrouter/free');
+    return list.indexOf('explicit/extra') > -1 && list.indexOf('explicit/extra') < list.indexOf('openai/gpt-6-luna');
 })());
 
 const savedModel = process.env.HACKCLUBAI_MODEL;
@@ -1000,19 +1036,27 @@ ok('a finished item advances even if the model asks to stay', createSessionAI.de
         }
     }
 
-    // ---- an exhausted balance must not take every AI endpoint down
-    // Hack Club answers 402 "Insufficient balance" for the paid models when the
-    // account is empty. The chain now ends in `openrouter/free`, a free Hack Club
-    // model, so the turn still answers — same endpoint, same key.
+    // ---- an exhausted Hack Club balance must not take every AI endpoint down
+    // Hack Club answers 402 "Insufficient balance" for both models when the
+    // account is empty. The chain then moves to OpenRouter, which rotates API
+    // keys: a throttled first key must hand the turn to the second key.
     {
         const axios = require('axios');
         const realPost = axios.post;
         const savedKey = process.env.HACKCLUBAI_KEY;
+        const savedOrKeys = process.env.OPENROUTER_API_KEYS;
+        const savedOrModel = process.env.OPENROUTER_MODEL;
         process.env.HACKCLUBAI_KEY = 'hc-test-key';
+        process.env.OPENROUTER_API_KEYS = 'or-key-1,or-key-2';
+        delete process.env.OPENROUTER_MODEL;
         const calls = [];
-        axios.post = async (url, body) => {
-            calls.push({ url, model: body.model, max_tokens: body.max_tokens });
-            if (body.model === 'openrouter/free') {
+        axios.post = async (url, body, config) => {
+            const key = String(config?.headers?.Authorization || '').replace('Bearer ', '');
+            calls.push({ url, model: body.model, max_tokens: body.max_tokens, key });
+            if (url === 'https://openrouter.ai/api/v1/chat/completions') {
+                if (key === 'or-key-1') {
+                    return { status: 429, data: { error: { message: 'Rate limit exceeded' } } };
+                }
                 return { status: 200, data: { choices: [{ message: { content: 'free model answer' }, finish_reason: 'stop' }] } };
             }
             return { status: 402, data: { error: { message: 'Insufficient balance' } } };
@@ -1025,23 +1069,94 @@ ok('a finished item advances even if the model asks to stay', createSessionAI.de
                     reported = m;
                 }
             });
-            ok('an out-of-balance Hack Club falls back to openrouter/free', out.content === 'free model answer', JSON.stringify(out).slice(0, 120));
+            const onHackClub = calls.filter((c) => c.url === 'https://ai.hackclub.com/proxy/v1/chat/completions');
+            const onOpenRouter = calls.filter((c) => c.url === 'https://openrouter.ai/api/v1/chat/completions');
+            ok('an out-of-balance Hack Club falls back to OpenRouter', out.content === 'free model answer', JSON.stringify(out).slice(0, 120));
             ok(
-                'the fallback stays on the Hack Club endpoint',
-                calls[calls.length - 1].url === 'https://ai.hackclub.com/proxy/v1/chat/completions',
-                calls[calls.length - 1].url
+                'both Hack Club models are tried before OpenRouter',
+                JSON.stringify(onHackClub.map((c) => c.model)) === JSON.stringify(['anthropic/claude-haiku-5.5', 'openai/gpt-6-luna']),
+                JSON.stringify(onHackClub.map((c) => c.model))
             );
             ok(
-                'every other model is tried first',
-                calls.length > 1 && calls.slice(0, -1).every((c) => c.model !== 'openrouter/free'),
-                JSON.stringify(calls.map((c) => c.model))
+                'the fallback uses the OpenRouter endpoint with OPENROUTER_MODEL',
+                onOpenRouter.length > 0 && onOpenRouter.every((c) => c.model === 'openrouter/free'),
+                JSON.stringify(onOpenRouter.map((c) => c.model))
+            );
+            ok(
+                'a rate-limited OpenRouter key rotates to the next key',
+                onOpenRouter.length >= 2 && onOpenRouter[0].key === 'or-key-1' && onOpenRouter[1].key === 'or-key-2',
+                JSON.stringify(onOpenRouter.map((c) => c.key))
             );
             ok('the caller is told openrouter/free answered', reported === 'openrouter/free', String(reported));
-            ok('the free model gets a token budget free models can honour', calls[calls.length - 1].max_tokens <= 8192, String(calls[calls.length - 1].max_tokens));
+            ok('the free model gets a token budget free models can honour', onOpenRouter[onOpenRouter.length - 1].max_tokens <= 8192, String(onOpenRouter[onOpenRouter.length - 1].max_tokens));
         } finally {
             axios.post = realPost;
             if (savedKey === undefined) delete process.env.HACKCLUBAI_KEY;
             else process.env.HACKCLUBAI_KEY = savedKey;
+            if (savedOrKeys === undefined) delete process.env.OPENROUTER_API_KEYS;
+            else process.env.OPENROUTER_API_KEYS = savedOrKeys;
+            if (savedOrModel === undefined) delete process.env.OPENROUTER_MODEL;
+            else process.env.OPENROUTER_MODEL = savedOrModel;
+        }
+    }
+
+    // ---- OpenRouter alone still answers when Hack Club has no key
+    {
+        const axios = require('axios');
+        const realPost = axios.post;
+        const savedKey = process.env.HACKCLUBAI_KEY;
+        const savedOrKeys = process.env.OPENROUTER_API_KEYS;
+        delete process.env.HACKCLUBAI_KEY;
+        process.env.OPENROUTER_API_KEYS = 'or-only';
+        const urls = [];
+        axios.post = async (url) => {
+            urls.push(url);
+            return { status: 200, data: { choices: [{ message: { content: 'openrouter only' } }] } };
+        };
+        try {
+            const out = await hackclub.hackClubChatCompletion([{ role: 'user', content: 'hi' }], { jsonMust: false });
+            ok('with no Hack Club key the turn answers on OpenRouter', out.content === 'openrouter only', JSON.stringify(out).slice(0, 100));
+            ok(
+                'the Hack Club endpoint is skipped without its key',
+                urls.length === 1 && urls[0] === 'https://openrouter.ai/api/v1/chat/completions',
+                JSON.stringify(urls)
+            );
+        } finally {
+            axios.post = realPost;
+            if (savedKey !== undefined) process.env.HACKCLUBAI_KEY = savedKey;
+            if (savedOrKeys === undefined) delete process.env.OPENROUTER_API_KEYS;
+            else process.env.OPENROUTER_API_KEYS = savedOrKeys;
+        }
+    }
+
+    // ---- every OpenRouter key throttled: one attempt per key, then a clear code
+    {
+        const axios = require('axios');
+        const realPost = axios.post;
+        const savedKey = process.env.HACKCLUBAI_KEY;
+        const savedOrKeys = process.env.OPENROUTER_API_KEYS;
+        process.env.HACKCLUBAI_KEY = 'hc-test-key';
+        process.env.OPENROUTER_API_KEYS = 'only-key';
+        let orCalls = 0;
+        axios.post = async (url) => {
+            if (url === 'https://openrouter.ai/api/v1/chat/completions') orCalls += 1;
+            return { status: 429, data: { error: { message: 'Rate limit exceeded' } } };
+        };
+        try {
+            let code = null;
+            try {
+                await hackclub.hackClubChatCompletion([{ role: 'user', content: 'hi' }], { jsonMust: false });
+            } catch (e) {
+                code = e.code;
+            }
+            ok('a single throttled OpenRouter key fails with a rate-limit code', code === 'OPENROUTER_RATE_LIMITED', String(code));
+            ok('one key is tried once, not in a loop', orCalls === 1, String(orCalls));
+        } finally {
+            axios.post = realPost;
+            if (savedKey === undefined) delete process.env.HACKCLUBAI_KEY;
+            else process.env.HACKCLUBAI_KEY = savedKey;
+            if (savedOrKeys === undefined) delete process.env.OPENROUTER_API_KEYS;
+            else process.env.OPENROUTER_API_KEYS = savedOrKeys;
         }
     }
 

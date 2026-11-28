@@ -2,21 +2,24 @@ const axios = require('axios');
 
 const HACKCLUB_URL = 'https://ai.hackclub.com/proxy/v1/chat/completions';
 /**
- * The product's chain, exactly: Claude Haiku 5.5 first, then gpt-6-luna, then
- * `openrouter/free`. Haiku is fast and cheap and can be asked for no reasoning,
- * so a turn writes its answer instead of thinking silently for a minute first.
+ * Hack Club's part of the chain, exactly: Claude Haiku 5.5 first, then
+ * gpt-6-luna. Haiku is fast and cheap and can be asked for no reasoning, so a
+ * turn writes its answer instead of thinking silently for a minute first.
  * Standard ids only — never a `:nitro` variant, which routes to expensive
  * providers.
  */
 const DEFAULT_MODEL = 'anthropic/claude-haiku-5.5';
 const DEFAULT_JSON_MODEL = DEFAULT_MODEL;
+/** The last Hack Club model. If it fails too, the call moves to OpenRouter. */
+const DEFAULT_FALLBACK_MODELS = ['openai/gpt-6-luna'];
 /**
- * The rest of the chain: gpt-6-luna second, then `openrouter/free` — a free model
- * served by the same Hack Club proxy, which routes to OpenRouter's free models,
- * so an exhausted Hack Club balance still gets an answer. Every id here is a
- * Hack Club model id: one key, no second provider.
+ * The separate fallback provider. Hack Club is tried first with the two models
+ * above; only when both fail (rate limit, exhausted balance, timeout, empty
+ * reply, or no key) does the call move to OpenRouter. `OPENROUTER_API_KEYS` is a
+ * comma-separated list: a rate-limited or rejected key rotates to the next one.
  */
-const DEFAULT_FALLBACK_MODELS = ['openai/gpt-6-luna', 'openrouter/free'];
+const OPENROUTER_URL = 'https://openrouter.ai/api/v1/chat/completions';
+const DEFAULT_OPENROUTER_MODEL = 'openrouter/free';
 const DEFAULT_TIMEOUT_MS = 180000;
 
 const JSON_MUST =
@@ -24,6 +27,32 @@ const JSON_MUST =
 
 function getHackClubKey() {
     return String(process.env.HACKCLUBAI_KEY || '').trim();
+}
+
+/** Every configured OpenRouter key, in order. One comma-separated env list. */
+function getOpenRouterKeys() {
+    const raw = String(process.env.OPENROUTER_API_KEYS || process.env.OPENROUTER_API_KEY || '');
+    const out = [];
+    for (const part of raw.split(',')) {
+        const key = part.trim();
+        if (key && !out.includes(key)) out.push(key);
+    }
+    return out;
+}
+
+/** The OpenRouter model id: `openrouter/free` unless OPENROUTER_MODEL overrides it. */
+function getOpenRouterModel() {
+    return String(process.env.OPENROUTER_MODEL || '').trim() || DEFAULT_OPENROUTER_MODEL;
+}
+
+/** Free ids reject big output budgets; a paid OpenRouter id keeps the ask. */
+function isFreeModel(model) {
+    const id = String(model || '');
+    return id.startsWith('openrouter/') || id.endsWith(':free');
+}
+
+function clampTokens(model, requested) {
+    return isFreeModel(model) ? Math.min(requested, 8192) : requested;
 }
 
 function getHackClubModel() {
@@ -35,7 +64,7 @@ function getHackClubModel() {
     return env || DEFAULT_MODEL;
 }
 
-/** The models to try, in order: this one, the account's, then the twins. */
+/** The Hack Club models to try, in order: this one, the account's, then luna. */
 function getHackClubModelCandidates(explicit) {
     const out = [];
     const push = (m) => {
@@ -249,11 +278,48 @@ function withFileContext(newMessages, fileContext) {
     };
 }
 
+/**
+ * OpenRouter is OpenAI-compatible, so it takes the same packed messages: text,
+ * `file` parts for PDFs (file-parser plugin) and `image_url` parts. The Hack Club
+ * annotation turn is not part of OpenRouter's message schema, so it is dropped
+ * while the file itself is re-sent.
+ */
+function toOpenRouterMessages(messages, { jsonMust = true, fileContext } = {}) {
+    if (!fileContext?.userMessage) return toHackClubMessages(messages, { jsonMust });
+    const follow = toHackClubMessages(messages, { jsonMust });
+    const followUser = follow.userMessage;
+    const followContent =
+        typeof followUser.content === 'string'
+            ? followUser.content
+            : flattenContent((followUser.content || []).filter((p) => p.type === 'text'));
+    return {
+        messages: [
+            fileContext.userMessage,
+            { role: 'assistant', content: fileContext.content || '' },
+            { role: 'user', content: appendJsonMust(followContent) }
+        ],
+        userMessage: fileContext.userMessage
+    };
+}
+
 async function postChat(body, timeoutMs) {
     const key = getHackClubKey();
     return axios.post(HACKCLUB_URL, body, {
         headers: {
             Authorization: `Bearer ${key}`,
+            'Content-Type': 'application/json'
+        },
+        timeout: timeoutMs,
+        maxBodyLength: Infinity,
+        maxContentLength: Infinity,
+        validateStatus: () => true
+    });
+}
+
+async function postOpenRouter(body, timeoutMs, key) {
+    return axios.post(OPENROUTER_URL, body, {
+        headers: {
+            Authorization: 'Bearer ' + key,
             'Content-Type': 'application/json'
         },
         timeout: timeoutMs,
@@ -284,10 +350,10 @@ async function hackClubChatCompletionOnce(messages, opts = {}) {
         : toHackClubMessages(messages, { jsonMust });
     const hcMessages = packed.messages;
     const hasFiles = messagesHaveFiles(hcMessages) && !opts.fileContext?.annotations;
-    // Free routed models cap output below a lesson's ideal budget; asking for more
-    // is a 400, so this one model gets a budget free models can honour.
+    // Free ids cap output below a lesson's ideal budget; asking for more is a
+    // 400, so these models get a budget free models can honour.
     const requestedTokens = opts.max_tokens ?? 32768;
-    const maxTokens = /^openrouter\//i.test(model) ? Math.min(requestedTokens, 8192) : requestedTokens;
+    const maxTokens = clampTokens(model, requestedTokens);
     const timeoutMs = opts.timeoutMs ?? (hasFiles ? 240000 : DEFAULT_TIMEOUT_MS);
 
     const engines = hasFiles
@@ -382,48 +448,169 @@ async function hackClubChatCompletionOnce(messages, opts = {}) {
     throw lastError || Object.assign(new Error('Hack Club AI returned an empty response'), { code: 'HACKCLUB_EMPTY' });
 }
 
+// Which key answered last. Starting each call there means a key that was rate
+// limited earlier is not hammered on every request.
+let openRouterKeyCursor = 0;
+
 /**
- * Public entry point. Walks getHackClubModelCandidates so a throttled or
- * unavailable model does not cost the caller its answer. The chain ends in
- * `openrouter/free`, a free Hack Club model id, so an exhausted balance or a
- * broken lead model still produces a reply instead of an error.
+ * One OpenRouter call with key rotation. A 429, an out-of-credit 402, a bad key
+ * (401/403) or a 5xx rotates to the next key; a 400 (bad body or model) does
+ * not, because no key can fix it. The successful key is remembered.
+ */
+async function openRouterChatCompletionOnce(messages, opts = {}) {
+    const keys = getOpenRouterKeys();
+    if (!keys.length) {
+        const err = new Error('OpenRouter is not configured (OPENROUTER_API_KEYS)');
+        err.code = 'OPENROUTER_NOT_CONFIGURED';
+        throw err;
+    }
+
+    const model = opts.model || getOpenRouterModel();
+    const jsonMust = opts.jsonMust !== false;
+    const packed = toOpenRouterMessages(messages, { jsonMust, fileContext: opts.fileContext });
+    const orMessages = packed.messages;
+    const hasFiles = messagesHaveFiles(orMessages);
+    const requestedTokens = opts.max_tokens ?? 32768;
+    const maxTokens = clampTokens(model, requestedTokens);
+    const timeoutMs = opts.timeoutMs ?? (hasFiles ? 240000 : DEFAULT_TIMEOUT_MS);
+
+    const body = {
+        model,
+        messages: orMessages,
+        temperature: opts.temperature ?? 0.1,
+        max_tokens: maxTokens
+    };
+    if (hasFiles) body.plugins = [fileParserPlugin(opts.pdfEngine || 'pdf-text')];
+
+    let lastError = null;
+    const start = openRouterKeyCursor % keys.length;
+    for (let attempt = 0; attempt < keys.length; attempt += 1) {
+        const idx = (start + attempt) % keys.length;
+        try {
+            const res = await postOpenRouter(body, timeoutMs, keys[idx]);
+            if (res.status === 429 || res.status === 401 || res.status === 402 || res.status === 403) {
+                lastError = Object.assign(
+                    new Error('OpenRouter key ' + (idx + 1) + ' rejected (HTTP ' + res.status + ')'),
+                    {
+                        code: res.status === 429 ? 'OPENROUTER_RATE_LIMITED' : 'OPENROUTER_KEY_REJECTED',
+                        status: res.status
+                    }
+                );
+                continue;
+            }
+            if (res.status === 400) {
+                const msg = res.data?.error?.message || res.data?.message || 'OpenRouter HTTP 400';
+                throw Object.assign(new Error(typeof msg === 'string' ? msg : 'OpenRouter request failed'), {
+                    code: 'OPENROUTER_ERROR',
+                    status: 400
+                });
+            }
+            if (res.status < 200 || res.status >= 300) {
+                const msg = res.data?.error?.message || res.data?.message || 'OpenRouter HTTP ' + res.status;
+                lastError = Object.assign(new Error(typeof msg === 'string' ? msg : 'OpenRouter request failed'), {
+                    code: 'OPENROUTER_ERROR',
+                    status: res.status
+                });
+                continue;
+            }
+
+            const choice = res.data?.choices?.[0] || {};
+            const msg = choice.message || {};
+            const content = extractAssistantText(res.data);
+            if (content) {
+                openRouterKeyCursor = idx;
+                return {
+                    content,
+                    annotations: msg.annotations || null,
+                    userMessage: packed.userMessage,
+                    finishReason: choice.finish_reason || null,
+                    model
+                };
+            }
+
+            lastError = Object.assign(new Error('OpenRouter returned an empty response'), { code: 'OPENROUTER_EMPTY' });
+        } catch (e) {
+            if (e.code === 'OPENROUTER_ERROR' || e.code === 'OPENROUTER_NOT_CONFIGURED') throw e;
+            lastError = Object.assign(new Error(e.message || 'OpenRouter request failed'), {
+                code: e.code === 'ECONNABORTED' ? 'OPENROUTER_TIMEOUT' : 'OPENROUTER_ERROR',
+                status: e.response?.status
+            });
+        }
+    }
+
+    throw lastError || Object.assign(new Error('OpenRouter request failed'), { code: 'OPENROUTER_ERROR' });
+}
+
+/**
+ * Public entry point. Hack Club first — haiku, then luna. Only when both fail
+ * (or Hack Club has no key) does the call move to OpenRouter, which rotates
+ * through `OPENROUTER_API_KEYS` so one rate-limited key does not lose the turn.
  */
 async function hackClubChatCompletion(messages, opts = {}) {
     const models = getHackClubModelCandidates(opts.model);
     let lastError = null;
-    for (let i = 0; i < models.length; i += 1) {
-        try {
-            const out = await hackClubChatCompletionOnce(messages, Object.assign({}, opts, { model: models[i] }));
-            // Lets the caller report the model that actually answered, not just
-            // "the AI" — the chain makes that ambiguous otherwise.
-            if (typeof opts.onModel === 'function') opts.onModel(models[i]);
-            return out;
-        } catch (e) {
-            lastError = e;
-            const retryable =
-                e.code === 'HACKCLUB_RATE_LIMITED' ||
-                e.code === 'HACKCLUB_ERROR' ||
-                e.code === 'HACKCLUB_EMPTY' ||
-                e.code === 'HACKCLUB_TIMEOUT' ||
-                e.code === 'HACKCLUB_NOT_CONFIGURED';
-            if (!retryable || i === models.length - 1) throw e;
+
+    if (getHackClubKey()) {
+        for (let i = 0; i < models.length; i += 1) {
+            try {
+                const out = await hackClubChatCompletionOnce(messages, Object.assign({}, opts, { model: models[i] }));
+                // Lets the caller report the model that actually answered, not just
+                // "the AI" — the chain makes that ambiguous otherwise.
+                if (typeof opts.onModel === 'function') opts.onModel(models[i]);
+                return out;
+            } catch (e) {
+                lastError = e;
+                const retryable =
+                    e.code === 'HACKCLUB_RATE_LIMITED' ||
+                    e.code === 'HACKCLUB_ERROR' ||
+                    e.code === 'HACKCLUB_EMPTY' ||
+                    e.code === 'HACKCLUB_TIMEOUT' ||
+                    e.code === 'HACKCLUB_NOT_CONFIGURED';
+                if (!retryable || i === models.length - 1) break;
+            }
         }
+    } else {
+        lastError = Object.assign(new Error('Hack Club AI is not configured'), { code: 'HACKCLUB_NOT_CONFIGURED' });
     }
-    throw lastError || Object.assign(new Error('Hack Club AI request failed'), { code: 'HACKCLUB_ERROR' });
+
+    // Both Hack Club models are out. OpenRouter is the last resort, on its own
+    // keys, so an exhausted Hack Club balance still produces an answer.
+    try {
+        const model = getOpenRouterModel();
+        const out = await openRouterChatCompletionOnce(messages, Object.assign({}, opts, { model }));
+        if (typeof opts.onModel === 'function') opts.onModel(model);
+        return out;
+    } catch (e) {
+        // Surface the provider that failed last: a throttled OpenRouter key
+        // should reach the caller as a rate limit, not as the Hack Club error
+        // that sent the call there. When OpenRouter has no key at all, the
+        // Hack Club failure is the useful one.
+        if (e.code === 'OPENROUTER_NOT_CONFIGURED' && lastError) {
+            lastError.openRouterError = e;
+            throw lastError;
+        }
+        if (lastError) e.hackClubError = lastError;
+        throw e;
+    }
 }
 
 module.exports = {
     hackClubChatCompletion,
     hackClubChatCompletionOnce,
+    openRouterChatCompletionOnce,
     getHackClubModelCandidates,
-    DEFAULT_FALLBACK_MODELS,
-    extractAssistantText,
-    toHackClubMessages,
     getHackClubKey,
     getHackClubModel,
     getHackClubJsonModel,
-    JSON_MUST,
-    reasoningFor,
+    getOpenRouterKeys,
+    getOpenRouterModel,
+    DEFAULT_FALLBACK_MODELS,
+    DEFAULT_OPENROUTER_MODEL,
     DEFAULT_MODEL,
-    DEFAULT_JSON_MODEL
+    DEFAULT_JSON_MODEL,
+    OPENROUTER_URL,
+    extractAssistantText,
+    toHackClubMessages,
+    JSON_MUST,
+    reasoningFor
 };

@@ -4,15 +4,17 @@
 
 ---
 
-### ✅ MODEL CHAIN: CLAUDE HAIKU 5.5 → GPT-6 LUNA → OPENROUTER/FREE
+### ✅ MODEL CHAIN: HACK CLUB (HAIKU 5.5 → GPT-6 LUNA) → OPENROUTER/FREE
 
-**Status**: COMPLETE (offline-verified: 263 + 73 + 113 + 122 + 91 + 32 checks green; the live Hack Club proxy was not called)
+**Status**: COMPLETE (offline-verified: `test-ai-session.js` 269 green; no live provider key was available, so neither Hack Club nor OpenRouter was called for real)
 
-- **The product chain is exactly three models**, all Hack Club model ids on the same `https://ai.hackclub.com/proxy/v1/chat/completions` call with the same `HACKCLUBAI_KEY`: `anthropic/claude-haiku-5.5` leads, `openai/gpt-6-luna` is the second try, `openrouter/free` (free, and routed by Hack Club to OpenRouter's free models) is the last. `hackclub-ai.js` and `ai-chat.js` both default to haiku; `DEFAULT_FALLBACK_MODELS = ['openai/gpt-6-luna', 'openrouter/free']`. This supersedes the luna-first notes in the sections below.
-- **Per-feature pins follow the same order.** `session-engine.js` and `unit-pack.js` lessons, the outline filler and its fallback writer, and calendar parsing all default to haiku instead of luna/gemma/gemini; the board keeps haiku. Env overrides (`VEELEARN_LESSON_MODEL`, `VEELEARN_OUTLINE_MODEL`, `HACKCLUBAI_MODEL`) still win and still fall back through the chain.
+- **Hack Club is tried first, exactly two models**: `anthropic/claude-haiku-5.5` leads and `openai/gpt-6-luna` is the second try, both on `https://ai.hackclub.com/proxy/v1/chat/completions` with `HACKCLUBAI_KEY`. `hackclub-ai.js` and `ai-chat.js` both default to haiku; `DEFAULT_FALLBACK_MODELS = ['openai/gpt-6-luna']`.
+- **OpenRouter is a separate provider and the last resort.** Only when both Hack Club models fail (rate limit, exhausted balance, timeout, empty reply, or no Hack Club key) does the call move to `https://openrouter.ai/api/v1/chat/completions` with `OPENROUTER_MODEL` (default `openrouter/free`). `openrouter/free` is no longer a Hack Club model id.
+- **OpenRouter keys rotate.** `OPENROUTER_API_KEYS` is a comma-separated list; a 429, 402, 401/403 or 5xx rotates to the next key, and the key that answered is remembered for the next call, so one throttled key does not lose the turn. A 400 (bad model/body) does not rotate.
+- **Per-feature pins follow the same order.** `session-engine.js` and `unit-pack.js` lessons, the outline filler and its fallback writer, and calendar parsing all default to haiku; the board keeps haiku. Env overrides (`VEELEARN_LESSON_MODEL`, `VEELEARN_OUTLINE_MODEL`, `HACKCLUBAI_MODEL`) still win.
 - **Reasoning stays off.** `reasoningFor()` asks both haiku and luna for `{ effort: 'none' }`, so the lead model writes instead of thinking silently; an explicit `reasoning` still wins (the board pins effort none too).
-- **Config**: none required. `HACKCLUBAI_MODEL` replaces the lead only — leave it unset to get the chain exactly. `openrouter/free` is clamped to 8192 output tokens because free models reject bigger budgets; a failed stream replays through the one-shot call so streaming lessons reach the fallback.
-- **Tests**: `test-ai-session.js` 263 — the chain is exactly `[haiku, luna, openrouter/free]`, both defaults are haiku, haiku/luna get reasoning-off, env extras precede the built-in fallbacks, a 429 on haiku walks to luna, a 402 on both answers from `openrouter/free` on the Hack Club endpoint with the budget clamped, and no second endpoint or key exists.
+- **Budgets**: free OpenRouter ids (`openrouter/*` or `*:free`) are clamped to 8192 output tokens because they reject bigger budgets; paid ids keep the caller's ask. A failed stream replays through the one-shot call, so streaming lessons reach the OpenRouter fallback too.
+- **Tests**: `test-ai-session.js` 269 — the Hack Club chain is exactly `[haiku, luna]`, both defaults are haiku, haiku/luna get reasoning-off, env extras precede luna, `OPENROUTER_API_KEYS` parses and rotates, `OPENROUTER_MODEL` overrides the default, a 402 on both Hack Club models answers from OpenRouter's own endpoint with `openrouter/free`, a 429 on the first key rotates to the second, OpenRouter alone answers without a Hack Club key, and a single throttled key surfaces `OPENROUTER_RATE_LIMITED`.
 
 ---
 
