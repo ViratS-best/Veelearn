@@ -1306,6 +1306,9 @@ body.learner-shell-active #learner-shell {
 
 @media (max-width: 860px) {
   .ls-mobile-toggle { display: block; }
+  /* The hamburger floats over the open drawer's header, so keep the wordmark
+     clear of it instead of letting the icon sit on top of the title. */
+  #learner-sidebar .ls-brand { padding-left: 54px; }
   #learner-sidebar {
     position: fixed;
     left: 0;
