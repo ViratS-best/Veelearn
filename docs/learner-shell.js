@@ -19,6 +19,17 @@
     feedback: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 10v8l4-3h8a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v4z"/></svg>`
   };
 
+  // One place that owns the mobile drawer, so the hamburger's aria state and
+  // the drawer can never disagree about whether it is open.
+  function setSidebarOpen(open) {
+    document.body.classList.toggle('ls-sidebar-open', !!open);
+    const toggle = document.getElementById('ls-mobile-toggle');
+    if (toggle) {
+      toggle.setAttribute('aria-expanded', open ? 'true' : 'false');
+      toggle.setAttribute('aria-label', open ? 'Close menu' : 'Open menu');
+    }
+  }
+
   function esc(s) {
     return String(s ?? '')
       .replace(/&/g, '&amp;')
@@ -34,7 +45,7 @@
     shell.id = 'learner-shell';
     shell.setAttribute('data-learner-theme', 'warm');
     shell.innerHTML = `
-      <button type="button" class="ls-mobile-toggle" id="ls-mobile-toggle" aria-label="Open menu">☰</button>
+      <button type="button" class="ls-mobile-toggle" id="ls-mobile-toggle" aria-label="Open menu" aria-controls="learner-sidebar" aria-expanded="false">☰</button>
       <aside id="learner-sidebar" aria-label="Veelearn navigation">
         <div class="ls-brand">
           <h1 class="ls-brand-name">Veelearn</h1>
@@ -133,18 +144,25 @@
     `;
     document.body.prepend(shell);
 
+    // The hamburger is a toggle: tapping it again puts the drawer away, which is
+    // also how the drawer closes when its own × is under a thumb.
     document.getElementById('ls-mobile-toggle')?.addEventListener('click', () => {
-      document.body.classList.add('ls-sidebar-open');
+      setSidebarOpen(!document.body.classList.contains('ls-sidebar-open'));
     });
     document.getElementById('ls-sidebar-close')?.addEventListener('click', () => {
-      document.body.classList.remove('ls-sidebar-open');
+      setSidebarOpen(false);
+    });
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && document.body.classList.contains('ls-sidebar-open')) {
+        setSidebarOpen(false);
+      }
     });
 
     shell.querySelectorAll('[data-ls-nav]').forEach((btn) => {
       btn.addEventListener('click', () => {
         const nav = btn.getAttribute('data-ls-nav');
         window.LearnerShell.navigate(nav);
-        document.body.classList.remove('ls-sidebar-open');
+        setSidebarOpen(false);
       });
     });
 
@@ -213,7 +231,8 @@
   }
 
   function hideLearnerShell() {
-    document.body.classList.remove('learner-shell-active', 'ls-sidebar-open');
+    setSidebarOpen(false);
+    document.body.classList.remove('learner-shell-active');
     document.body.style.background = '';
     const shell = document.getElementById('learner-shell');
     if (shell) shell.style.display = 'none';
@@ -432,7 +451,7 @@
       e.preventDefault();
       e.stopPropagation();
       window.LearnerShell.navigate('create');
-      document.body.classList.remove('ls-sidebar-open');
+      setSidebarOpen(false);
     });
     shell.querySelector('[data-flyout-new="sim"]')?.addEventListener('click', (e) => {
       e.preventDefault();
@@ -618,7 +637,7 @@
           if (course && typeof window.__veelearnPushCourse === 'function') {
             window.__veelearnPushCourse(course);
           }
-          document.body.classList.remove('ls-sidebar-open');
+          setSidebarOpen(false);
           if (typeof window.editCourse === 'function') {
             window.LearnerShell.hideLearnerShell();
             await window.editCourse(id);
