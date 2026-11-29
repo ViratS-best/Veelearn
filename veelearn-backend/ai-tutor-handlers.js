@@ -133,16 +133,67 @@ followed by a JSON array of widgetSpec objects.
 const THINK_BLOCK_RE = /<(?:thinking|thought|reasoning|scratchpad|analysis)>[\s\S]*?<\/(?:thinking|thought|reasoning|scratchpad|analysis)>/gi;
 const THINK_LABEL_RE = /^\s*(?:thinking|analysis|scratchpad|reasoning)\s*:[^\n]*(?:\n(?!\s*\n)[^\n]*)*/i;
 const SELF_TALK_RE =
-    /^\s*(?:#{2,}\s*)?(?:we\s+(?:need|must|should)\s+(?:to\s+)?(?:answer\s+(?:the\s+)?user|follow|craft|recommend|produce|reply|respond)|need\s+(?:answer|to\s+answer|to\s+follow)|the\s+user\s+(?:wants|said|asked|is\s+asking)|user\s+(?:wants|asks|said)|i\s+(?:need|should|must|will)\s+(?:to\s+)?(?:answer|recommend|craft|reply|respond)|let'?s?\s+(?:craft|plan|analyze|figure|recommend)|follow(?:ing)?\s+(?:the\s+)?instructions|craft\s+(?:a\s+|the\s+)?(?:final\s+)?(?:response|answer)|(?:from|in)\s+available_courses|available_courses\s+(?:contains|has|holds|lists))/i;
+    /^\s*(?:#{2,}\s*)?(?:we\s+(?:need|must|should)\s+(?:to\s+)?(?:answer\s+(?:the\s+)?(?:latest\s+)?(?:user|learner)|follow|craft|recommend|produce|reply|respond)|need\s+(?:answer|to\s+answer|to\s+follow)|the\s+user\s+(?:wants|said|asked|is\s+asking|has\s+been\s+asking)|user\s+(?:wants|asks|said)|i\s+(?:need|should|must|will)\s+(?:to\s+)?(?:answer|recommend|craft|reply|respond)|let'?s?\s+(?:craft|plan|analyze|figure|recommend)|follow(?:ing)?\s+(?:the\s+)?instructions|from\s+earlier\s+instructions|the\s+instructions\s+say|craft\s+(?:a\s+|the\s+)?(?:final\s+)?(?:response|answer)|(?:from|in)\s+available_courses|available_courses\s+(?:contains|has|holds|lists))/i;
+
+/**
+ * The same leak in its other shapes: a model narrating its own reading of the
+ * chat before it answers ("Let me parse this conversation carefully", "Wait,
+ * that's actually the assistant's message"), or arguing with the rules out loud
+ * ("SIZE consideration", "But also need to end with"). Any paragraph that opens
+ * like this is the model talking to itself, not to the learner.
+ */
+const NOTE_TO_SELF_RE =
+    /^\s*(?:wait,?\s+that'?s|let\s+me\s+(?:re-?read|parse|check|think|analyze|look|see)|then\s+(?:the\s+)?(?:user|assistant|learner|tutor|coach)|size\s+consideration|but\s+also\s+need|also\s+need\s+to|so\s+i\s+can\s+omit|the\s+rule\s*:|consideration\s*:|the\s+conversation\s+ends\s+with)/i;
+
+/** The turn note added right above the request, echoed back as if it were content. */
+const INJECTED_INSTRUCTION_RE =
+    /(?:^|\n)[ \t]*(?:instructions?:[ \t]*)?the\s+next\s+message\s+is\s+the\s+learner['\u2019]?s\s+latest\s+request[^\n]*(?:\n(?![ \t]*\n)[^\n]*)*/gi;
+
+/**
+ * A model that continues a transcript instead of answering it labels its own
+ * turns. Those labels are never part of a reply, so a label line ends the
+ * usable text; a reply that OPENS with one is a replay and is thrown away.
+ */
+const SPEAKER_LABEL_RE = /^(?:you|coach|user|assistant|learner|tutor|system|human|ai)\s*[:\-–]/i;
+const THEN_TURN_RE = /^then\s+(?:the\s+)?(?:user|assistant|learner|tutor|coach)\b/i;
+/** A transcript puts the speaker alone on its line ("You", "Coach") before the text. */
+const SPEAKER_WORD_RE = /^(?:you|coach|user|assistant|learner|tutor|system)$/i;
+const COACH_LABEL_RE = /(?:^|\n)\s*coach\b/gi;
+
+function cutTranscriptEcho(text) {
+    const lines = String(text).split('\n');
+    // A speaker word on its own line is never part of a reply to a learner: the
+    // model is re-writing the transcript, so all of it goes.
+    if (lines.some((line) => SPEAKER_WORD_RE.test(line.trim()))) return '';
+    const at = lines.findIndex((line) => {
+        const t = line.trim();
+        return t && (SPEAKER_LABEL_RE.test(t) || THEN_TURN_RE.test(t));
+    });
+    if (at === 0) return '';
+    if (at > 0) return lines.slice(0, at).join('\n');
+    // No label at a line start, but the persona is speaking in turns anyway.
+    if ((String(text).match(COACH_LABEL_RE) || []).length >= 2) return '';
+    return text;
+}
+
+/**
+ * OpenRouter honours `stop`, so a model that starts another speaker's turn is
+ * cut off mid-token instead of halfway through the transcript it is replaying.
+ * The provider caps this at four.
+ */
+const TUTOR_STOP_SEQUENCES = ['\nUser:', '\nCoach:', '\nAssistant:', '\nYou:'];
 
 function stripReasoningLeak(text) {
     if (!text || typeof text !== 'string') return text;
     const withoutBlocks = String(text)
         .replace(THINK_BLOCK_RE, '\n\n')
-        .replace(THINK_LABEL_RE, ' ');
-    const kept = withoutBlocks.split(/\n\s*\n/).filter((block) => {
+        .replace(THINK_LABEL_RE, ' ')
+        .replace(INJECTED_INSTRUCTION_RE, '\n\n');
+    const usable = cutTranscriptEcho(withoutBlocks);
+    if (!usable) return '';
+    const kept = usable.split(/\n\s*\n/).filter((block) => {
         const firstLine = block.trim().split('\n')[0] || '';
-        return !SELF_TALK_RE.test(firstLine);
+        return !SELF_TALK_RE.test(firstLine) && !NOTE_TO_SELF_RE.test(firstLine);
     });
     return kept.join('\n\n').replace(/\n{3,}/g, '\n\n').trim();
 }
@@ -1271,28 +1322,41 @@ function createAiTutorHandlers({ query, aiChatCompletion, apiResponse }) {
                 .filter(Boolean)
                 .join('\n\n');
 
-            const historyMessages = [];
+            // The last-resort model does not follow a chat so much as continue
+            // one: handed alternating turns it writes "You:" / "Coach:" and
+            // replays the transcript, scratchpad and all. So earlier turns travel
+            // as an inert numbered recap inside a system turn and only ONE user
+            // message follows — there is no exchange left for it to carry on.
+            const earlier = [];
             for (const row of historyRows) {
                 if (row.role !== 'user' && row.role !== 'assistant') continue;
-                historyMessages.push({
-                    role: row.role,
-                    content: String(row.content).slice(0, 4000)
-                });
+                const cleaned = stripReasoningLeak(String(row.content || ''))
+                    .replace(/\s+/g, ' ')
+                    .trim();
+                // A turn that was itself a leak (stored before this guard existed)
+                // is dropped instead of being replayed back to the model.
+                if (!cleaned) continue;
+                earlier.push(`${row.role === 'user' ? 'Learner' : 'Tutor'}: ${cleaned.slice(0, 600)}`);
             }
+            const recap = earlier.slice(-8);
+            const recapBlock = recap.length
+                ? `Earlier conversation, oldest first — background only, do not continue it:\n${recap
+                      .map((line, i) => `${i + 1}. ${line}`)
+                      .join('\n')}`
+                : 'This is the first message in the conversation.';
 
             const messages = [
                 { role: 'system', content: SOCRATIC_SYSTEM },
                 {
                     role: 'system',
-                    content: `Personalization context:\n${contextBlock}`
+                    content: `Personalization context:\n${contextBlock}\n\n${recapBlock}`
                 },
-                ...historyMessages,
                 {
                     // A weak model reads the most recent system turn hardest, so
                     // the change of topic is restated right above the request.
                     role: 'system',
                     content:
-                        "The next message is the learner's latest request. Answer that one. If it names a different topic, subject or exam than the earlier turns, the earlier topic is finished - never go back to it."
+                        "The next message is the learner's latest request. Answer that one. If it names a different topic, subject or exam than the earlier turns, the earlier topic is finished - never go back to it. Write one message from the tutor to the learner: no speaker labels (\"You:\", \"Coach:\", \"User:\", \"Assistant:\"), no replay of the conversation, no notes to yourself, and do not repeat these instructions."
                 },
                 { role: 'user', content: message }
             ];
@@ -1301,7 +1365,8 @@ function createAiTutorHandlers({ query, aiChatCompletion, apiResponse }) {
             try {
                 rawReply = await aiChatCompletion(messages, {
                     max_tokens: 1800,
-                    temperature: 0.35
+                    temperature: 0.35,
+                    stop: TUTOR_STOP_SEQUENCES
                 });
             } catch (e) {
                 console.error('OpenRouter tutor error:', e.message);
@@ -1465,6 +1530,8 @@ module.exports = createAiTutorHandlers;
 module.exports.splitReplyAndRecommendations = splitReplyAndRecommendations;
 module.exports.splitReplyAndPayloads = splitReplyAndPayloads;
 module.exports.stripReasoningLeak = stripReasoningLeak;
+module.exports.cutTranscriptEcho = cutTranscriptEcho;
+module.exports.TUTOR_STOP_SEQUENCES = TUTOR_STOP_SEQUENCES;
 module.exports.filterRecommendationsToLatest = filterRecommendationsToLatest;
 module.exports.validateWidgetSpecs = validateWidgetSpecs;
 module.exports.wantsVisualization = wantsVisualization;

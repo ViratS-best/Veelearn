@@ -210,6 +210,7 @@ ok(
 
 // The dashboard tutor recommends outlines only, and size decides between fits.
 const tutorSrc = fs.readFileSync(path.join(__dirname, 'ai-tutor-handlers.js'), 'utf8');
+const hackclubSrc = fs.readFileSync(path.join(__dirname, 'hackclub-ai.js'), 'utf8');
 ok(
     'the tutor catalog keeps outlines with a skill and three questions',
     /c\.units > 0/.test(tutorSrc) && /c\.questions >= 3/.test(tutorSrc)
@@ -225,8 +226,9 @@ ok(
     /const qa = Number\(a\.questions\)/.test(tutorSrc) && /return qb - qa/.test(tutorSrc) && /return ub - ua/.test(tutorSrc)
 );
 
-// The last-resort model (openrouter/free) writes its plan out loud and keeps
-// answering an older turn. Both are corrected in code, not just in the prompt.
+// The last-resort model (particle-ai/particle-1:free) writes its plan out loud,
+// replays the transcript and keeps answering an older turn. All three are
+// corrected in code, not just in the prompt.
 const tutor = require('./ai-tutor-handlers');
 const SCRATCHPAD = [
     'The user wants to learn calculus. I need to recommend outlines from AVAILABLE_COURSES.',
@@ -248,6 +250,60 @@ eq(
     'a thinking block is dropped',
     tutor.stripReasoningLeak('<thinking>we need answer user</thinking>Real answer here.'),
     'Real answer here.'
+);
+
+// particle-ai/particle-1:free does not answer a chat, it continues one. This is
+// the shape of its actual reply: the whole transcript back, speaker words alone
+// on their lines, then its own reading of the conversation.
+const REPLAY = [
+    'You',
+    'hi!',
+    'Coach',
+    'Hi! What would you like to work on today?',
+    'You',
+    'Mathcounts just in general',
+    'Coach',
+    'We need answer latest user: "Hi!"',
+    'Wait, that\'s actually the assistant\'s message? Let me re-read.'
+].join('\n');
+eq('a reply that replays the conversation is thrown away', tutor.stripReasoningLeak(REPLAY), '');
+eq(
+    'coaching followed by a replayed turn keeps only the coaching',
+    tutor.stripReasoningLeak(`${COACHING}\n\nThen user: "Good - Algebra is the right fit."`),
+    COACHING
+);
+eq(
+    'the instruction line echoed back is removed',
+    tutor.stripReasoningLeak(
+        'Here are two outlines.\n\nINSTRUCTIONS: The next message is the learner\u2019s latest request. Answer that one. If it names a different topic\nthe earlier topic is finished.\n\nOpen Unit 1.'
+    ),
+    'Here are two outlines.\n\nOpen Unit 1.'
+);
+eq(
+    'a model narrating its own parsing is dropped',
+    tutor.stripReasoningLeak('Let me parse this conversation carefully.'),
+    ''
+);
+eq(
+    'arguing with the rules out loud is dropped',
+    tutor.stripReasoningLeak('SIZE consideration: they said the whole course, so the longer map wins.'),
+    ''
+);
+ok(
+    'earlier turns travel as a recap, not as a chat to continue',
+    /Earlier conversation, oldest first/.test(tutorSrc) && !/\.\.\.historyMessages/.test(tutorSrc)
+);
+ok(
+    'OpenRouter is stopped at the first speaker label',
+    /stop: TUTOR_STOP_SEQUENCES/.test(tutorSrc) && /'\\nUser:'/.test(tutorSrc) && /'\\nCoach:'/.test(tutorSrc)
+);
+ok(
+    'a route that rejects stop is retried without it',
+    /if \(res\.status === 400 && body\.stop\)/.test(hackclubSrc)
+);
+ok(
+    'the stop list survives the client that rebuilds the options',
+    /stop: opts\.stop/.test(fs.readFileSync(path.join(__dirname, 'ai-chat.js'), 'utf8'))
 );
 
 const TUTOR_CATALOG = [

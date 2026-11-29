@@ -19,7 +19,7 @@ const DEFAULT_FALLBACK_MODELS = ['openai/gpt-6-luna'];
  * comma-separated list: a rate-limited or rejected key rotates to the next one.
  */
 const OPENROUTER_URL = 'https://openrouter.ai/api/v1/chat/completions';
-const DEFAULT_OPENROUTER_MODEL = 'openrouter/free';
+const DEFAULT_OPENROUTER_MODEL = 'particle-ai/particle-1:free';
 const DEFAULT_TIMEOUT_MS = 180000;
 
 const JSON_MUST =
@@ -40,7 +40,7 @@ function getOpenRouterKeys() {
     return out;
 }
 
-/** The OpenRouter model id: `openrouter/free` unless OPENROUTER_MODEL overrides it. */
+/** The OpenRouter model id: `particle-ai/particle-1:free` unless OPENROUTER_MODEL overrides it. */
 function getOpenRouterModel() {
     return String(process.env.OPENROUTER_MODEL || '').trim() || DEFAULT_OPENROUTER_MODEL;
 }
@@ -481,13 +481,27 @@ async function openRouterChatCompletionOnce(messages, opts = {}) {
         max_tokens: maxTokens
     };
     if (hasFiles) body.plugins = [fileParserPlugin(opts.pdfEngine || 'pdf-text')];
+    // A weak free model carries the conversation on rather than answering it:
+    // handed a chat it writes "User:" / "Coach:" turns and replays the whole
+    // transcript. A stop sequence ends generation at the first speaker label,
+    // before any of that reaches the learner. Four is the documented maximum.
+    if (Array.isArray(opts.stop)) {
+        const stops = opts.stop.filter((s) => typeof s === 'string' && s).slice(0, 4);
+        if (stops.length) body.stop = stops;
+    }
 
     let lastError = null;
     const start = openRouterKeyCursor % keys.length;
     for (let attempt = 0; attempt < keys.length; attempt += 1) {
         const idx = (start + attempt) % keys.length;
         try {
-            const res = await postOpenRouter(body, timeoutMs, keys[idx]);
+            let res = await postOpenRouter(body, timeoutMs, keys[idx]);
+            if (res.status === 400 && body.stop) {
+                // This route does not accept `stop`; the reply guard still covers
+                // it, and losing the whole fallback over a body field is worse.
+                delete body.stop;
+                res = await postOpenRouter(body, timeoutMs, keys[idx]);
+            }
             if (res.status === 429 || res.status === 401 || res.status === 402 || res.status === 403) {
                 lastError = Object.assign(
                     new Error('OpenRouter key ' + (idx + 1) + ' rejected (HTTP ' + res.status + ')'),

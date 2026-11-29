@@ -35,7 +35,7 @@ const chatClient = require('./ai-chat');
 const hackclub = require('./hackclub-ai');
 
 // The product chain is claude-haiku-5.5 → gpt-6-luna on Hack Club, then a
-// separate provider: OpenRouter with openrouter/free and rotating API keys.
+// separate provider: OpenRouter with particle-ai/particle-1:free and rotating API keys.
 // Haiku and luna can both be told not to reason, so a turn writes instead of
 // waiting.
 ok('the shared model is claude-haiku-5.5', chatClient.DEFAULT_MODEL === 'anthropic/claude-haiku-5.5', chatClient.DEFAULT_MODEL);
@@ -72,8 +72,8 @@ ok(
         hackclubSrc.includes('openRouterKeyCursor')
 );
 ok(
-    'the OpenRouter model defaults to openrouter/free',
-    hackclub.getOpenRouterModel() === 'openrouter/free',
+    'the OpenRouter model defaults to particle-ai/particle-1:free',
+    hackclub.getOpenRouterModel() === 'particle-ai/particle-1:free',
     hackclub.getOpenRouterModel()
 );
 
@@ -167,7 +167,7 @@ ok('OPENROUTER_MODEL replaces the free default', (() => {
     const chosen = hackclub.getOpenRouterModel();
     if (before === undefined) delete process.env.OPENROUTER_MODEL;
     else process.env.OPENROUTER_MODEL = before;
-    return fallback === 'openrouter/free' && chosen === 'deepseek/deepseek-chat-v3:free';
+    return fallback === 'particle-ai/particle-1:free' && chosen === 'deepseek/deepseek-chat-v3:free';
 })());
 
 ok('no key anywhere means an empty list', (() => {
@@ -1079,7 +1079,7 @@ ok('a finished item advances even if the model asks to stay', createSessionAI.de
             );
             ok(
                 'the fallback uses the OpenRouter endpoint with OPENROUTER_MODEL',
-                onOpenRouter.length > 0 && onOpenRouter.every((c) => c.model === 'openrouter/free'),
+                onOpenRouter.length > 0 && onOpenRouter.every((c) => c.model === 'particle-ai/particle-1:free'),
                 JSON.stringify(onOpenRouter.map((c) => c.model))
             );
             ok(
@@ -1087,7 +1087,7 @@ ok('a finished item advances even if the model asks to stay', createSessionAI.de
                 onOpenRouter.length >= 2 && onOpenRouter[0].key === 'or-key-1' && onOpenRouter[1].key === 'or-key-2',
                 JSON.stringify(onOpenRouter.map((c) => c.key))
             );
-            ok('the caller is told openrouter/free answered', reported === 'openrouter/free', String(reported));
+            ok('the caller is told particle-ai/particle-1:free answered', reported === 'particle-ai/particle-1:free', String(reported));
             ok('the free model gets a token budget free models can honour', onOpenRouter[onOpenRouter.length - 1].max_tokens <= 8192, String(onOpenRouter[onOpenRouter.length - 1].max_tokens));
         } finally {
             axios.post = realPost;

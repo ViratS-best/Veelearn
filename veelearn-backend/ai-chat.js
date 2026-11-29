@@ -8,7 +8,7 @@
  *
  * Hack Club serves Claude Haiku 5.5 first and gpt-6-luna second. Only when both
  * fail does the chain move to OpenRouter (`OPENROUTER_MODEL`, default
- * `openrouter/free`), which rotates through the comma-separated
+ * `particle-ai/particle-1:free`), which rotates through the comma-separated
  * `OPENROUTER_API_KEYS` list, so one rate-limited key does not end the turn.
  *
  * It exposes one shape — `aiChatCompletion(messages, opts) -> string` — and a
@@ -31,7 +31,7 @@ const HACKCLUB_URL = 'https://ai.hackclub.com/proxy/v1/chat/completions';
 
 /**
  * The lead model, matching `./hackclub-ai.js`: Claude Haiku 5.5, then luna, and
- * then OpenRouter's `openrouter/free`. Standard ids only (never `:nitro`, which
+ * then OpenRouter's default free model. Standard ids only (never `:nitro`, which
  * routes to the expensive providers).
  */
 const DEFAULT_MODEL = 'anthropic/claude-haiku-5.5';
@@ -118,7 +118,9 @@ function sleep(ms) {
  *
  * @param {Array<{role: string, content: any}>} messages
  * @param {{ model?: string, temperature?: number, max_tokens?: number,
- *           budgetMs?: number, timeoutMs?: number, jsonMust?: boolean }} [opts]
+ *           budgetMs?: number, timeoutMs?: number, jsonMust?: boolean,
+ *           stop?: string[] }} [opts] `stop` reaches OpenRouter only; the
+ *           Hack Club proxy ignores it.
  * @returns {Promise<string>}
  */
 async function aiChatCompletion(messages, opts = {}) {
@@ -141,6 +143,9 @@ async function aiChatCompletion(messages, opts = {}) {
             jsonMust: opts.jsonMust === true,
             fileContext: opts.fileContext,
             reasoning: opts.reasoning,
+            // Forwarded field by field, so a new option has to be added here or
+            // it silently never reaches the provider.
+            stop: opts.stop,
             onModel: opts.onModel
         });
         const content = typeof out === 'string' ? out : out && out.content;
