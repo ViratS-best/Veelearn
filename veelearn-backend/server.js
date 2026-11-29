@@ -1663,7 +1663,10 @@ async function recordLoginFailure(email) {
                 last_attempt = NOW()
             RETURNING failures
         `, [email]);
-        const failures = Number((rows[0] && rows[0].failures) || 0);
+        // A write comes back as { affectedRows, insertId, rows }; the RETURNING value
+        // is in `.rows`. Reading the header left `failures` at 0, so nothing locked.
+        const returned = Array.isArray(rows) ? rows : (rows && Array.isArray(rows.rows) ? rows.rows : []);
+        const failures = Number((returned[0] && returned[0].failures) || 0);
         if (failures >= LOGIN_MAX_FAILURES) {
             const until = new Date(Date.now() + LOGIN_LOCK_MINUTES * 60 * 1000);
             await query('UPDATE login_attempts SET locked_until = ? WHERE email_key = ?', [until, email]);

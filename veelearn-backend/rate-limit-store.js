@@ -67,10 +67,15 @@ class PostgresRateLimitStore {
             `, [this.prefix, String(key).slice(0, 255), expiresAt]);
 
             this.cleanup();
-            const row = Array.isArray(rows) ? rows[0] : rows;
+            // db.js answers every write with { affectedRows, insertId, rows }, so the
+            // RETURNING row lives in `.rows`. Reading the header itself yielded NaN
+            // hits, and `NaN > limit` is false: every shared limit allowed everything.
+            const returned = Array.isArray(rows) ? rows : (rows && Array.isArray(rows.rows) ? rows.rows : []);
+            const row = returned[0];
             if (!row) return { totalHits: 1, resetTime: expiresAt };
+            const hits = Number(row.hits);
             return {
-                totalHits: Number(row.hits),
+                totalHits: Number.isFinite(hits) && hits > 0 ? hits : 1,
                 resetTime: row.expires_at ? new Date(row.expires_at) : expiresAt
             };
         } catch (error) {
