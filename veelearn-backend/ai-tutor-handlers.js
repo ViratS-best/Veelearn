@@ -1122,6 +1122,67 @@ function fallbackRecommendations(message, catalog, limit = 3, grade = null) {
     }));
 }
 
+/**
+ * The model names the outline in its prose but forgets the JSON block, so the
+ * learner gets "open it below" with nothing below. The reply is the best
+ * evidence of what it meant: any catalog outline it actually names becomes the
+ * recommendation. Markdown emphasis and punctuation are stripped first, so
+ * "**MathCounts Counting & Combinatorics**" matches the stored title.
+ */
+function recommendationFromText(text, catalog) {
+    if (!text || !catalog?.length) return [];
+    const normalize = (s) =>
+        String(s || '')
+            .toLowerCase()
+            .replace(/[^a-z0-9]+/g, ' ')
+            .trim();
+    const plain = normalize(text);
+    if (!plain) return [];
+
+    const hits = [];
+    for (const row of catalog) {
+        const title = normalize(row.title);
+        if (title.length < 6) continue;
+        const at = plain.indexOf(title);
+        if (at !== -1) {
+            hits.push({ row, at, exact: true });
+            continue;
+        }
+        // "Mathcounts/AMC 8 Algebra" for "MathCounts AMC 8 Algebra": every
+        // meaningful word of the title present is close enough.
+        const words = title.split(' ').filter((w) => w.length > 2);
+        if (words.length >= 2 && words.every((w) => plain.includes(w))) {
+            hits.push({ row, at: plain.indexOf(words[0]), exact: false });
+        }
+    }
+    if (!hits.length) return [];
+
+    // Exact titles first, then by where they appear: the tutor's first mention
+    // is the one it is actually pointing at.
+    hits.sort((a, b) => Number(b.exact) - Number(a.exact) || a.at - b.at);
+    const seen = new Set();
+    const out = [];
+    for (const { row } of hits) {
+        const id = Number(row.id);
+        if (seen.has(id)) continue;
+        seen.add(id);
+        const units = Number(row.units) || 0;
+        const questions = Number(row.questions) || 0;
+        out.push({
+            courseId: id,
+            title: row.title,
+            courseType: row.course_type || 'single',
+            gradeLevel: row.grade_level != null ? Number(row.grade_level) : null,
+            likeCount: Number(row.like_count) || 0,
+            units,
+            questions,
+            reason: `${questions} questions across ${units} unit${units === 1 ? '' : 's'}.`
+        });
+        if (out.length >= 3) break;
+    }
+    return out;
+}
+
 function parseWidgetsJsonColumn(raw) {
     if (raw == null || raw === '') return [];
     try {
@@ -1399,6 +1460,18 @@ function createAiTutorHandlers({ query, aiChatCompletion, apiResponse }) {
             const latestFit = filterRecommendationsToLatest(recommendations, message, visibleCatalog);
             recommendations = latestFit.recommendations;
 
+            // The model frequently names the outline in prose and leaves out the
+            // JSON block, which is how a turn ends up saying "open it below" with
+            // no card below. Recover what it actually named, and still run those
+            // through the same subject veto the model's own picks face.
+            if (!recommendations.length) {
+                const named = recommendationFromText(replyText, visibleCatalog);
+                if (named.length) {
+                    const kept = filterRecommendationsToLatest(named, message, visibleCatalog).recommendations;
+                    if (kept.length) recommendations = kept;
+                }
+            }
+
             // Geometry: never inject a canned figure the model did not choose
             if (isGeometryIntent(message)) {
                 // Drop leftover AE=3/DF=2 template when the user asked something else
@@ -1531,6 +1604,7 @@ module.exports.splitReplyAndRecommendations = splitReplyAndRecommendations;
 module.exports.splitReplyAndPayloads = splitReplyAndPayloads;
 module.exports.stripReasoningLeak = stripReasoningLeak;
 module.exports.cutTranscriptEcho = cutTranscriptEcho;
+module.exports.recommendationFromText = recommendationFromText;
 module.exports.TUTOR_STOP_SEQUENCES = TUTOR_STOP_SEQUENCES;
 module.exports.filterRecommendationsToLatest = filterRecommendationsToLatest;
 module.exports.validateWidgetSpecs = validateWidgetSpecs;

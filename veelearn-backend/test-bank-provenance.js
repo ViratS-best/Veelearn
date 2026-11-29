@@ -327,7 +327,44 @@ eq(
     tutor.filterRecommendationsToLatest(CALC_PICKS, 'what?', TUTOR_CATALOG).recommendations.length,
     2
 );
+// A reply can name the outline in prose and leave out VEELEARN_RECOMMEND_JSON,
+// which used to end with "open it below" and no card below.
+const MATHCOUNTS_REPLY =
+    'For Mathcounts in general, start with the two highest-yield outlines: **MathCounts Counting & Combinatorics** for arrangements, groups, and casework, and **Mathcounts/AMC 8 Algebra** for contest-style algebra.';
+const MC_CATALOG = [
+    { id: 91, title: 'MathCounts Counting & Combinatorics', units: 8, questions: 64 },
+    { id: 92, title: 'MathCounts AMC 8 Algebra', units: 5, questions: 40 },
+    { id: 73, title: 'Calculus Fundamentals', units: 4, questions: 12 }
+];
+eq(
+    'an outline named in the prose becomes a card',
+    tutor.recommendationFromText(MATHCOUNTS_REPLY, MC_CATALOG).map((r) => r.courseId).join(','),
+    '91,92'
+);
+eq(
+    'the recovered card carries its real size',
+    tutor.recommendationFromText(MATHCOUNTS_REPLY, MC_CATALOG)[0].questions,
+    64
+);
+eq(
+    'a reply that names no outline recommends nothing',
+    tutor.recommendationFromText('Open Unit 1 and try the first problem.', MC_CATALOG).length,
+    0
+);
+eq(
+    'a named outline is still vetoed by a different latest subject',
+    tutor.filterRecommendationsToLatest(
+        tutor.recommendationFromText('Try **MathCounts Counting & Combinatorics**.', MC_CATALOG),
+        'i want to learn calculus',
+        MC_CATALOG
+    ).recommendations.length,
+    0
+);
 ok('the reply is stripped before it is read or stored', /guardSocraticReply\(stripReasoningLeak\(replyText\)\)/.test(tutorSrc));
+ok(
+    'a named outline is recovered when the model omits the JSON',
+    /recommendationFromText\(replyText, visibleCatalog\)/.test(tutorSrc)
+);
 ok('picks are checked against the latest message', /filterRecommendationsToLatest\(recommendations, message, visibleCatalog\)/.test(tutorSrc));
 ok(
     'the latest turn is restated right above the request',
