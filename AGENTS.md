@@ -4,6 +4,19 @@
 
 ---
 
+### ✅ SIGN-IN LIMIT RAISED: 20 PER 15 MINUTES (≈80 AN HOUR)
+
+**Status**: COMPLETE (edited, `node --check` clean; NOT pushed, so neither Render nor Pages is running it yet)
+
+- The IP limiter on `/api/login`, `/api/register` and the four scoped register routes was **5 per 15 minutes** (`AUTH_RATE_MAX` default 5, 15 in wake-up mode). Ordinary use tripped it: a couple of typos plus a retry against a cold Render instance. New defaults: **20 per 15 minutes normally, 30 while the server is still waking** (`AUTH_RATE_MAX`, `AUTH_RATE_WAKEUP_MAX`).
+- The window is still 15 minutes, so a blocked client waits at most 15 min for the counter to roll over — a 60-minute window with 80 attempts would make that wait four times worse.
+- **Password reset keeps the old ceiling.** `authLimiter` (`/api/forgot-password`, `/api/reset-password`) sends email and now reads its own `AUTH_RESET_RATE_MAX` (default 5) instead of sharing `AUTH_RATE_MAX`, so raising sign-in does not turn the API into a mail relay.
+- Brute force is still bounded by the **per-account** lockout (`login_attempts`, `LOGIN_MAX_FAILURES` 8 failures / `LOGIN_LOCK_MINUTES` 15), which is what a distributed guess actually runs into; the IP limit only has to be loose enough not to punish humans.
+- `script.js` login now reports the wait: on a 429 it reads `Retry-After` and says "Too many sign-in attempts. Try again in N minutes." instead of "try again later". `docs/script.js` re-synced, so `docs` and `veelearn-frontend` are identical again.
+- **If the live API still 429s after the deploy**, check Render's environment for a pinned `AUTH_RATE_MAX` — an env value beats the code default.
+
+---
+
 ### ✅ MODEL CHAIN: HACK CLUB (HAIKU 5.5 → GPT-6 LUNA) → OPENROUTER/FREE
 
 **Status**: COMPLETE (offline-verified: `test-ai-session.js` 269 green; no live provider key was available, so neither Hack Club nor OpenRouter was called for real)

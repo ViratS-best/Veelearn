@@ -175,10 +175,18 @@ const generalLimiter = rateLimit({
     keyGenerator: rateLimitKey,
 });
 
-// Strict rate limiter for authentication endpoints
+// Sign-in budget. 5 attempts per 15 minutes was tripped by ordinary use (a few
+// typos, a retry after a cold start), so the ceiling is now 20 per 15 minutes —
+// about 80 an hour. Per-account lockout (LOGIN_MAX_FAILURES) is what stops a
+// real guessing run, so this only has to be high enough not to punish people.
+const AUTH_RATE_MAX_NORMAL = Number(process.env.AUTH_RATE_MAX || 20);
+const AUTH_RATE_MAX_WAKEUP = Number(process.env.AUTH_RATE_WAKEUP_MAX || 30);
+
+// Strict rate limiter for password reset. This sends mail, so it keeps the old
+// 5-per-15-minutes ceiling that sign-in used to share.
 const authLimiter = rateLimit({
     windowMs: 15 * 60 * 1000, // 15 minutes
-    max: Number(process.env.AUTH_RATE_MAX || 5),
+    max: Number(process.env.AUTH_RESET_RATE_MAX || 5),
     message: { success: false, message: 'Too many authentication attempts, please try again later.' },
     standardHeaders: true,
     legacyHeaders: false,
@@ -1471,10 +1479,7 @@ let wakeUpStartTime = null;
 // Enhanced auth limiter that adjusts during server wake-up
 const smartAuthLimiter = rateLimit({
     windowMs: 15 * 60 * 1000, // 15 minutes
-    max: (req, res) => {
-        // Return 15 requests during wake-up, 5 normally; env override for load tests
-        return Number(process.env.AUTH_RATE_MAX || (serverWakeUpMode ? 15 : 5));
-    },
+    max: () => (serverWakeUpMode ? AUTH_RATE_MAX_WAKEUP : AUTH_RATE_MAX_NORMAL),
     message: { success: false, message: 'Too many authentication attempts, please try again later.' },
     standardHeaders: true,
     legacyHeaders: false,

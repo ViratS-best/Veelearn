@@ -1996,7 +1996,17 @@ function handleLogin() {
                     }
                 }, 100);
             } else {
-                errorMessage.textContent = data.message || "Login failed";
+                if (response.status === 429) {
+                    // The limiter sends Retry-After; a bare "try later" leaves the
+                    // learner clicking in the dark until the window rolls over.
+                    const retry = Number(response.headers.get("Retry-After"));
+                    const minutes = Math.ceil(retry / 60);
+                    errorMessage.textContent = Number.isFinite(retry) && retry > 0
+                        ? `Too many sign-in attempts. Try again in ${minutes} minute${minutes === 1 ? "" : "s"}.`
+                        : (data.message || "Too many sign-in attempts. Try again shortly.");
+                } else {
+                    errorMessage.textContent = data.message || "Login failed";
+                }
             }
         } catch (err) {
             console.error("Login error:", err);
