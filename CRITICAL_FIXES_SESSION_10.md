@@ -80,7 +80,7 @@
    ```
 
 3. **Browser**: Open http://localhost:5000
-   - Login with test account (viratsuper6@gmail.com / Virat@123)
+   - Login with test account (viratsuper6@gmail.com / <your-admin-password>)
    - Check console logs for debug output
    - Create course, approve it, check if visible
    - Try dragging blocks in simulator

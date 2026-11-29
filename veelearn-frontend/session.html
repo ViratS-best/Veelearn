@@ -17,7 +17,7 @@
     </script>
     <script defer src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-svg.js"></script>
     <link rel="stylesheet" href="styles-learner-shell.css?v=23">
-    <link rel="stylesheet" href="session.css?v=17">
+    <link rel="stylesheet" href="session.css?v=18">
     <script>
       // Match the dashboard theme the learner bought in the gem store.
       (function () {
@@ -80,11 +80,28 @@
                     <div class="sx-options" id="sx-options" role="group" aria-label="Answer choices"></div>
                     <div class="sx-q-actions">
                         <button type="button" class="sx-ghost" id="sx-hint-btn">Need a hint</button>
+                        <button type="button" class="sx-ghost" id="sx-sketch-btn" aria-controls="sx-coach">Explore a sketch</button>
                         <button type="button" class="sx-ghost" id="sx-teach-step">Teach me this step</button>
                         <button type="button" class="sx-ghost" id="sx-teach-example">Show me a similar example</button>
                         <button type="button" class="sx-ghost" id="sx-skip-btn">Skip for now</button>
                     </div>
-                    <div class="sx-hintbox" id="sx-hintbox" hidden></div>
+                    <section class="sx-coach" id="sx-coach" aria-labelledby="sx-coach-title" tabindex="-1" hidden>
+                        <header class="sx-coach-head">
+                            <h3 id="sx-coach-title">Work it out with Vee</h3>
+                            <p id="sx-coach-lead"></p>
+                        </header>
+                        <div class="sx-coach-steps" role="group" aria-label="How Vee can help">
+                            <button type="button" data-step="reread" aria-pressed="false">Reread the clue</button>
+                            <button type="button" data-step="plan" aria-pressed="false">Plan a move</button>
+                            <button type="button" data-step="sketch" aria-pressed="false">Try a sketch</button>
+                        </div>
+                        <div class="sx-coach-content">
+                            <p id="sx-hintbox" class="sx-coach-copy"></p>
+                            <div class="sx-coach-sketch" id="sx-coach-sketch" hidden></div>
+                            <p id="sx-coach-status" class="sx-coach-status" role="status" hidden></p>
+                        </div>
+                    </section>
+                    <div class="sx-feedback" id="sx-feedback" hidden></div>
                     <div class="sx-ask" id="sx-ask">
                         <label class="sx-ask-label" for="sx-ask-input">Ask Vee about this</label>
                         <div class="sx-ask-row">
@@ -94,7 +111,6 @@
                         </div>
                         <div class="sx-ask-log" id="sx-ask-log" hidden></div>
                     </div>
-                    <div class="sx-feedback" id="sx-feedback" hidden></div>
                 </article>
 
                 <article class="sx-card sx-done" id="sx-summary" hidden>
@@ -125,12 +141,12 @@
     </div>
 
     <script src="session/learning-map.js"></script>
-    <script src="mascot.js?v=8"></script>
-    <script src="annotate.js"></script>
-    <script src="board.js?v=7"></script>
+    <script src="mascot.js?v=9"></script>
+    <script src="annotate.js?v=2"></script>
+    <script src="board.js?v=8"></script>
     <script src="celebrate.js"></script>
     <script src="qbank-provenance.js?v=3"></script>
-    <script src="session/session-app.js?v=25"></script>
+    <script src="session/session-app.js?v=26"></script>
   <script src="mobile-responsive.js?v=2" defer></script>
 </body>
 </html>

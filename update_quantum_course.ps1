@@ -6,7 +6,7 @@ $courseId = 41
 # Login
 $loginBody = @{
     email = "viratsuper6@gmail.com"
-    password = "Virat@123"
+    password = $env:VEELEARN_PASSWORD
 } | ConvertTo-Json
 
 $loginResponse = Invoke-WebRequest -Uri "$baseUrl/login" `

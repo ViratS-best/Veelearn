@@ -294,7 +294,6 @@
                 if (host === 'localhost' || host === '127.0.0.1') return 'http://localhost:5000';
                 return 'https://api.veelearn.org';
             })();
-            const token = localStorage.getItem('token');
             const el = (id) => document.getElementById(id);
 
             let outline = { version: 1, units: [] };
@@ -316,8 +315,8 @@
                 const res = await fetch(API + path, {
                     // Writers pick their verb: the outline is saved with PUT.
                     method: opts.method || (opts.body ? 'POST' : 'GET'),
+                    // The session cookie is the only credential the API needs.
                     headers: Object.assign(
-                        { Authorization: 'Bearer ' + (token || '') },
                         opts.body ? { 'Content-Type': 'application/json' } : {}
                     ),
                     body: opts.body ? JSON.stringify(opts.body) : undefined,
@@ -1071,11 +1070,17 @@
                 }
             });
 
-            if (!token) {
-                status('Please sign in first.', true);
-            } else {
-                loadCourses().catch((err) => status(err.message, true));
-            }
+            // Nothing to read out of storage any more: ask the API whether this
+            // visitor has a session, and only then open the map.
+            fetch(`${API}/api/users/me`, { credentials: 'include' })
+                .then((res) => {
+                    if (res.status === 401 || res.status === 403) {
+                        status('Please sign in first.', true);
+                        return;
+                    }
+                    loadCourses().catch((err) => status(err.message, true));
+                })
+                .catch(() => status('Could not reach the server.', true));
         })();
     </script>
   <script src="mobile-responsive.js?v=2" defer></script>

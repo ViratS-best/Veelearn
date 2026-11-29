@@ -290,7 +290,7 @@
                         console.log('Simulator loaded:', simulator);
 
                         document.getElementById('simulatorTitle').textContent = simulator.title || 'Simulator';
-                        document.getElementById('creatorInfo').textContent = `Creator: ${simulator.creator_email || 'Unknown'}`;
+                        document.getElementById('creatorInfo').textContent = `Creator: ${simulator.creator_name || simulator.creator_email || 'Unknown'}`;
                         document.getElementById('typeInfo').textContent = `Type: Block-based`;
                         document.getElementById('dateInfo').textContent = `Created: ${new Date(simulator.created_at).toLocaleDateString()}`;
 

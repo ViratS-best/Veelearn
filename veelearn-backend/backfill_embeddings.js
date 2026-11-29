@@ -15,7 +15,11 @@
 
 const API = String(process.env.VEELEARN_API || 'https://api.veelearn.org').replace(/\/+$/, '');
 const EMAIL = process.env.VEELEARN_EMAIL || 'viratsuper6@gmail.com';
-const PASSWORD = process.env.VEELEARN_PASSWORD || 'Virat@123';
+const PASSWORD = process.env.VEELEARN_PASSWORD || '';
+if (!PASSWORD) {
+    console.error('Set VEELEARN_PASSWORD in the environment before running this script.');
+    process.exit(1);
+}
 
 const args = process.argv.slice(2);
 const has = (f) => args.includes(f);

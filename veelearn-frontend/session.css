@@ -209,7 +209,7 @@
 .sx-ghost:disabled:hover { border-color: var(--sx-border); color: var(--sx-muted); }
 
 /* ------------------------------------------------------------------ stage */
-.sx-stage { min-height: 340px; position: relative; }
+.sx-stage { --sx-vee-size: 88px; min-height: 340px; position: relative; }
 
 /* A hidden card must never paint, whatever a later rule says about display. */
 .sx-stage > [hidden] { display: none !important; }
@@ -548,14 +548,19 @@
   inset: 0;
   pointer-events: none;
   z-index: 3;
+  overflow-x: clip;
 }
 
 .sx-mascot-dock {
   position: absolute;
   top: 0;
   left: 0;
-  width: 112px;
-  height: 112px;
+  width: var(--sx-vee-size);
+  height: var(--sx-vee-size);
+  border: 0;
+  padding: 0;
+  border-radius: 50%;
+  background: transparent;
   /* the host ignores pointer events so text stays selectable; Vee itself is
      clickable, and draggable so it can be moved off a paragraph */
   pointer-events: auto;
@@ -566,12 +571,13 @@
 }
 
 .sx-mascot-dock.is-dragging { cursor: grabbing; }
+.sx-mascot-dock:focus-visible { outline: 2px solid var(--sx-accent); outline-offset: 2px; }
 .sx-mascot-dock.is-dragging .sx-mascot-bob { transform: none !important; }
 
-.sx-mascot-bob { width: 100%; height: 100%; will-change: transform; }
+.sx-mascot-bob { display: block; width: 100%; height: 100%; will-change: transform; }
 
-.sx-mascot-svg svg { width: 112px; height: 112px; display: block; overflow: visible; }
-.sx-mascot-svg img { display: block; }
+.sx-mascot-svg :is(svg, img) { width: var(--sx-vee-size); height: var(--sx-vee-size); display: block; }
+.sx-mascot-svg svg { overflow: visible; }
 
 /* mood transitions: arms, brows, eyes and pupils are all transform-only.
    Pivots are given in view-box units so a shoulder stays a shoulder. */
@@ -605,13 +611,51 @@
   65% { transform: translateY(-3px); }
 }
 
+.sx-mascot-dock.is-dancing #m-body {
+  transform-box: fill-box;
+  transform-origin: center bottom;
+  animation: veeDance 1050ms ease-in-out both;
+}
+.sx-mascot-dock.is-dancing #m-mouth {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: veeLaugh 250ms ease-in-out 4 alternate;
+}
+.sx-mascot-dock.is-dancing::after {
+  content: "✦";
+  position: absolute;
+  inset: 5% 4% auto auto;
+  color: var(--sx-accent);
+  font-size: 24px;
+  text-shadow: -42px 10px 0 #f59e0b, 4px 20px 0 #49a878;
+  pointer-events: none;
+  animation: veeSparkle 950ms ease-out both;
+}
+@keyframes veeDance {
+  0%, 100% { transform: none; }
+  14% { transform: translate(-9px, -13px) rotate(-16deg); }
+  29% { transform: scale(1.08, .91) rotate(5deg); }
+  46% { transform: translate(10px, -15px) rotate(17deg); }
+  65% { transform: rotate(-9deg); }
+  80% { transform: translateY(-9px) rotate(6deg); }
+}
+@keyframes veeLaugh {
+  from { transform: scaleY(.65); }
+  to { transform: scaleY(1.1); }
+}
+@keyframes veeSparkle {
+  from { opacity: 0; transform: scale(.3) translateY(9px); }
+  28% { opacity: 1; }
+  to { opacity: 0; transform: scale(1.25) translateY(-20px); }
+}
+
 .sx-mascot-bubble {
   position: absolute;
   pointer-events: none;
   top: 0;
   left: 0;
   max-width: 240px;
-  background: #ffffff;
+  background: var(--sx-card);
   border: 1px solid var(--sx-border);
   box-shadow: var(--sx-shadow);
   border-radius: 14px;
@@ -671,6 +715,20 @@
 }
 .sx-board.is-open { pointer-events: auto; visibility: visible; }
 .sx-board.is-in { opacity: 1; transform: translateY(0); }
+.sx-board.is-inline {
+  position: relative;
+  inset: auto;
+  padding: 12px;
+  z-index: auto;
+  background: var(--sx-card);
+  box-shadow: none;
+  opacity: 1;
+  transform: none;
+}
+.sx-board.is-inline .sx-board-close { display: none; }
+.sx-board.is-inline .sx-board-body { grid-template-columns: minmax(0, 1fr); }
+.sx-board.is-inline .sx-board-control { padding: 7px 0; }
+.sx-board [hidden] { display: none !important; }
 .sx-board-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .sx-board-title { margin: 0; font-size: 15px; letter-spacing: 0.02em; }
 .sx-board-body {
@@ -828,26 +886,12 @@
 /* ------------------------------------------------------------------ motion */
 @media (max-width: 720px) {
   /* Split-screen: a smaller Vee docked in the card corner, never hidden. */
-  .sx-mascot-dock { width: 64px; height: 64px; }
-  .sx-mascot-svg svg { width: 64px; height: 64px; }
-  /* Vee docks in the card's top-right corner: keep the first lines clear of it. */
-  .sx-kicker,
-  .sx-stem,
-  .sx-intro { padding-right: 72px; }
   .sx-board { inset: 6px; padding: 14px; }
   .sx-board-body { grid-template-columns: minmax(0, 1fr); }
 }
 
-@media (min-width: 721px) {
-  /* Desktop: Vee docks at the stage's right edge, so the lesson text stops short
-     of it instead of running underneath. */
-  .sx-kicker,
-  .sx-stem,
-  .sx-intro { padding-right: 148px; }
-}
-
 @media (prefers-reduced-motion: reduce) {
-  .sx-mascot-dock { transition-duration: 200ms !important; }
+  .sx-mascot-dock { transition: none !important; }
   .rig-hop,
   .sx-shake,
   .sx-confetti,
@@ -1197,13 +1241,6 @@
   .sx-stem { font-size: 18px; margin-bottom: 16px; }
   .sx-intro { font-size: 15px; }
 
-  /* Vee is 56px here. The lesson keeps the full width (its placement already
-     keeps the mascot off the paragraph); only the short kicker and stem leave
-     room in the corner. */
-  .sx-intro { padding-right: 0; }
-  .sx-kicker, .sx-stem { padding-right: 58px; }
-  .sx-mascot-dock, .sx-mascot-svg svg { width: 56px; height: 56px; }
-
   .sx-q-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
   .sx-q-actions .sx-ghost {
     width: 100%;
@@ -1237,5 +1274,94 @@
   .sx-app { padding: 8px 10px 28px; }
   .sx-focus-name { max-width: 38vw; }
   .sx-q-actions { grid-template-columns: 1fr; }
-  .sx-kicker, .sx-stem { padding-right: 0; }
+}
+
+.sx-coach {
+  margin: 16px 0;
+  padding: 14px;
+  border: 1px solid color-mix(in srgb, var(--sx-accent) 35%, var(--sx-border));
+  border-radius: 16px;
+  background: color-mix(in srgb, var(--sx-accent-soft) 60%, var(--sx-card));
+}
+.sx-coach-head { margin-block-end: 12px; }
+.sx-coach-head h3 { margin: 0; font-size: 16px; }
+.sx-coach-head p { margin: 4px 0 0; color: var(--sx-muted); font-size: 14px; line-height: 1.4; }
+.sx-coach-head p:empty { display: none; }
+.sx-coach-steps { display: flex; flex-wrap: wrap; gap: 8px; }
+.sx-coach-steps button {
+  position: relative;
+  z-index: 4;
+  flex: 1 1 auto;
+  padding: 8px 12px;
+  border: 1px solid var(--sx-border);
+  border-radius: 10px;
+  color: var(--sx-ink);
+  background: var(--sx-card);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.sx-coach-steps button:hover,
+.sx-coach-steps button[aria-pressed="true"] {
+  color: var(--sx-accent-ink);
+  border-color: var(--sx-accent);
+}
+.sx-coach-steps button[aria-pressed="true"] { box-shadow: inset 0 -2px var(--sx-accent); }
+.sx-coach-content { margin-block-start: 12px; }
+.sx-coach-copy, .sx-coach-status { margin: 0; line-height: 1.5; overflow-wrap: anywhere; }
+.sx-coach-sketch:not([hidden]), .sx-coach-status:not([hidden]) { margin-block-start: 10px; }
+.sx-coach-status { color: var(--sx-muted); font-size: 13px; }
+.sx-coach-sketch > img, .sx-coach-sketch > svg { display: block; max-width: 100%; height: auto; margin: auto; }
+.sx-vee-clue.is-vee-clue {
+  background: var(--sx-accent-soft);
+  text-decoration: underline;
+  text-decoration-color: var(--sx-accent);
+  text-decoration-thickness: 2px;
+  text-underline-offset: .22em;
+  box-decoration-break: clone;
+}
+.sx-solution summary { cursor: pointer; font-weight: 600; }
+
+.sx-balance {
+  display: grid;
+  gap: 10px;
+  padding: 12px;
+  border: 1px solid var(--sx-border);
+  border-radius: 12px;
+  background: var(--sx-card);
+}
+.sx-balance p { margin: 0; font-size: 14px; }
+.sx-balance label {
+  display: grid;
+  grid-template-columns: 8em minmax(0, 1fr);
+  align-items: center;
+  column-gap: 8px;
+  margin: 0;
+  font-size: 13px;
+}
+.sx-balance input { width: 100%; margin: 0; accent-color: var(--sx-accent); }
+.sx-balance-blocks { display: flex; grid-column: 1 / -1; gap: 4px; margin-top: 6px; min-height: 16px; }
+.sx-balance-blocks i { width: 16px; height: 16px; border-radius: 4px; background: var(--sx-accent); }
+.sx-balance label + label i { background: var(--sx-good); }
+.sx-balance output { color: var(--sx-muted); font-size: 13px; font-weight: 600; }
+.sx-balance output.is-balanced { color: var(--sx-good); }
+
+@media (min-width: 900px) {
+  .sx-card { padding-inline-end: calc(var(--sx-vee-size) + 26px); }
+}
+@media (max-width: 899px) {
+  .sx-stage { --sx-vee-size: 58px; }
+  .sx-card > .sx-kicker, .sx-stem, #sx-intro-skill, .sx-coach-head {
+    margin-inline-end: calc(var(--sx-vee-size) + 6px);
+    padding-inline-end: 0;
+  }
+  .sx-coach-head { min-height: 34px; }
+  .sx-verdict { margin-inline-end: calc(var(--sx-vee-size) + 6px); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .sx-mascot-dock.is-dancing #m-body,
+  .sx-mascot-dock.is-dancing #m-mouth,
+  .sx-mascot-dock.is-dancing::after { animation: none; }
+  .sx-mascot-dock.is-dancing::after { content: none; }
 }

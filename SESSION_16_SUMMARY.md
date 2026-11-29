@@ -314,7 +314,7 @@ Root Directory/
 - [ ] Database connected? (Check backend logs for "Connected to MySQL")
 - [ ] Browser on http://localhost:5000? (Not https or different port)
 - [ ] DevTools open? (F12, Console tab active)
-- [ ] Know test credentials? (viratsuper6@gmail.com / Virat@123)
+- [ ] Know test credentials? (viratsuper6@gmail.com / <your-admin-password>)
 
 ---
 

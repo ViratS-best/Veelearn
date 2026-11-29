@@ -23,7 +23,7 @@ python -m http.server 5000
 
 ### Step 3: Test in Browser
 1. Go to http://localhost:5000
-2. Login: viratsuper6@gmail.com / Virat@123
+2. Login: viratsuper6@gmail.com / <your-admin-password>
 3. Find an approved course with a block simulator (or create one)
 4. Click "Preview" or "Enroll then View"
 5. **LOOK FOR**: Button should say "▶ Run Simulator" (NOT "Edit")

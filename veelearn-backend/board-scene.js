@@ -44,7 +44,7 @@ const BANNED = [
 
 const PALETTE = 'ink #26221f, accent #ea580c, green #15803d, blue #2563eb, muted #a8a29e, pale #f6efe6';
 
-const SYSTEM_PROMPT = `You write one small interactive canvas drawing for a Veelearn question. You get the question card (the answer is withheld), the skill and the authored method.
+const SYSTEM_PROMPT = `You write one small interactive canvas drawing for a Veelearn question. You get the question card (the answer is withheld), the skill and, when available, a starting hint.
 
 Output EXACTLY these three things and nothing else. No preamble, no plan, no explanation, no markdown fences.
 You may think silently, but never write the thinking: no reasoning, no notes to yourself, no draft, no "Let me…", no restating the task. The reply starts with TITLE: and ends with the closing brace of draw().
@@ -60,10 +60,12 @@ NEVER GIVE THE ANSWER AWAY
 - Never draw, animate, fill in or label the final answer, the correct option's text, or "the answer is …".
 - Never label a slider with the answer, and never make a slider a switch that reveals it.
 - Show the setup the question describes (the function's shape, the triangle, the two quantities) and let the learner reason from it.
+- If moving a control or looking at the diagram would give away the result, show a parallel example with different values and leave the card's calculation to the learner.
+- Make each control support a concrete prediction or experiment. Use moving blocks or arrows for quantities, highlighted terms for expressions, and a step slider over individual lines for code or a trace.
 
 THE DRAWING
 - ctx is a canvas 2D context, W and H are pixels, S holds slider values (S.a), t is seconds since the board opened.
-- Draw the actual quantities in THIS question with its numbers, not a generic graph.
+- Match the structure of THIS question, using its starting quantities when that leaves the result open.
 - Animate from t only: shapes, arrows, parts that fill or move.
 - A 3D idea is welcome: project the points yourself onto this 2D canvas (isometric or simple perspective) and rotate them from S and t. No WebGL.
 - Vector shapes and text only. Label what matters with ctx.fillText.
@@ -364,13 +366,11 @@ function fallbackScene({ question, skill, solution, hint } = {}) {
     };
 }
 
-function buildMessages({ question, skill, solution, ask } = {}) {
+function buildMessages({ question, skill, hint, ask } = {}) {
     const card = question || {};
-    const options = Array.isArray(card.options) ? card.options : [];
     const lines = [
-        'QUESTION CARD (the correct option is withheld; do not guess it)',
+        'QUESTION CARD (illustrate the setup and leave the calculation to the learner)',
         String(card.stem || '').slice(0, 900),
-        options.map((o) => `${String(o.k || '').toUpperCase()}) ${String(o.t || '')}`).join('\n'),
         card.visual && card.visual.preset ? `The card already shows a "${card.visual.preset}" diagram.` : ''
     ].filter(Boolean);
 
@@ -381,9 +381,7 @@ function buildMessages({ question, skill, solution, ask } = {}) {
         if (miscon.length) bits.push(`Watch for: ${miscon.join('; ')}`);
         lines.push(bits.join('\n'));
     }
-    if (solution && Array.isArray(solution.steps) && solution.steps.length) {
-        lines.push(`THE AUTHORED METHOD (use it; do not state the final answer)\n${solution.steps.slice(0, 5).join('\n')}`);
-    }
+    if (hint) lines.push(`STARTING HINT (illustrate this move)\n${clampText(hint, 240)}`);
     if (ask) lines.push(`THE LEARNER ASKED: ${clampText(ask, 300)}`);
 
     return [

@@ -11,7 +11,7 @@
 - [ ] Backend running: `npm start` in veelearn-backend
 - [ ] Frontend running: `python -m http.server 5000` in veelearn-frontend
 - [ ] Browser DevTools open (F12)
-- [ ] Test account credentials: viratsuper6@gmail.com / Virat@123
+- [ ] Test account credentials: viratsuper6@gmail.com / <your-admin-password>
 
 ---
 

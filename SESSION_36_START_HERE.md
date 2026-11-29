@@ -88,7 +88,7 @@ cd veelearn-backend && npm start
 cd veelearn-frontend && npx http-server . -p 5000
 
 # 6. Test in browser
-# Login: viratsuper6@gmail.com / Virat@123
+# Login: viratsuper6@gmail.com / <your-admin-password>
 # View Algebra course
 # Should see: Blue quiz boxes with questions
 ```
@@ -172,7 +172,7 @@ Response: {
 ### ✅ Frontend Level
 ```
 Open: http://localhost:5000
-Login: viratsuper6@gmail.com / Virat@123
+Login: viratsuper6@gmail.com / <your-admin-password>
 View: Algebra course
 See: 8 blue quiz boxes
 Click: Select answer

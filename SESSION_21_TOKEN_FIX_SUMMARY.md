@@ -54,7 +54,7 @@ cd veelearn-frontend && npx http-server . -p 5000
 
 ### Step 2: Open Browser & Login
 1. Open http://localhost:5000
-2. Login: viratsuper6@gmail.com / Virat@123
+2. Login: viratsuper6@gmail.com / <your-admin-password>
 3. Press F12 to open DevTools
 4. Go to Console tab
 

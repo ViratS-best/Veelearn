@@ -23,7 +23,7 @@ npx http-server . -p 5000
 
 ### 2. Test Login (Instant Dashboard)
 1. Go to http://localhost:5000
-2. Login: viratsuper6@gmail.com / Virat@123
+2. Login: viratsuper6@gmail.com / <your-admin-password>
 3. **Expected**: Dashboard shows INSTANTLY (no "Welcome user" screen)
 4. Courses load within 1 second
 

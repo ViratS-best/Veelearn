@@ -19,7 +19,7 @@ npx http-server . -p 5000
 ## ✅ TEST 1: TEACHER ROLE REQUEST
 
 ### Steps:
-1. **Login** as regular user: `viratsuper6@gmail.com` / `Virat@123`
+1. **Login** as regular user: `viratsuper6@gmail.com` / `<your-admin-password>`
 2. Go to **Dashboard** (should show "User Panel")
 3. Click **"👨‍🏫 Become a Teacher"** button
 4. **CONFIRM** warning dialog (⚠️ Cannot be undone...)

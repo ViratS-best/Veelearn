@@ -133,7 +133,7 @@ python -m http.server 5000
 1. Open http://localhost:5000
 2. Click "Login"
 3. Email: `viratsuper6@gmail.com`
-4. Password: `Virat@123`
+4. Password: `<your-admin-password>`
 
 ### STEP 4: Test Each Issue
 

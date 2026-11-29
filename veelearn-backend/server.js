@@ -10,6 +10,7 @@ const xss = require('xss');
 const rateLimit = require('express-rate-limit');
 const { ipKeyGenerator } = require('express-rate-limit');
 const path = require('path');
+const crypto = require('crypto');
 const nodemailer = require('nodemailer');
 
 const util = require('util');
@@ -22,6 +23,10 @@ const { debug, info, warn, error } = require('./logger');
 // path is already required above
 
 dotenv.config({ path: path.resolve(__dirname, '.env') });
+
+// Required after dotenv: it pulls in db.js, which reads PGHOST/… when the pool is
+// created.
+const { PostgresRateLimitStore } = require('./rate-limit-store');
 
 // ===== EMAIL CONFIGURATION =====
 // Primary: Brevo HTTP API (works on Render/Railway where SMTP ports are blocked, no domain needed)
@@ -98,14 +103,67 @@ const app = express();
 app.set('trust proxy', 1); // Trust first proxy (Render/Nginx) for rate limiting
 
 
-// Check for critical environment variables
-if (!process.env.JWT_SECRET) {
-    console.error('❌ FATAL ERROR: JWT_SECRET is not defined.');
-    console.error('   Please add JWT_SECRET to your environment variables.');
+// ===== SECRET GUARD =====
+// A signing key is only as secret as the smallest place it was ever written. The
+// hashes below are keys that have appeared in this repository's history; they are
+// refused even if somebody sets one again, because rotating them is the only way
+// to un-publish a JWT. Short keys go too: an 18-character key is an offline guess.
+const COMPROMISED_SECRET_SHA256 = new Set([
+    '529bf1ae16bedd0b1bc35115ccb01a6892822a5d1f9d436e64b893bcb66db9bb'
+]);
+const MIN_SECRET_LENGTH = 32;
+
+function jwtSecretProblem(secret) {
+    if (!secret) return 'JWT_SECRET is not defined';
+    const digest = crypto.createHash('sha256').update(secret).digest('hex');
+    if (COMPROMISED_SECRET_SHA256.has(digest)) {
+        return 'JWT_SECRET is a previously leaked value and must be replaced';
+    }
+    if (secret.length < MIN_SECRET_LENGTH) {
+        return `JWT_SECRET must be at least ${MIN_SECRET_LENGTH} characters (got ${secret.length})`;
+    }
+    if (/^(secret|changeme|change-me|password|jwt|test|dev)[-_:]/i.test(secret)) {
+        return 'JWT_SECRET looks like a placeholder';
+    }
+    return null;
+}
+
+const secretProblem = jwtSecretProblem(process.env.JWT_SECRET);
+if (secretProblem) {
+    console.error(`❌ FATAL ERROR: ${secretProblem}.`);
+    console.error('   Generate a new one with: npm run gen-secret');
+    console.error('   Then set it as JWT_SECRET everywhere the API runs (Render, .env).');
     process.exit(1);
 }
 
 // ===== RATE LIMITING MIDDLEWARE =====
+
+// Who made this request? A caller can prepend entries to X-Forwarded-For, but a
+// proxy appends the address it saw, so the last entry is the one that cannot be
+// invented. Keying on req.ip let a client rotate its own header and never be
+// limited at all.
+function clientIpFromRequest(req) {
+    const chain = String(req.headers['x-forwarded-for'] || '')
+        .split(',')
+        .map((part) => part.trim())
+        .filter(Boolean);
+    const address = chain.length ? chain[chain.length - 1] : '';
+    return (address || req.socket?.remoteAddress || '').replace(/^::ffff:/, '') || 'unknown';
+}
+
+const rateLimitKey = (req) => {
+    const address = clientIpFromRequest(req);
+    try {
+        return ipKeyGenerator(address);
+    } catch (_) {
+        return address;
+    }
+};
+
+// Counters live in Postgres so every instance enforces the same budget.
+const authStore = new PostgresRateLimitStore({ windowMs: 15 * 60 * 1000, prefix: 'auth' });
+const writeStore = new PostgresRateLimitStore({ windowMs: 15 * 60 * 1000, prefix: 'write' });
+const searchStore = new PostgresRateLimitStore({ windowMs: 60 * 1000, prefix: 'search' });
 
 // General rate limiter for all endpoints
 const generalLimiter = rateLimit({
@@ -114,15 +172,18 @@ const generalLimiter = rateLimit({
     message: { success: false, message: 'Too many requests from this IP, please try again later.' },
     standardHeaders: true, // Return rate limit info in the `RateLimit-*` headers
     legacyHeaders: false,
+    keyGenerator: rateLimitKey,
 });
 
 // Strict rate limiter for authentication endpoints
 const authLimiter = rateLimit({
     windowMs: 15 * 60 * 1000, // 15 minutes
-    max: 5, // Limit each IP to 5 requests per windowMs
+    max: Number(process.env.AUTH_RATE_MAX || 5),
     message: { success: false, message: 'Too many authentication attempts, please try again later.' },
     standardHeaders: true,
     legacyHeaders: false,
+    keyGenerator: rateLimitKey,
+    store: authStore,
 });
 
 // Rate limiter for API endpoints that modify data
@@ -132,6 +193,8 @@ const writeLimiter = rateLimit({
     message: { success: false, message: 'Too many write requests, please try again later.' },
     standardHeaders: true,
     legacyHeaders: false,
+    keyGenerator: rateLimitKey,
+    store: writeStore,
 });
 
 // Rate limiter for search endpoints
@@ -141,6 +204,8 @@ const searchLimiter = rateLimit({
     message: { success: false, message: 'Too many search requests, please try again later.' },
     standardHeaders: true,
     legacyHeaders: false,
+    keyGenerator: rateLimitKey,
+    store: searchStore,
 });
 
 // Apply general rate limiting to all routes
@@ -161,48 +226,64 @@ app.use(helmet({
     crossOriginEmbedderPolicy: false
 }));
 
-// XSS Mitigation Middleware
+// XSS Mitigation Middleware.
+// Only top-level strings used to be cleaned, so `{quiz: {question: '<script>'}}`
+// and any array of strings travelled through untouched. Clean the whole value.
+const MAX_SANITIZE_DEPTH = 8;
+const isPlainObject = (value) =>
+    value !== null && typeof value === 'object' && !Array.isArray(value) &&
+    (Object.getPrototypeOf(value) === Object.prototype || Object.getPrototypeOf(value) === null);
+
+function sanitizeValue(value, depth = 0) {
+    if (typeof value === 'string') return xss(value);
+    if (depth >= MAX_SANITIZE_DEPTH) return value;
+    if (Array.isArray(value)) return value.map((item) => sanitizeValue(item, depth + 1));
+    if (isPlainObject(value)) {
+        const clean = {};
+        for (const key of Object.keys(value)) clean[key] = sanitizeValue(value[key], depth + 1);
+        return clean;
+    }
+    return value;
+}
+
 app.use((req, res, next) => {
-    if (req.body) {
-        for (let key in req.body) {
-            if (typeof req.body[key] === 'string') {
-                req.body[key] = xss(req.body[key]);
-            }
+    if (req.body && typeof req.body === 'object') {
+        req.body = sanitizeValue(req.body);
+    }
+    if (req.query && typeof req.query === 'object') {
+        for (const key of Object.keys(req.query)) {
+            req.query[key] = sanitizeValue(req.query[key]);
         }
     }
-    if (req.query) {
-        for (let key in req.query) {
-            if (typeof req.query[key] === 'string') {
-                req.query[key] = xss(req.query[key]);
-            }
-        }
-    }
-    if (req.params) {
-        for (let key in req.params) {
-            if (typeof req.params[key] === 'string') {
-                req.params[key] = xss(req.params[key]);
-            }
+    if (req.params && typeof req.params === 'object') {
+        for (const key of Object.keys(req.params)) {
+            req.params[key] = sanitizeValue(req.params[key]);
         }
     }
     next();
 });
 
+// Credentialed CORS: `*.github.io` let any GitHub Pages site read authenticated
+// responses, so only the project's own Pages origin is allowed.
+const ALLOWED_ORIGINS = [
+    'https://veelearn.org',
+    'https://www.veelearn.org',
+    'https://virat-sisodiya.github.io',
+    'http://localhost:5500',
+    'http://127.0.0.1:5500',
+    'http://localhost:5000',
+    'http://127.0.0.1:5000'
+];
+
 app.use(cors({
-    origin: [
-        'https://veelearn.org',
-        'https://www.veelearn.org',
-        'http://localhost:5500',
-        'http://127.0.0.1:5500',
-        'http://localhost:5000',
-        'http://127.0.0.1:5000',
-        'https://virat-sisodiya.github.io',
-        /\.github\.io$/
-    ],
+    origin: ALLOWED_ORIGINS,
     credentials: true,
     methods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS'],
     allowedHeaders: ['Content-Type', 'Authorization', 'Cookie', 'Cache-Control', 'Pragma']
 }));
-app.use(express.json({ limit: '50mb' }));
+// 50 MB let one request buffer 50 MB of JSON before any route ran. Course bodies
+// are text and inline SVG; 5 MB is far above the largest real payload.
+app.use(express.json({ limit: '5mb' }));
 app.use(cookieParser());
 
 // ===== DATABASE CONFIGURATION =====
@@ -1080,20 +1161,38 @@ const initializeDatabase = async () => {
         `);
         info('✓ Certificates table ready');
 
+        // Failed sign-in counters. Per account, because the IP limiter cannot stop
+        // a guess spread across many addresses.
+        await query(`
+            CREATE TABLE IF NOT EXISTS login_attempts (
+                email_key VARCHAR(255) PRIMARY KEY,
+                failures INT NOT NULL DEFAULT 0,
+                locked_until TIMESTAMP NULL,
+                last_attempt TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+            )
+        `);
+
         info('✓ All tables initialized successfully');
 
-        // Check for superadmin
-        const superadminEmail = process.env.SUPERADMIN_EMAIL || 'viratsuper6@gmail.com';
-        const superadminPassword = process.env.SUPERADMIN_PASSWORD || 'Virat@123';
+        // Bootstrap superadmin. Both values come from the environment only: a
+        // hardcoded fallback here is how a production password ends up in git.
+        const superadminEmail = process.env.SUPERADMIN_EMAIL || '';
+        const superadminPassword = process.env.SUPERADMIN_PASSWORD || '';
 
-        const superadmins = await query('SELECT * FROM users WHERE email = ?', [superadminEmail]);
-        if (superadmins.length === 0) {
-            const hashedPassword = await bcrypt.hash(superadminPassword, 10);
-            await query('INSERT INTO users (email, password, role, is_admin_approved) VALUES (?, ?, \'superadmin\', TRUE)',
-                [superadminEmail, hashedPassword]);
-            info('✓ Superadmin created successfully');
-        } else {
-            info('✓ Superadmin already exists');
+        if (!superadminEmail || !superadminPassword) {
+            warn('⚠️ SUPERADMIN_EMAIL / SUPERADMIN_PASSWORD not set — skipping superadmin bootstrap');
+        }
+
+        if (superadminEmail && superadminPassword) {
+            const superadmins = await query('SELECT * FROM users WHERE email = ?', [superadminEmail]);
+            if (superadmins.length === 0) {
+                const hashedPassword = await bcrypt.hash(superadminPassword, 10);
+                await query('INSERT INTO users (email, password, role, is_admin_approved) VALUES (?, ?, \'superadmin\', TRUE)',
+                    [superadminEmail, hashedPassword]);
+                info('✓ Superadmin created successfully');
+            } else {
+                info('✓ Superadmin already exists');
+            }
         }
 
         // ===== AI LEARNING SESSION TABLES + SEED (Phase 1) =====
@@ -1248,6 +1347,13 @@ const authenticateCookie = (req, res, next) => {
 
 // Role-based authorization middleware
 // ===== SANITIZATION FUNCTION (Defense in Depth) =====
+// A raw driver message names tables, columns and sometimes row values, so it is a
+// map of the schema handed to whoever caused the error. Keep it in the logs.
+const safeErrorMessage = (error) =>
+    (process.env.NODE_ENV === 'production'
+        ? 'Internal server error'
+        : String((error && error.message) || error || 'Internal server error'));
+
 const sanitizeHtml = (input) => {
     if (!input) return '';
     return String(input)
@@ -1265,6 +1371,26 @@ const authorize = (...roles) => {
         }
         next();
     };
+};
+
+// A teacher token is only worth the approval behind it: the role is set at
+// signup/upgrade, so `role = 'teacher'` on its own proves nothing.
+const requireApprovedTeacher = async (req, res, next) => {
+    try {
+        const rows = await query('SELECT role, is_approved, teacher_approved FROM users WHERE id = ?', [req.user.id]);
+        if (!rows.length) return apiResponse(res, 401, 'Account not found');
+        const state = teacherAccessState(rows[0]);
+        if (state === 'pending') {
+            return apiResponse(res, 403, 'Teacher access is waiting for approval.');
+        }
+        if (state === 'not-teacher' && !['admin', 'superadmin'].includes(req.user.role)) {
+            return apiResponse(res, 403, 'Teacher access required');
+        }
+        next();
+    } catch (error) {
+        console.error('teacher approval check failed:', error.message);
+        return apiResponse(res, 500, 'Server error');
+    }
 };
 
 // AI Tutor rate limiter (kept separate as it has specific requirements)
@@ -1352,12 +1478,8 @@ const smartAuthLimiter = rateLimit({
     message: { success: false, message: 'Too many authentication attempts, please try again later.' },
     standardHeaders: true,
     legacyHeaders: false,
-    keyGenerator: (req) => {
-        // ipKeyGenerator normalises IPv6 addresses so a single client cannot
-        // rotate through addresses in its own /64 to bypass the limit.
-        // Include wake-up mode in the key to prevent limit abuse.
-        return ipKeyGenerator(req.ip) + (serverWakeUpMode ? '_wakeup' : '_normal');
-    }
+    keyGenerator: (req) => `${rateLimitKey(req)}${serverWakeUpMode ? '_wakeup' : '_normal'}`,
+    store: authStore
 });
 
 // Middleware to track response times and detect server wake-up
@@ -1490,12 +1612,74 @@ app.post('/api/register', smartAuthLimiter, async (req, res) => {
             maxAge: 24 * 60 * 60 * 1000 // 24 hours
         });
 
-        return apiResponse(res, 201, 'User registered successfully', { token, user: newUser });
+        return apiResponse(res, 201, 'User registered successfully', { user: newUser });
     } catch (error) {
         console.error('Hashing error:', error);
         apiResponse(res, 500, 'Server error');
     }
 });
+
+// ===== SIGN-IN LOCKOUT =====
+// Rate limiting counts per IP, and credential stuffing arrives from many IPs at
+// once. This counter is per account, so a distributed guess still runs out.
+const LOGIN_MAX_FAILURES = Number(process.env.LOGIN_MAX_FAILURES || 8);
+const LOGIN_LOCK_MINUTES = Number(process.env.LOGIN_LOCK_MINUTES || 15);
+
+// `is_approved` covers school-registered accounts, `teacher_approved` covers the
+// self-service teacher request. Either one is a real approval.
+function flagIsTrue(value) {
+    return value === true || value === 1 || value === '1' || value === 't' || value === 'true';
+}
+
+function teacherAccessState(user) {
+    if (user.role !== 'teacher' && user.role !== 'school_admin') return 'not-teacher';
+    return flagIsTrue(user.is_approved) || flagIsTrue(user.teacher_approved) ? 'approved' : 'pending';
+}
+
+async function loginLockState(email) {
+    try {
+        const rows = await query('SELECT locked_until FROM login_attempts WHERE email_key = ?', [email]);
+        const lockedUntil = rows.length && rows[0].locked_until ? new Date(rows[0].locked_until) : null;
+        if (lockedUntil && lockedUntil.getTime() > Date.now()) {
+            return { minutes: Math.max(1, Math.ceil((lockedUntil.getTime() - Date.now()) / 60000)) };
+        }
+        return null;
+    } catch (error) {
+        console.error('login lock check failed:', error.message);
+        return null;
+    }
+}
+
+async function recordLoginFailure(email) {
+    try {
+        const rows = await query(`
+            INSERT INTO login_attempts (email_key, failures, last_attempt)
+            VALUES (?, 1, NOW())
+            ON CONFLICT (email_key) DO UPDATE
+            SET failures = CASE WHEN login_attempts.locked_until IS NOT NULL AND login_attempts.locked_until <= NOW()
+                                THEN 1 ELSE login_attempts.failures + 1 END,
+                locked_until = CASE WHEN login_attempts.locked_until IS NOT NULL AND login_attempts.locked_until <= NOW()
+                                    THEN NULL ELSE login_attempts.locked_until END,
+                last_attempt = NOW()
+            RETURNING failures
+        `, [email]);
+        const failures = Number((rows[0] && rows[0].failures) || 0);
+        if (failures >= LOGIN_MAX_FAILURES) {
+            const until = new Date(Date.now() + LOGIN_LOCK_MINUTES * 60 * 1000);
+            await query('UPDATE login_attempts SET locked_until = ? WHERE email_key = ?', [until, email]);
+        }
+    } catch (error) {
+        console.error('login failure recording failed:', error.message);
+    }
+}
+
+async function clearLoginFailures(email) {
+    try {
+        await query('DELETE FROM login_attempts WHERE email_key = ?', [email]);
+    } catch (error) {
+        console.error('login failure reset failed:', error.message);
+    }
+}
 
 app.post('/api/login', smartAuthLimiter, async (req, res) => {
     const email = normalizeEmail(req.body.email);
@@ -1506,6 +1690,11 @@ app.post('/api/login', smartAuthLimiter, async (req, res) => {
     }
 
     try {
+        const locked = await loginLockState(email);
+        if (locked) {
+            return apiResponse(res, 429, `Too many failed sign-in attempts. Try again in ${locked.minutes} minute${locked.minutes === 1 ? '' : 's'}.`);
+        }
+
         // Accounts made before emails were normalised may still carry capitals, and
         // Postgres matches text case-sensitively, so find the address in one case and
         // let the password decide which row is the real account.
@@ -1523,8 +1712,17 @@ app.post('/api/login', smartAuthLimiter, async (req, res) => {
         }
 
         if (!user) {
+            await recordLoginFailure(email);
             return apiResponse(res, 400, 'Invalid credentials');
         }
+
+        // An unapproved teacher used to be handed a full teacher session; the role
+        // flag alone was never checked anywhere.
+        if (teacherAccessState(user) === 'pending') {
+            return apiResponse(res, 403, 'Your account is waiting for approval. Ask an administrator to approve it, then sign in again.');
+        }
+
+        await clearLoginFailures(email);
 
         const token = jwt.sign(
             { id: user.id, role: user.role },
@@ -1541,7 +1739,9 @@ app.post('/api/login', smartAuthLimiter, async (req, res) => {
         });
 
         const { password: _, ...userWithoutPassword } = user;
-        return apiResponse(res, 200, 'Logged in successfully', { token, user: userWithoutPassword });
+        // The session travels in the httpOnly cookie only; handing the JWT back in
+        // the body is what let the browser store it where XSS could read it.
+        return apiResponse(res, 200, 'Logged in successfully', { user: userWithoutPassword });
     } catch (error) {
         console.error('Login error:', error);
         apiResponse(res, 500, 'Server error');
@@ -3100,10 +3300,25 @@ app.post('/api/calendar/parse-post', authenticateToken, async (req, res) => {
 });
 
 // ===== FORGOT / RESET PASSWORD =====
-const resetCodes = new Map(); // email -> { code, expiresAt }
+// Codes came from Math.random() and were compared as plain text with no attempt
+// limit, so a guess was cheap and six digits was really a few thousand tries.
+// Now the code comes from the CSPRNG, only its hash is held, and five wrong
+// guesses burn it.
+const resetCodes = new Map(); // email -> { codeHash, expiresAt, attempts }
+const RESET_CODE_TTL_MS = 10 * 60 * 1000;
+const RESET_CODE_MAX_ATTEMPTS = 5;
+
+const hashResetCode = (email, code) =>
+    crypto.createHash('sha256').update(`${email}:${String(code).trim()}`).digest('hex');
+const generateResetCode = () => String(crypto.randomInt(100000, 1000000));
+const codesMatch = (a, b) => {
+    const left = Buffer.from(String(a));
+    const right = Buffer.from(String(b));
+    return left.length === right.length && crypto.timingSafeEqual(left, right);
+};
 
 app.post('/api/forgot-password', authLimiter, async (req, res) => {
-    const { email } = req.body;
+    const email = normalizeEmail(req.body.email);
 
     if (!email) {
         return apiResponse(res, 400, 'Email is required');
@@ -3114,14 +3329,13 @@ app.post('/api/forgot-password', authLimiter, async (req, res) => {
 
     try {
         // Check if user exists (but don't reveal to client)
-        const users = await query('SELECT id FROM users WHERE email = ?', [email]);
+        const users = await query('SELECT id FROM users WHERE LOWER(email) = ?', [email]);
 
         if (users.length > 0) {
-            // Generate 6-digit code
-            const code = Math.floor(100000 + Math.random() * 900000).toString();
-            const expiresAt = Date.now() + 10 * 60 * 1000; // 10 minutes
+            const code = generateResetCode();
+            const expiresAt = Date.now() + RESET_CODE_TTL_MS;
 
-            resetCodes.set(email.toLowerCase(), { code, expiresAt });
+            resetCodes.set(email, { codeHash: hashResetCode(email, code), expiresAt, attempts: 0 });
 
             // Send email
             try {
@@ -3160,7 +3374,8 @@ app.post('/api/forgot-password', authLimiter, async (req, res) => {
 });
 
 app.post('/api/reset-password', authLimiter, async (req, res) => {
-    const { email, code, newPassword } = req.body;
+    const email = normalizeEmail(req.body.email);
+    const { code, newPassword } = req.body;
 
     if (!email || !code || !newPassword) {
         return apiResponse(res, 400, 'Email, code, and new password are required');
@@ -3170,25 +3385,33 @@ app.post('/api/reset-password', authLimiter, async (req, res) => {
         return apiResponse(res, 400, 'Password must be at least 8 characters with uppercase, lowercase, and number');
     }
 
-    const stored = resetCodes.get(email.toLowerCase());
+    const stored = resetCodes.get(email);
 
     if (!stored) {
         return apiResponse(res, 400, 'No reset code found. Please request a new one.');
     }
 
     if (Date.now() > stored.expiresAt) {
-        resetCodes.delete(email.toLowerCase());
+        resetCodes.delete(email);
         return apiResponse(res, 400, 'Reset code has expired. Please request a new one.');
     }
 
-    if (stored.code !== code.trim()) {
+    if (stored.attempts >= RESET_CODE_MAX_ATTEMPTS) {
+        resetCodes.delete(email);
+        return apiResponse(res, 429, 'Too many attempts with this code. Please request a new one.');
+    }
+
+    stored.attempts += 1;
+    if (!codesMatch(stored.codeHash, hashResetCode(email, code))) {
+        if (stored.attempts >= RESET_CODE_MAX_ATTEMPTS) resetCodes.delete(email);
         return apiResponse(res, 400, 'Invalid reset code');
     }
 
     try {
         const hashedPassword = await bcrypt.hash(newPassword, 10);
-        await query('UPDATE users SET password = ? WHERE email = ?', [hashedPassword, email]);
-        resetCodes.delete(email.toLowerCase());
+        // The address may be stored with different capitalisation than typed.
+        await query('UPDATE users SET password = ? WHERE LOWER(email) = ?', [hashedPassword, email]);
+        resetCodes.delete(email);
 
         debug(`✓ Password reset successful for ${email}`);
         apiResponse(res, 200, 'Password reset successfully! You can now log in with your new password.');
@@ -3211,7 +3434,8 @@ app.get('/api/search', searchLimiter, async (req, res) => {
         const searchPhrase = `%${queryStr}%`;
         const courses = await query(`
             SELECT c.id, c.title, c.description, c.course_type, c.grade_level, c.like_count,
-                   c.status, c.created_at, u.email as creator_email, c.creator_id as user_id,
+                   c.status, c.created_at, c.creator_id as user_id,
+                   COALESCE(NULLIF(u.display_name, ''), split_part(u.email, '@', 1)) as creator_name,
                    (SELECT COUNT(*) FROM course_units WHERE parent_course_id = c.id AND is_draft = FALSE) as units_count
             FROM courses c
             LEFT JOIN users u ON c.creator_id = u.id
@@ -3225,7 +3449,8 @@ app.get('/api/search', searchLimiter, async (req, res) => {
 
         const simulators = await query(`
             SELECT s.id, s.title, s.description, s.tags, s.downloads, s.rating, s.created_at,
-                   s.is_public, u.email as creator_email,
+                   s.is_public,
+                   COALESCE(NULLIF(u.display_name, ''), split_part(u.email, '@', 1)) as creator_name,
                    (SELECT COUNT(*) FROM simulator_ratings sr WHERE sr.simulator_id = s.id) as like_count
             FROM simulators s
             LEFT JOIN users u ON s.creator_id = u.id
@@ -3566,7 +3791,7 @@ app.post('/api/courses', authenticateToken, writeLimiter, (req, res) => {
     db.query(insertCourseQuery, [title, description || '', content || '', blocksJson, creator_id, courseStatus, creationTime, gradeLevelValue, video_url || null, course_type || 'single', gamification_json ? (typeof gamification_json === 'string' ? gamification_json : JSON.stringify(gamification_json)) : null], (err, result) => {
         if (err) {
             console.error('❌ Error creating course:', err);
-            return apiResponse(res, 500, 'Server error creating course', { details: err.message });
+            return apiResponse(res, 500, 'Server error creating course', { details: safeErrorMessage(err) });
         }
 
         const newCourseId = result.insertId;
@@ -4616,7 +4841,7 @@ app.put('/api/courses/:id', authenticateToken, writeLimiter, (req, res) => {
         if (err) {
             console.error('❌ Error fetching course:', err);
             console.error('  Full error:', err.message, err.code);
-            return apiResponse(res, 500, 'Server error', { error: err.message });
+            return apiResponse(res, 500, 'Server error', { error: safeErrorMessage(err) });
         }
         if (results.length === 0) {
             debug('❌ Course not found in database. Query returned 0 results.');
@@ -4686,7 +4911,7 @@ app.put('/api/courses/:id', authenticateToken, writeLimiter, (req, res) => {
         db.query(updateQuery, params, (err, result) => {
             if (err) {
                 console.error('❌ Error updating course:', err);
-                return apiResponse(res, 500, 'Server error updating course', { details: err.message });
+                return apiResponse(res, 500, 'Server error updating course', { details: safeErrorMessage(err) });
             }
             debug('✅ Course updated - ID:', courseId, 'Status:', status || 'unchanged');
 
@@ -6157,7 +6382,7 @@ app.post('/api/simulators', authenticateToken, (req, res) => {
             (err, result) => {
                 if (err) {
                     console.error('❌ Database error:', err);
-                    return apiResponse(res, 500, 'Error creating simulator', { details: err.message });
+                    return apiResponse(res, 500, 'Error creating simulator', { details: safeErrorMessage(err) });
                 }
                 debug('✅ Simulator created with ID:', result.insertId);
                 apiResponse(res, 201, 'Simulator created successfully', { simulatorId: result.insertId });
@@ -6165,7 +6390,7 @@ app.post('/api/simulators', authenticateToken, (req, res) => {
         );
     } catch (error) {
         console.error('❌ Unexpected error:', error);
-        apiResponse(res, 500, 'Server error', { details: error.message });
+        apiResponse(res, 500, 'Server error', { details: safeErrorMessage(error) });
     }
 });
 
@@ -7674,7 +7899,7 @@ app.post('/api/student/enroll-class', authenticateToken, (req, res) => {
 });
 
 // Teacher assigns course to class
-app.post('/api/teacher/assign-course', authenticateToken, authorize('teacher'), (req, res) => {
+app.post('/api/teacher/assign-course', authenticateToken, authorize('teacher'), requireApprovedTeacher, (req, res) => {
     const { classCode, courseId, title, dueDate } = req.body;
     const teacherId = req.user.id;
 
@@ -7938,7 +8163,7 @@ app.get('/api/student/enrolled-courses', authenticateToken, (req, res) => {
 });
 
 // Get student submissions for teacher
-app.get('/api/teacher/class/:classCode/submissions', authenticateToken, authorize('teacher'), (req, res) => {
+app.get('/api/teacher/class/:classCode/submissions', authenticateToken, authorize('teacher'), requireApprovedTeacher, (req, res) => {
     const { classCode } = req.params;
     const teacherId = req.user.id;
 
@@ -7990,7 +8215,7 @@ u.email,
 });
 
 // Get teacher's classes and students
-app.get('/api/teacher/my-classes', authenticateToken, authorize('teacher'), (req, res) => {
+app.get('/api/teacher/my-classes', authenticateToken, authorize('teacher'), requireApprovedTeacher, (req, res) => {
     const teacherId = req.user.id;
 
     // First get the teacher's class code from users table
@@ -8084,7 +8309,7 @@ app.get('/api/student/:studentId/assignment/:assignmentId/accuracy', authenticat
 });
 
 // Get all students' accuracy for an assignment (teacher view)
-app.get('/api/teacher/assignment/:assignmentId/student-accuracy', authenticateToken, authorize('teacher', 'admin', 'superadmin'), (req, res) => {
+app.get('/api/teacher/assignment/:assignmentId/student-accuracy', authenticateToken, authorize('teacher', 'admin', 'superadmin'), requireApprovedTeacher, (req, res) => {
     const { assignmentId } = req.params;
     const teacherId = req.user.id;
 
@@ -8626,6 +8851,14 @@ If no dates are found, return {"events": []}.`;
 
 // ===== ERROR HANDLING =====
 app.use((err, req, res, next) => {
+    // A malformed JSON body is the caller's mistake, not a server fault. Answering 500
+    // made broken input look like an outage (and hid real 5xx in monitoring).
+    if (err && (err.type === 'entity.parse.failed' || err instanceof SyntaxError)) {
+        return apiResponse(res, 400, 'Malformed request body');
+    }
+    if (err && err.type === 'entity.too.large') {
+        return apiResponse(res, 413, 'Request body too large');
+    }
     console.error('Unhandled error:', err);
     apiResponse(res, 500, 'Internal server error');
 });
@@ -8649,9 +8882,16 @@ const wss = new WebSocket.Server({ server });
 const connectedUsers = new Map();
 
 wss.on('connection', (ws, req) => {
-    // Extract token from query string
+    // Prefer the httpOnly session cookie: the browser sends it on the upgrade
+    // request, so a page never has to keep a JWT in JavaScript to open a socket.
+    // The query-string token stays supported for older tabs.
     const url = new URL(req.url, `http://${req.headers.host}`);
-    const token = url.searchParams.get('token');
+    const cookieToken = (() => {
+        const raw = String(req.headers.cookie || '');
+        const pair = raw.split(';').map((part) => part.trim()).find((part) => part.startsWith('token='));
+        return pair ? decodeURIComponent(pair.slice('token='.length)) : '';
+    })();
+    const token = cookieToken || url.searchParams.get('token');
 
     if (!token) {
         ws.close(1008, 'No token provided');

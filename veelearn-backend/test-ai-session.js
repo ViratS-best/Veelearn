@@ -355,7 +355,7 @@ ok(
         /'none'/.test(boardSrc.replace(/\\'/g, "'"))
 );
 ok('a scene can upgrade an open board without retyping the steps', /async function scene\(payload\)/.test(boardSrc));
-ok('the session asks the server to draw this question', /\/board`/.test(sessionAppSrc) && /requestBoardScene/.test(sessionAppSrc));
+ok('the session asks the server to draw this question', /\/board`/.test(sessionAppSrc) && /loadCoachSketch/.test(sessionAppSrc));
 ok('the stock-parabola fallback is gone', !/return 'function_plot';/.test(sessionAppSrc));
 
 // ------------------------------------------------- the lesson, not the thinking
@@ -1305,6 +1305,20 @@ ok('a finished item advances even if the model asks to stay', createSessionAI.de
             }
         };
         return { db, engine: sessionEngine({ query, qbank, log: { info() {} } }) };
+    }
+
+    {
+        const { engine } = unitHarness({ level: 3, p: 0.8 });
+        await engine.answer(3, 700, { itemId: 55, questionId: 901, answer: 'A' });
+        const miss = { itemId: 55, questionId: 902, answer: 'B' };
+        const firstMiss = await engine.answer(3, 700, miss);
+        ok('the first miss on a later card earns a retry without its solution',
+            firstMiss.next === 'retry' && firstMiss.cardAttempts === 1 && !firstMiss.solution);
+        const resumed = await engine.state(3, 700, { ensure: true });
+        ok('resuming a session keeps the card that is waiting for a retry', resumed.question?.id === 902);
+        const secondMiss = await engine.answer(3, 700, miss);
+        ok('the second miss releases the method and offers another card',
+            secondMiss.next === 'variant' && secondMiss.cardAttempts === 2 && secondMiss.solution?.answer === 'A');
     }
 
     {

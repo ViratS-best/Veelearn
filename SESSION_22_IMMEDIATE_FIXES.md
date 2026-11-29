@@ -67,7 +67,7 @@ npx http-server . -p 5000
 
 ### Step 2: Test Token Storage (2 mins)
 1. Open http://localhost:5000
-2. Login with: viratsuper6@gmail.com / Virat@123
+2. Login with: viratsuper6@gmail.com / <your-admin-password>
 3. Press F12 → Console tab
 4. Run: `localStorage.getItem('token')`
 5. **Should show**: Long JWT string starting with "eyJ..."

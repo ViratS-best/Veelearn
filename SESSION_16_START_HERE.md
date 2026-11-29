@@ -146,7 +146,7 @@ Before you start:
 - [ ] Frontend running (http server visible)
 - [ ] Browser open at http://localhost:5000
 - [ ] DevTools open (F12 key)
-- [ ] Know test account: viratsuper6@gmail.com / Virat@123
+- [ ] Know test account: viratsuper6@gmail.com / <your-admin-password>
 - [ ] Ready to take notes on results
 
 ---
@@ -206,7 +206,7 @@ A: Backend not running. Check terminal for `Server running on port 3000`.
 A: Hard refresh: Ctrl+Shift+R (Windows) or Cmd+Shift+R (Mac)
 
 **Q: What if I need to login again?**
-A: Use: viratsuper6@gmail.com / Virat@123
+A: Use: viratsuper6@gmail.com / <your-admin-password>
 
 **Q: What if nothing works?**
 A: Send error message from DevTools console and I'll debug it.

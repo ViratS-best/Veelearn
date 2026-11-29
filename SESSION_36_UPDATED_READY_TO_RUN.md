@@ -141,7 +141,7 @@ SELECT SUBSTRING(content, -500) FROM courses WHERE id = 14;
 ```
 
 ### In Browser
-1. Login: viratsuper6@gmail.com / Virat@123
+1. Login: viratsuper6@gmail.com / <your-admin-password>
 2. Go to Dashboard
 3. **NEW**: View Chemistry course (should see it in "Available Courses")
 4. See 8 blue quiz boxes

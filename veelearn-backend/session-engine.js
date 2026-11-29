@@ -12,6 +12,7 @@
  */
 
 const mastery = require('./mastery');
+const { leaksAnswer } = require('./session-ai');
 
 const TRACK_FALLBACK = 'math.g8';
 
@@ -52,7 +53,7 @@ function hintLadder(raw) {
         const line = String(text == null ? '' : text)
             .replace(/\s+/g, ' ')
             .trim();
-        if (!line) return;
+        if (!line || leaksAnswer(line, raw)) return;
         if (out.some((hint) => hint.toLowerCase() === line.toLowerCase())) return;
         out.push(line);
     };
@@ -565,6 +566,11 @@ function createSessionEngine({ query, qbank, log, chatStream, impact } = {}) {
 
     async function ensureQuestion(item, userId) {
         const ids = parseJson(item.question_ids, []).map(Number).filter(Boolean);
+        const currentId = Number(item.current_question_id);
+        if (ids.includes(currentId)) {
+            const current = await qbank.getRaw(currentId);
+            if (current) return qbank.toCard(current);
+        }
         if (ids.length) {
             // The list is the unit's own questions, not a record of what was asked,
             // so resuming a unit lands on a card the learner has not answered yet.
@@ -784,10 +790,11 @@ function createSessionEngine({ query, qbank, log, chatStream, impact } = {}) {
                     `This card is tier ${Number(onCard.tier) || 1} of 4.\n`;
                 try {
                     const seen = await query(
-                        'SELECT 1 AS x FROM practice_attempts WHERE user_id = ? AND question_id = ? LIMIT 1',
-                        [userId, onCard.id]
+                        `SELECT COUNT(*) AS attempts, MAX(correct) AS solved FROM practice_attempts
+                         WHERE user_id = ? AND session_id = ? AND question_id = ?`,
+                        [userId, sessionId, onCard.id]
                     );
-                    answeredCard = seen.length > 0;
+                    answeredCard = Number(seen[0]?.solved) === 1 || Number(seen[0]?.attempts) >= 2;
                 } catch (_) {
                     answeredCard = false;
                 }
@@ -1435,7 +1442,7 @@ function createSessionEngine({ query, qbank, log, chatStream, impact } = {}) {
                     next = 'advance';
                 }
             }
-        } else if (attempts >= 2) {
+        } else if (priorAttempts > 0) {
             // Taught once already — hand back a variant one tier easier.
             next = 'variant';
             nextQuestion = await qbank.pick({ skillId: raw.skill_id, tier: Math.max(1, Number(raw.tier) - 1), userId });
@@ -1555,7 +1562,7 @@ function createSessionEngine({ query, qbank, log, chatStream, impact } = {}) {
                 attempts,
                 itemDone ? 'done' : 'active',
                 JSON.stringify(questionIds),
-                nextQuestion ? Number(nextQuestion.id) : null,
+                nextQuestion ? Number(nextQuestion.id) : next === 'retry' ? Number(raw.id) : null,
                 item.id
             ]
         );
@@ -1591,7 +1598,8 @@ function createSessionEngine({ query, qbank, log, chatStream, impact } = {}) {
             (o) => String(o.k).toUpperCase() === given
         );
 
-        const showSolution = !correct && attempts >= 2;
+        const showSolution = !correct && priorAttempts > 0;
+        const why = correct ? '' : qbank.whyFor(raw, given);
         const nextCard = nextQuestion ? qbank.toCard(nextQuestion) : null;
         const hintsForCard = hintLadder(raw);
 
@@ -1599,8 +1607,9 @@ function createSessionEngine({ query, qbank, log, chatStream, impact } = {}) {
             ok: true,
             verdict: correct ? 'correct' : 'incorrect',
             correct,
+            cardAttempts: priorAttempts + 1,
             // Released only now, never before grading:
-            why: correct ? '' : qbank.whyFor(raw, given),
+            why: leaksAnswer(why, raw) ? '' : why,
             selected: selectedOption ? selectedOption.t : '',
             hint: correct
                 ? ''

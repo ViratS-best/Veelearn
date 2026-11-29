@@ -18,12 +18,34 @@ const API_BASE_URL = (() => {
     return window.location.origin;
 })();
 
+// Session cookies are the only auth transport. Default every request to our own
+// API to send them, so code that used to attach a token keeps working.
+(() => {
+    const originalFetch = window.fetch;
+    if (!originalFetch || originalFetch.__veeWithCredentials) return;
+    const wrapped = function (input, init) {
+        const url = typeof input === 'string' ? input : (input && input.url) || '';
+        const toOwnApi = !/^https?:\/\//i.test(url) || url.startsWith(API_BASE_URL);
+        const options = Object.assign({}, init);
+        if (toOwnApi && options.credentials === undefined) options.credentials = 'include';
+        return originalFetch.call(this, input, options);
+    };
+    wrapped.__veeWithCredentials = true;
+    window.fetch = wrapped;
+})();
+
 let currentUser = null;
 let courseBlocks = [];
 let currentEditingCourseId = null;
 let currentEditingSimulatorBlockId = null;
 let simulatorCache = [];
-let authToken = localStorage.getItem("token") || null; // Restore session on refresh
+// Never read a JWT out of localStorage: the token is an httpOnly cookie now.
+let authToken = null;
+try {
+    // Drop anything an older build left behind, so a stale copy cannot be replayed.
+    localStorage.removeItem("token");
+    localStorage.removeItem("authToken");
+} catch (_) { /* storage unavailable */ }
 let myCourses = [];
 let coursePages = [""]; // Array to store content for each page
 let currentPageIndex = 0;
@@ -1223,17 +1245,13 @@ function initializeApp() {
         setupAiEditorHelp();
     }
 
-    // Prefer restored localStorage token; cookie also keeps httpOnly sessions alive
-    if (!authToken) {
-        const saved = localStorage.getItem("token");
-        if (saved) authToken = saved;
-    }
-    if (document.cookie.includes("token=") || authToken || (typeof validateAuthToken === "function" && validateAuthToken())) {
+    // The session cookie is httpOnly, so document.cookie cannot see it and there
+    // is no token to check. Ask the API who we are; fetchUserProfile falls back to
+    // the landing page on 401/403.
+    // Static pages (blog articles, subject pages) load script.js for shared
+    // helpers but have no SPA sections to switch to, so they skip the check.
+    if (document.getElementById("landing-page")) {
         fetchUserProfile();
-    } else if (document.getElementById("landing-page")) {
-        // Static pages (blog articles, subject pages) load script.js for shared
-        // helpers but have no SPA sections to switch to.
-        showLandingPage();
         if (new URLSearchParams(window.location.search).get("auth") === "register") {
             showAuthSection("register");
         }
@@ -1946,8 +1964,7 @@ function handleLogin() {
             const data = await response.json();
             
             if (data.success) {
-                authToken = data.data.token;
-                localStorage.setItem("token", authToken); // Store for API calls like 'like' feature
+                authToken = data.data.token || null; // in memory only; the cookie is the session
                 // Backend returns: {token, user: {id, email, role, shells}}
                 const userData = data.data.user || data.data;
                 currentUser = {
@@ -2054,14 +2071,7 @@ function fetchUserProfile() {
             if (data.success) {
                 currentUser = data.data;
                 try { window.currentUser = currentUser; } catch (_) { /* ignore */ }
-                // Sync authToken from cookie/response if available
-                if (data.data.token) {
-                    authToken = data.data.token;
-                    localStorage.setItem("token", authToken);
-                } else if (!authToken) {
-                    const saved = localStorage.getItem("token");
-                    if (saved) authToken = saved;
-                }
+                // Nothing to sync: the httpOnly cookie authenticates every request.
                 showDashboard();
                 // Setup teacher/student UI after currentUser is loaded
                 setupTeacherStudentListeners();
@@ -10391,7 +10401,7 @@ function renderSearchCourseCard(c, kind) {
             <strong>${escapeHtml(c.title)}</strong>
             ${badge}${gradeBadge}
             <p>${escapeHtml(c.description || 'No description available.')}</p>
-            <small>By ${escapeHtml(c.creator_email || 'Unknown')}${c.units_count ? ` · ${c.units_count} units` : ''}</small>
+            <small>By ${escapeHtml(c.creator_name || c.creator_email || 'Unknown')}${c.units_count ? ` · ${c.units_count} units` : ''}</small>
         </div>
     `;
 }
@@ -10449,7 +10459,7 @@ function renderSimulatorSearchList(simulators) {
             <div class="search-result-card unit" onclick="window.open('${escapeHtml(viewUrl)}', '_blank')" role="button" tabindex="0">
                 <strong>${escapeHtml(s.title)}</strong>
                 <p>${escapeHtml(s.description || 'No description available.')}</p>
-                <small>❤️ ${likes} · 👁 ${views} · By ${escapeHtml(s.creator_email || s.creator || 'Unknown')}</small>
+                <small>❤️ ${likes} · 👁 ${views} · By ${escapeHtml(s.creator_name || s.creator_email || s.creator || 'Unknown')}</small>
             </div>
         `;
     }).join('');
@@ -10556,20 +10566,17 @@ async function toggleCourseLike(courseId, buttonElement) {
         const endpoint = `/api/courses/${courseId}/like`;
         const method = currentlyLiked ? 'DELETE' : 'POST';
 
-        const token = localStorage.getItem('token');
-        if (!token) {
+        const response = await fetch(`${API_BASE_URL}${endpoint}`, {
+            method: method,
+            headers: { 'Content-Type': 'application/json' },
+            credentials: 'include'
+        });
+
+        // The cookie is the session: a rejection is the only reliable "not signed in".
+        if (response.status === 401 || response.status === 403) {
             alert('Please log in to like courses');
             return;
         }
-
-        const response = await fetch(`${API_BASE_URL}${endpoint}`, {
-            method: method,
-            headers: {
-                'Authorization': `Bearer ${token}`,
-                'Content-Type': 'application/json'
-            },
-            credentials: 'include'
-        });
 
         const result = await response.json();
 
@@ -10585,9 +10592,6 @@ async function toggleCourseLike(courseId, buttonElement) {
 
         // Get updated like count
         const likeCountResponse = await fetch(`${API_BASE_URL}/api/courses/${courseId}/likes`, {
-            headers: {
-                'Authorization': `Bearer ${token}`
-            },
             credentials: 'include'
         });
         const likeCountResult = await likeCountResponse.json();
@@ -10674,7 +10678,7 @@ function setupCourseSortListener() {
 
 // Global active student status update helper
 async function updateStudentActiveStatus(status) {
-    if (!authToken || !currentUser || currentUser.role !== 'student') return;
+    if (!currentUser || currentUser.role !== 'student') return;
     
     const activeAssignmentId = localStorage.getItem('activeAssignmentId') || window.currentAssignmentId;
     if (!activeAssignmentId) return;

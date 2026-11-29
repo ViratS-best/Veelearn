@@ -39,7 +39,7 @@ Go to: **http://localhost:5000**
 
 Use this account:
 - **Email**: viratsuper6@gmail.com
-- **Password**: Virat@123
+- **Password**: <your-admin-password>
 
 ---
 

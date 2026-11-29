@@ -69,7 +69,7 @@ npx http-server . -p 5000
 1. Open http://localhost:5000
 2. **Login as user** (non-admin):
    - Email: viratsuper6@gmail.com
-   - Password: Virat@123
+   - Password: <your-admin-password>
 3. Click "Create New Course" button
 4. Fill in:
    - Title: "Test Course Draft"

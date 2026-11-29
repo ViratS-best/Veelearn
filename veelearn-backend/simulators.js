@@ -1,7 +1,24 @@
 // ===== SIMULATOR MARKETPLACE ROUTES =====
 // This module exports all simulator-related routes
 
+const jwt = require('jsonwebtoken');
+
 module.exports = function(app, db, authenticateToken, authorize, apiResponse) {
+    // A public simulator is readable without signing in, so the detail route
+    // cannot demand a token — but it must still recognise the owner when one is
+    // sent. It used to read req.user, which nothing ever set, so a private
+    // simulator was refused even to the person who built it.
+    function optionalViewer(req) {
+        const header = String(req.headers.authorization || '');
+        const bearer = header.startsWith('Bearer ') ? header.slice(7).trim() : '';
+        const token = bearer || (req.cookies && req.cookies.token) || '';
+        if (!token || token === 'null' || token === 'undefined') return null;
+        try {
+            return jwt.verify(token, process.env.JWT_SECRET);
+        } catch (_) {
+            return null;
+        }
+    }
 
     // GET all public simulators (paginated, with search/filter)
     app.get('/api/simulators', (req, res) => {
@@ -99,8 +116,10 @@ module.exports = function(app, db, authenticateToken, authorize, apiResponse) {
     app.get('/api/simulators/:id', (req, res) => {
         const simulatorId = req.params.id;
 
+        // Attribution without the address: a public page does not need to publish
+        // the creator's email to say who made it.
         const query = `
-            SELECT s.*, u.email as creator_email
+            SELECT s.*, COALESCE(NULLIF(u.display_name, ''), split_part(u.email, '@', 1)) as creator_name
             FROM simulators s
             JOIN users u ON s.creator_id = u.id
             WHERE s.id = ?
@@ -117,11 +136,14 @@ module.exports = function(app, db, authenticateToken, authorize, apiResponse) {
             }
 
             const simulator = results[0];
+            const viewer = optionalViewer(req);
+            const isOwner = !!viewer && Number(simulator.creator_id) === Number(viewer.id);
 
-            if (!simulator.is_public && (!req.user || parseInt(simulator.creator_id) !== req.user.id)) {
+            if (!simulator.is_public && !isOwner) {
                 return apiResponse(res, 403, 'Access denied');
             }
 
+            delete simulator.creator_email;
             apiResponse(res, 200, 'Simulator fetched successfully', simulator);
         });
     });

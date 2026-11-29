@@ -91,7 +91,7 @@
 ### STEP 2: Test Login
 1. Register new account OR login as:
    - Email: viratsuper6@gmail.com
-   - Password: Virat@123
+   - Password: <your-admin-password>
 2. Check console for login errors
 3. Verify authToken is saved in localStorage
 

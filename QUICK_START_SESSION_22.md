@@ -33,7 +33,7 @@ cd veelearn-frontend && npx http-server . -p 5000
 
 Visit: **http://localhost:5000**
 
-Login: **viratsuper6@gmail.com / Virat@123**
+Login: **viratsuper6@gmail.com / <your-admin-password>**
 
 ---
 

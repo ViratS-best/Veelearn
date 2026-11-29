@@ -72,7 +72,7 @@ Open: http://localhost:5000
 
 Login: 
 - Email: viratsuper6@gmail.com
-- Password: Virat@123
+- Password: <your-admin-password>
 
 ### Step 3: Run All 6 Tests
 

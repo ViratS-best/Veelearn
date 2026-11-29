@@ -32,7 +32,7 @@ Go to: **http://localhost:5000**
 
 ### Step 4: Login
 - Email: `viratsuper6@gmail.com`
-- Password: `Virat@123`
+- Password: `<your-admin-password>`
 
 ### Step 5: Find Courses
 1. Click **"Available Courses"** section

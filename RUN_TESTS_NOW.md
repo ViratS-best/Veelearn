@@ -63,7 +63,7 @@ http://127.0.0.1:5000
 ## STEP 5: Login
 
 **Email**: `viratsuper6@gmail.com`  
-**Password**: `Virat@123`
+**Password**: `<your-admin-password>`
 
 Click "Login"
 
@@ -150,7 +150,7 @@ Error (if any): _______________________________________________
 
 **Steps**:
 1. LOGOUT
-2. LOGIN as user: `viratsuper6@gmail.com` / `Virat@123`
+2. LOGIN as user: `viratsuper6@gmail.com` / `<your-admin-password>`
 3. Go to Dashboard
 4. Click "Open Block Simulator"
 5. Drag blocks (Add, Multiply, Circle, Line) onto canvas

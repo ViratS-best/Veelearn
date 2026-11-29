@@ -136,7 +136,7 @@ SELECT id, content FROM courses WHERE id = 12;
 ### Step 4: Test in Frontend
 1. Start backend: `npm start` (in veelearn-backend)
 2. Start frontend: `npx http-server veelearn-frontend -p 5000`
-3. Login: viratsuper6@gmail.com / Virat@123
+3. Login: viratsuper6@gmail.com / <your-admin-password>
 4. Go to Dashboard → "View" Algebra course
 5. **Expected**: Quiz questions appear as interactive elements
 6. Select answer → Click Submit

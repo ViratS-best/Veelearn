@@ -488,6 +488,22 @@
     </div>
 
     <script>
+
+    // Session cookies are the only auth transport: send them with every call to
+    // our own API so nothing has to hold a JWT in JavaScript.
+    (() => {
+        const originalFetch = window.fetch;
+        if (!originalFetch || originalFetch.__veeWithCredentials) return;
+        const wrapped = function (input, init) {
+            const url = typeof input === 'string' ? input : (input && input.url) || '';
+            const toOwnApi = !/^https?:\/\//i.test(url) || /api\.veelearn\.org|veelearn\.onrender\.com|localhost:3000|127\.0\.0\.1:3000/.test(url);
+            const options = Object.assign({}, init);
+            if (toOwnApi && options.credentials === undefined) options.credentials = 'include';
+            return originalFetch.call(this, input, options);
+        };
+        wrapped.__veeWithCredentials = true;
+        window.fetch = wrapped;
+    })();
         const API_BASE_URL = (() => {
             if (window.location.hostname.includes('veelearn.org')) {
                 return 'https://api.veelearn.org';
@@ -514,15 +530,16 @@
             return window.location.origin.replace('http', 'ws');
         })();
 
-        let authToken = localStorage.getItem('token');
+        // The JWT lives in an httpOnly cookie; the browser sends it on the
+        // WebSocket upgrade, so no token is read or stored here.
         let currentUser = JSON.parse(localStorage.getItem('user') || '{}');
         let ws = null;
 
         // Connect to WebSocket
         function connectWebSocket() {
-            if (!authToken) return;
+            if (!currentUser || !currentUser.id) return;
 
-            const wsUrl = `${WS_BASE_URL}?token=${authToken}`;
+            const wsUrl = WS_BASE_URL;
             ws = new WebSocket(wsUrl);
 
             ws.onopen = () => {
@@ -576,9 +593,11 @@
         // Initialize WebSocket
         connectWebSocket();
 
-        if (!authToken) {
-            window.location.href = 'index.html';
-        }
+        // The session is an httpOnly cookie and cannot be read here, so ask the API
+        // who we are; only a rejected session sends the visitor back to sign in.
+        fetch(`${API_BASE_URL}/api/users/me`, { credentials: 'include' })
+            .then((res) => { if (res.status === 401 || res.status === 403) window.location.href = 'index.html'; })
+            .catch(() => { /* offline: leave the page alone */ });
 
         function showTab(tabName) {
             document.querySelectorAll('.tab').forEach(tab => tab.classList.remove('active'));

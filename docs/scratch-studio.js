@@ -18,6 +18,17 @@
     return headers;
   }
 
+  // The session lives in an httpOnly cookie, so "is someone signed in?" is a
+  // question for the API rather than for localStorage.
+  async function hasSession() {
+    try {
+      const res = await fetch(`${API_BASE_URL}/api/users/me`, { credentials: 'include' });
+      return res.ok;
+    } catch (_) {
+      return false;
+    }
+  }
+
   let workspace = null;
   let stage = null;
   let runtime = null;
@@ -418,8 +429,7 @@
       return;
     }
 
-    const token = localStorage.getItem('token');
-    if (!token) {
+    if (!(await hasSession())) {
       alert('Please log in on the main Veelearn site first, then reopen the studio to save.');
       localStorage.setItem('veelearn-scratch-draft', JSON.stringify(data));
       toast('Draft saved locally — log in to save to server');
@@ -511,8 +521,7 @@
   }
 
   async function publishSimulator() {
-    const token = localStorage.getItem('token');
-    if (!token) {
+    if (!(await hasSession())) {
       alert('Please log in on the main Veelearn site first, then reopen the studio to publish.');
       return;
     }

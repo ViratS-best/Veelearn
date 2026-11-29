@@ -3,7 +3,7 @@
  *
  * Four behaviours, no game engine:
  *   1. eyes follow the cursor (damped pupil vector, clamped inside the iris)
- *   2. it walks to what it is explaining (arc waypoint, hop when close, whoosh when far)
+ *   2. it moves alongside what it is explaining and looks at it
  *   3. it can point, hold a pencil and fall asleep
  *   4. it never covers the answer options
  *
@@ -73,8 +73,7 @@
     pupils: { l: { x: 0, y: 0 }, r: { x: 0, y: 0 } },
     target: { x: 0, y: 0 }, // dock transform target (px, relative to stage)
     targetFlip: 1,
-    home: { x: 0, y: 0 },
-    rects: { l: null, r: null, stage: null, options: null },
+    rects: { l: null, r: null, stage: null },
     rectsDirty: false,
     raf: null,
     last: 0,
@@ -151,11 +150,11 @@
   }
 
   /** Move the dock to an exact spot, without asking where an anchor is. */
-  function setDock(x, y, flip) {
+  function setDock(x, y, flip, instant) {
     if (!state.dock) return;
     state.target = { x, y };
     if (flip) state.targetFlip = flip;
-    state.dock.style.transition = state.reduced ? 'transform 200ms ease-out' : 'transform 240ms ease-out';
+    state.dock.style.transition = instant || state.reduced ? 'none' : 'transform 340ms cubic-bezier(.22,.72,.24,1)';
     state.dock.style.transform = `translate(${x}px, ${y}px) scaleX(${state.targetFlip === -1 ? -1 : 1})`;
   }
 
@@ -169,7 +168,9 @@
 
     dock.addEventListener('pointerdown', (e) => {
       if (e.button !== 0) return;
-      start = { px: e.clientX, py: e.clientY, x: state.target.x, y: state.target.y, moved: false };
+      const rect = dock.getBoundingClientRect();
+      const stage = stageRect();
+      start = { px: e.clientX, py: e.clientY, x: rect.left - stage.left, y: rect.top - stage.top, moved: false };
       state.dragging = true;
       dock.classList.add('is-dragging');
       dock.style.transition = 'none';
@@ -216,10 +217,9 @@
     forgetPos();
     state.manual = false;
     state.dragAt = 0;
-    const stage = state.rects.stage || stageRect();
-    const size = mascotSize();
-    state.home = { x: Math.max(8, stage.width - size - 16), y: Math.max(8, stage.height - size - 38) };
-    setDock(state.home.x, state.home.y, 1);
+    if (state.lastAnchor) moveTo(state.lastAnchor, state.placement);
+    else park();
+
   }
 
   function readRects() {
@@ -231,8 +231,9 @@
     const r = state.parts.eyeR && state.parts.eyeR.getBoundingClientRect();
     state.rects.l = l;
     state.rects.r = r;
-    const opts = document.getElementById('sx-options');
-    state.rects.options = opts ? opts.getBoundingClientRect() : null;
+    const target = state.lastAnchor;
+    const anchor = target && target.isConnected && target.getClientRects().length ? target.getBoundingClientRect() : null;
+    state.aim = anchor ? { x: anchor.left + anchor.width / 2, y: anchor.top + anchor.height / 2 } : null;
     state.rectsDirty = false;
   }
 
@@ -244,6 +245,7 @@
     }
     const mood = MOUTH[name] ? name : 'idle';
     state.mood = mood;
+    if (mood !== 'cheer') state.dock.classList.remove('is-dancing');
     if (!state.root) return;
 
     state.root.setAttribute('data-mood', mood);
@@ -256,6 +258,8 @@
     if (state.parts.smileR) state.parts.smileR.style.opacity = happy ? '1' : '0';
     if (state.parts.eyeL) state.parts.eyeL.style.opacity = happy ? '0' : '1';
     if (state.parts.eyeR) state.parts.eyeR.style.opacity = happy ? '0' : '1';
+    if (state.parts.pupilL) state.parts.pupilL.style.opacity = happy ? '0' : '1';
+    if (state.parts.pupilR) state.parts.pupilR.style.opacity = happy ? '0' : '1';
 
     // brows: an oops tilt, a thinking raise, a neutral arch
     // CSS transforms need degrees: the SVG `rotate(a x y)` form is silently dropped.
@@ -267,12 +271,16 @@
     if (state.parts.browR) state.parts.browR.style.transform = brow[1];
 
     // arms: up for cheer, out for pointing, tucked otherwise
-    const armL = { cheer: 'rotate(-38deg)' }[mood] || 'rotate(0deg)';
-    const armR = { cheer: 'rotate(38deg)', pointing: 'rotate(-24deg)', writing: 'rotate(-30deg)' }[mood] || 'rotate(0deg)';
+    const armL = { cheer: 'rotate(78deg)' }[mood] || 'rotate(0deg)';
+    const armR = { cheer: 'rotate(-78deg)', pointing: 'rotate(-48deg)', writing: 'rotate(-30deg)' }[mood] || 'rotate(0deg)';
     if (state.parts.armL) state.parts.armL.style.transform = armL;
     if (state.parts.armR) state.parts.armR.style.transform = armR;
 
-    if (mood === 'cheer' && !state.reduced) hop();
+    if (mood === 'cheer' && !state.reduced) {
+      state.dock.classList.remove('is-dancing');
+      void state.dock.offsetWidth;
+      state.dock.classList.add('is-dancing');
+    }
   }
 
   // ------------------------------------------------------------------- hop(s)
@@ -287,133 +295,42 @@
   }
 
   // -------------------------------------------------------------- movement
-  /** Split-screen laptops still deserve a tutor: shrink and dock instead. */
-  function compactMode() {
-    return typeof global.matchMedia === 'function' && global.matchMedia('(max-width: 720px)').matches;
-  }
-
   function mascotSize() {
-    return compactMode() ? 64 : 112;
+    return state.dock.offsetWidth || 58;
   }
 
-  function placeFor(anchorEl) {
-    const el = q(anchorEl);
-    const stage = state.rects.stage || stageRect();
-    const size = mascotSize();
-    const maxX = Math.max(8, stage.width - size - 8);
-    const maxY = Math.max(8, stage.height - size - 8);
-    if (!el) {
-      // never throw, never guess: fall back to the centre of the problem card
-      return { x: clamp(stage.width / 2 - size / 2, 8, maxX), y: maxY };
-    }
-    const r = el.getBoundingClientRect();
-    if (compactMode()) {
-      // Narrow: pin to the card's top-right corner, clear of the text column.
-      return { x: maxX, y: 6 };
-    }
-
-    const boxAt = (x, y) => ({
-      left: stage.left + x,
-      top: stage.top + y,
-      right: stage.left + x + size,
-      bottom: stage.top + y + size
-    });
-    const hits = (a, b) => !!b && !(a.right <= b.left || a.left >= b.right || a.bottom <= b.top || a.top >= b.bottom);
-    const opts = state.rects.options;
-    // A sentence span is only one line: keep off the whole paragraph it lives in,
-    // not just the words it covers, or Vee lands across the next line.
-    const para = el.closest ? el.closest('p, li, td, .sx-intro, .sx-stem') : null;
-    const avoid = para && para !== el ? [r, para.getBoundingClientRect()] : [r];
-    // Never sit on the words being explained, nor on the answer options.
-    const clear = (x, y) => {
-      const b = boxAt(x, y);
-      return avoid.every((rect) => !hits(b, rect)) && !hits(b, opts);
-    };
-
-    const midY = clamp(r.top - stage.top + r.height / 2 - size / 2, 8, maxY);
-    const spots = [
-      { x: r.left - stage.left - (size + 6), y: midY }, // the gutter to its left
-      { x: r.right - stage.left + 10, y: midY }, // or to its right
-      { x: clamp(r.right - stage.left - size - 8, 8, maxX), y: clamp(r.top - stage.top - size - 10, 8, maxY) }, // above
-      { x: clamp(r.left - stage.left + 8, 8, maxX), y: clamp(r.bottom - stage.top + 10, 8, maxY) } // below
-    ].map((s) => ({ x: clamp(s.x, 8, maxX), y: clamp(s.y, 8, maxY) }));
-
-    for (const spot of spots) {
-      if (clear(spot.x, spot.y)) return spot;
-    }
-    // Nowhere clean beside it: sit below the block rather than across it.
-    return { x: clamp(r.left - stage.left + 8, 8, maxX), y: clamp(r.bottom - stage.top + 10, 8, maxY) };
+  function homePosition(stage) {
+    return { x: Math.max(8, stage.width - mascotSize() - 8), y: 8 };
   }
 
-  function moveTo(anchorEl, opts) {
+  function moveTo(anchorEl, opts = {}) {
     if (!state.ready) return Promise.resolve();
-    const options = opts || {};
-    // Once the learner has placed Vee, a hint must not drag it back over the
-    // sentence they moved it away from.
-    if (state.manual && !options.force) return Promise.resolve();
-    const stage = state.rects.stage || stageRect();
-    const el = q(anchorEl);
-    const dest = placeFor(anchorEl);
-    const from = { x: state.target.x, y: state.target.y };
-    const distance = Math.hypot(dest.x - from.x, dest.y - from.y);
-    const flip = el ? (el.getBoundingClientRect().left - stage.left > from.x + 56 ? 1 : -1) : 1;
+    const target = q(anchorEl);
+    if (!target || !target.isConnected || !target.getClientRects().length) return Promise.resolve();
 
-    state.target = dest;
-    state.targetFlip = flip;
-    state.lastAnchor = anchorEl;
+    state.lastAnchor = target;
+    state.placement = { near: opts.near };
     state.lastNarration = performance.now();
+    invalidate();
+    if (state.dragging) return Promise.resolve();
 
-    const dock = state.dock;
-    if (!dock) return Promise.resolve();
-
-    if (options.instant) {
-      dock.style.transition = 'none';
-      dock.style.transform = `translate(${dest.x}px, ${dest.y}px) scaleX(${flip})`;
+    const stage = stageRect();
+    const size = mascotSize();
+    const fallback = target.closest('#sx-intro') ? q('#sx-intro-skill') : q('#sx-stem');
+    const coach = target.closest('.sx-coach');
+    const nearby = size < 70 && (q(opts.near) || (coach && coach.querySelector('.sx-coach-head')) || fallback);
+    const rect = (nearby || target).getBoundingClientRect();
+    const x = Math.max(8, stage.width - size - 8);
+    const y = clamp(rect.top - stage.top + Math.min(rect.height / 2, 28) - size / 2, 8, Math.max(8, stage.height - size - 8));
+    const anchor = target.getBoundingClientRect();
+    const flip = anchor.left + anchor.width / 2 > stage.left + (state.manual ? state.target.x : x) + size / 2 ? 1 : -1;
+    if (state.manual) {
+      setDock(state.target.x, state.target.y, flip, true);
       return Promise.resolve();
     }
-    if (state.reduced) {
-      // Reduced motion means shorter and gentler, not a teleport: the mascot
-      // still glides so the eye can follow where it went.
-      dock.style.transition = 'transform 200ms ease-out';
-      dock.style.transform = `translate(${dest.x}px, ${dest.y}px) scaleX(${flip})`;
-      return new Promise((resolve) => setTimeout(resolve, 210));
-    }
-
-    if (distance > 900) {
-      // whoosh: fade out, jump, fade back in — never a two second walk
-      dock.style.transition = 'opacity 120ms ease';
-      dock.style.opacity = '0';
-      return new Promise((resolve) => {
-        setTimeout(() => {
-          dock.style.transition = 'none';
-          dock.style.transform = `translate(${dest.x}px, ${dest.y}px) scaleX(${flip})`;
-          requestAnimationFrame(() => {
-            dock.style.transition = 'opacity 160ms ease';
-            dock.style.opacity = '1';
-            setTimeout(resolve, 170);
-          });
-        }, 130);
-      });
-    }
-
-    if (distance < 60) {
-      hop();
-      dock.style.transition = `transform 180ms cubic-bezier(.32,.72,0,1)`;
-      dock.style.transform = `translate(${dest.x}px, ${dest.y}px) scaleX(${flip})`;
-      return new Promise((resolve) => setTimeout(resolve, 190));
-    }
-
-    // walk: arc waypoint (midpoint, -24px) then to the target
-    const mid = { x: (from.x + dest.x) / 2, y: Math.min(from.y, dest.y) - 24 };
-    dock.style.transition = 'transform 210ms cubic-bezier(.32,.72,0,1)';
-    dock.style.transform = `translate(${mid.x}px, ${mid.y}px) scaleX(${flip})`;
-    return new Promise((resolve) => {
-      setTimeout(() => {
-        dock.style.transition = 'transform 210ms cubic-bezier(.32,.72,0,1)';
-        dock.style.transform = `translate(${dest.x}px, ${dest.y}px) scaleX(${flip})`;
-        setTimeout(resolve, 220);
-      }, 210);
-    });
+    if (!opts.instant && Math.abs(y - state.target.y) > 36) hop();
+    setDock(x, y, flip, opts.instant);
+    return opts.instant || state.reduced ? Promise.resolve() : new Promise((resolve) => setTimeout(resolve, 340));
   }
 
   // --------------------------------------------------------------- bubble
@@ -435,14 +352,21 @@
     const bubble = state.bubbleEl;
     if (!bubble) return Promise.resolve();
 
-    clearTimeout(state.bubbleTimer);
+    hideBubble();
     bubble.hidden = false;
     bubble.textContent = chunks[0];
     bubble.classList.add('is-in');
+    const stage = stageRect();
+    const size = mascotSize();
+    const top = state.target.y + size - 8;
+    bubble.style.left = `${clamp(state.target.x - bubble.offsetWidth + size, 8, Math.max(8, stage.width - bubble.offsetWidth - 8))}px`;
+    bubble.style.top = `${clamp(top, 8, Math.max(8, stage.height - bubble.offsetHeight - 8))}px`;
 
     const hold = ms || Math.max(1400, chunks[0].length * 34);
     return new Promise((resolve) => {
+      state.resolveBubble = resolve;
       state.bubbleTimer = setTimeout(() => {
+        state.resolveBubble = null;
         bubble.classList.remove('is-in');
         bubble.hidden = true;
         if (chunks.length > 1) say(chunks.slice(1).join(' '), ms).then(resolve);
@@ -454,6 +378,8 @@
   function hideBubble() {
     if (!state.bubbleEl) return;
     clearTimeout(state.bubbleTimer);
+    if (state.resolveBubble) state.resolveBubble();
+    state.resolveBubble = null;
     state.bubbleEl.classList.remove('is-in');
     state.bubbleEl.hidden = true;
   }
@@ -461,23 +387,22 @@
   // --------------------------------------------------------------- pointing
   function pointAt(anchorEl, opts) {
     const options = opts || {};
-    setMood('pointing');
-    // No leader arrow: it read as a stray stroke and the mascot's pose already
-    // shows where it is looking.
-    return moveTo(anchorEl, options).then(() => {
-      if (options.text) return say(options.text, options.ms);
+    setMood(options.mood || 'pointing');
+    const target = q(anchorEl);
+    return moveTo(target, options).then(() => {
+      if (options.text && target === state.lastAnchor) return say(options.text, options.ms);
       return undefined;
     });
   }
 
   function park() {
     setMood('idle');
-    if (state.manual) return;
-    state.target = { x: state.home.x, y: state.home.y };
-    if (state.dock) {
-      state.dock.style.transition = state.reduced ? 'transform 200ms ease-out' : 'transform 420ms cubic-bezier(.32,.72,0,1)';
-      state.dock.style.transform = `translate(${state.home.x}px, ${state.home.y}px) scaleX(1)`;
-    }
+    state.lastAnchor = null;
+    state.aim = null;
+    state.placement = null;
+    if (state.manual || !state.dock) return;
+    const home = homePosition(stageRect());
+    setDock(home.x, home.y, -1);
     state.lastNarration = performance.now();
   }
 
@@ -522,12 +447,13 @@
    */
   function updatePupils(a) {
     const factor = typeof a === 'number' ? Math.max(0, Math.min(1, a)) : 1;
+    const aim = state.aim || state.pointer;
     [
       [state.parts.pupilL, state.rects.l, 'l'],
       [state.parts.pupilR, state.rects.r, 'r']
     ].forEach(([pupil, rect, key]) => {
       if (!pupil || !rect) return;
-      const t = pupilOffset(state.pointer.x, state.pointer.y, rect.left + rect.width / 2, rect.top + rect.height / 2);
+      const t = pupilOffset(aim.x, aim.y, rect.left + rect.width / 2, rect.top + rect.height / 2);
       const cur = state.pupils[key];
       cur.x += (t.x - cur.x) * factor;
       cur.y += (t.y - cur.y) * factor;
@@ -563,12 +489,8 @@
     if (state.manual) return;
     const stage = state.rects.stage || stageRect();
     state.lastNarration = performance.now();
-    const rest = { x: Math.max(8, stage.width - 128), y: Math.max(8, stage.height - 150) };
-    state.target = rest;
-    if (state.dock) {
-      state.dock.style.transition = state.reduced ? 'transform 240ms ease-out' : 'transform 900ms cubic-bezier(.32,.72,0,1)';
-      state.dock.style.transform = `translate(${rest.x}px, ${rest.y}px) scaleX(1)`;
-    }
+    const rest = homePosition(stage);
+    setDock(rest.x, rest.y, -1);
     setMood('sleepy');
   }
 
@@ -585,12 +507,14 @@
     mount.classList.add('sx-mascot-host');
     mount.innerHTML = '';
 
-    const dock = document.createElement('div');
+    const dock = document.createElement('button');
+    dock.type = 'button';
     dock.className = 'sx-mascot-dock';
-    dock.setAttribute('aria-hidden', 'true');
-    const bob = document.createElement('div');
+    dock.setAttribute('aria-label', 'Get help from Vee');
+    const bob = document.createElement('span');
     bob.className = 'sx-mascot-bob';
-    const holder = document.createElement('div');
+    const holder = document.createElement('span');
+    holder.setAttribute('aria-hidden', 'true');
     holder.className = 'sx-mascot-svg';
     bob.appendChild(holder);
     dock.appendChild(bob);
@@ -617,11 +541,13 @@
         state.resizeTimer = setTimeout(() => {
           invalidate();
           if (state.manual) {
-            const kept = restorePos(state.rects.stage || stageRect());
+            const kept = restorePos(stageRect());
             if (kept) setDock(kept.x, kept.y);
             return;
           }
-          if (state.lastAnchor) moveTo(state.lastAnchor, { instant: true });
+          if (state.lastAnchor && state.lastAnchor.getClientRects().length) {
+            moveTo(state.lastAnchor, { ...state.placement, instant: true });
+          } else park();
         }, 180);
       };
       global.addEventListener('resize', state.onResize);
@@ -659,12 +585,12 @@
         state.pointer = { x: window.innerWidth / 2, y: 0, t: 0 };
         readRects();
         const stage = state.rects.stage;
-        state.home = { x: Math.max(8, stage.width - 128), y: Math.max(8, stage.height - 150) };
         // A spot the learner dragged Vee to survives a reload and a resize.
         const restored = restorePos(stage);
         state.manual = Boolean(restored);
-        state.target = restored ? { ...restored } : { ...state.home };
-        dock.style.transform = `translate(${state.target.x}px, ${state.target.y}px)`;
+        const initial = restored || homePosition(stage);
+        setDock(initial.x, initial.y, -1, true);
+        state.ready = true;
         setMood(options.mood || 'idle');
 
         state.onMove = (e) => {
@@ -677,7 +603,6 @@
         window.addEventListener('resize', invalidate);
         window.addEventListener('scroll', state.onScroll, { passive: true });
 
-        state.ready = true;
         poseOnce();
         // Always run the frame loop: pupils track the cursor even for learners
         // who turned motion down, only the decorative bob/blink/drift is skipped.
@@ -693,11 +618,10 @@
         state.reduced = true;
         readRects();
         const stageBox = state.rects.stage;
-        state.home = { x: Math.max(8, stageBox.width - 128), y: Math.max(8, stageBox.height - 150) };
         const kept = restorePos(stageBox);
         state.manual = Boolean(kept);
-        state.target = kept ? { ...kept } : { ...state.home };
-        dock.style.transform = `translate(${state.target.x}px, ${state.target.y}px)`;
+        const initial = kept || homePosition(stageBox);
+        setDock(initial.x, initial.y, -1, true);
         return api;
       });
   }
@@ -708,6 +632,9 @@
     if (state.onMove) window.removeEventListener('pointermove', state.onMove);
     if (state.onScroll) window.removeEventListener('scroll', state.onScroll);
     window.removeEventListener('resize', invalidate);
+    if (state.onResize) window.removeEventListener('resize', state.onResize);
+    state.onResize = null;
+    clearTimeout(state.resizeTimer);
     hideBubble();
     if (state.host) state.host.innerHTML = '';
     state.ready = false;

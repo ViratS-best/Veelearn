@@ -81,7 +81,7 @@ Read: **SESSION_32_BEFORE_AFTER.md**
 ## 30-Second Test
 
 1. Go to http://localhost:5000
-2. Login: viratsuper6@gmail.com / Virat@123
+2. Login: viratsuper6@gmail.com / <your-admin-password>
 3. **Expected**: Dashboard appears INSTANTLY (not waiting)
 4. Go to My Courses
 5. Click Edit on a course

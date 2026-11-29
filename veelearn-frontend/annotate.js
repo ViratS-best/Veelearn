@@ -639,6 +639,7 @@
       if (!entry || typeof entry !== 'object') return;
       const at = Math.max(0, Number(entry.at) || 0);
       const run = () => {
+        if (options.isCurrent && !options.isCurrent()) return;
         const action = entry.do;
         if (action === 'say') {
           done.push(global.Mascot && global.Mascot.say ? global.Mascot.say(entry.text, entry.ms) : Promise.resolve());

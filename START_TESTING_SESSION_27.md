@@ -29,7 +29,7 @@ npx http-server . -p 5000
 1. Go to: http://localhost:5000
 2. Login with:
    - Email: `viratsuper6@gmail.com`
-   - Password: `Virat@123`
+   - Password: `<your-admin-password>`
 
 ---
 

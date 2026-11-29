@@ -40,7 +40,7 @@ curl http://localhost:3000/api/courses
 
 1. **Login Test**
    - Email: `viratsuper6@gmail.com`
-   - Password: `Virat@123`
+   - Password: `<your-admin-password>`
    - Result: ✅ Logged in or ❌ Failed
 
 2. **DevTools Console** (F12)

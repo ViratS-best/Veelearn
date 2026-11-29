@@ -64,3 +64,18 @@ manim_grade8/voice/
 .secrets/
 .veelearn/
 .env.seo
+
+# Installed Claude-BugHunter skill bundle (local install, not tracked)
+skills/
+
+# Never track a real env file — only the documented examples
+.env*
+!.env.example
+!.env.*.example
+!.env.sample
+!.env.template
+
+# Credentials that must never be committed
+*service-account*.json
+*.p12
+*.pfx

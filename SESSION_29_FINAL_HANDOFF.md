@@ -127,7 +127,7 @@ python -m http.server 5000
 ### Open Browser
 ```
 http://localhost:5000
-Login: viratsuper6@gmail.com / Virat@123
+Login: viratsuper6@gmail.com / <your-admin-password>
 ```
 
 ### Read Quick Start

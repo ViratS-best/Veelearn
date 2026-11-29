@@ -326,7 +326,7 @@
                         // Display simulator info
                         document.getElementById('simulator-title').textContent = currentSimulator.title;
                         document.getElementById('simulator-description').textContent = currentSimulator.description || 'No description';
-                        document.getElementById('simulator-creator').textContent = currentSimulator.creator_email || 'Unknown';
+                        document.getElementById('simulator-creator').textContent = currentSimulator.creator_name || currentSimulator.creator_email || 'Unknown';
                         document.getElementById('block-count').textContent = blocks.length;
                         document.getElementById('connection-count').textContent = connections.length;
 

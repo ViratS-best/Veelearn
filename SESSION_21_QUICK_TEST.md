@@ -22,7 +22,7 @@ Wait for both to say "running"
 ## 2️⃣ Test in Browser (3 minutes)
 
 1. Open http://localhost:5000
-2. Login: viratsuper6@gmail.com / Virat@123
+2. Login: viratsuper6@gmail.com / <your-admin-password>
 3. Press F12 (DevTools)
 4. Click Console tab
 5. Go to Dashboard

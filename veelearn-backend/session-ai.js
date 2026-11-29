@@ -727,13 +727,13 @@ function createSessionAI({ query, qbank, chat, log } = {}) {
 
         const skill = await qbank.getSkill(raw.skill_id);
         const card = qbank.toCard(raw);
-        const solution = raw.solution_steps ? qbank.solutionFor(raw) : null;
         let hint = '';
         try {
             hint = typeof qbank.hintFor === 'function' ? qbank.hintFor(raw, 0) || '' : '';
         } catch (_) {
             hint = '';
         }
+        if (leaksAnswer(hint, raw)) hint = '';
         const sceneModule = require('./board-scene');
 
         let scene = null;
@@ -741,7 +741,7 @@ function createSessionAI({ query, qbank, chat, log } = {}) {
         let lastText = '';
         let lastError = '';
         let usedModel = BOARD_MODEL;
-        const messages = sceneModule.buildMessages({ question: card, skill, solution, ask });
+        const messages = sceneModule.buildMessages({ question: card, skill, hint, ask });
         // A scene carries code, so a truncated reply is the common failure. Two
         // attempts: the second asks for a shorter, compact object.
         for (let attempt = 0; attempt < 2 && !scene; attempt += 1) {
@@ -778,7 +778,10 @@ function createSessionAI({ query, qbank, chat, log } = {}) {
                 // is replaced by the authored method instead.
                 if (
                     scene &&
-                    leaksAnswer([scene.title || ''].concat(scene.steps || [], [scene.code || '']).join('\n'), raw)
+                    leaksAnswer(
+                        [scene.title, ...scene.steps, scene.code, ...scene.controls.map((control) => control.label)].join('\n'),
+                        raw
+                    )
                 ) {
                     dropped.push('scene gave the answer away');
                     scene = null;
@@ -791,20 +794,14 @@ function createSessionAI({ query, qbank, chat, log } = {}) {
             }
         }
         if (!scene && dropped.length) info(`[session.ai] board scene rejected: ${dropped.slice(0, 3).join('; ')}`);
-        // A scene may arrive with code only: pair it with the authored method so
-        // the board still reads like a worked example.
-        if (scene && !scene.steps.length) {
-            scene.steps = (solution && Array.isArray(solution.steps) ? solution.steps : [])
-                .slice(0, 3)
-                .map((step) => sceneModule.clampText(step, 140))
-                .filter(Boolean);
-            if (!scene.steps.length && hint) scene.steps = [sceneModule.clampText(hint, 140)];
+        if (scene && !scene.steps.length && hint) {
+            scene.steps = [sceneModule.clampText(hint, 140)];
         }
         // The model that actually answered, so a fallback inside the chain is visible.
         if (scene) scene.model = usedModel;
 
         if (!scene) {
-            const fallback = sceneModule.fallbackScene({ question: card, skill, solution, hint });
+            const fallback = sceneModule.fallbackScene({ question: card, skill, hint });
             fallback.dropped = lastError ? dropped.concat([`error: ${lastError}`]) : dropped;
             boardCache.set(key, { value: fallback, expiresAt: Date.now() + CAPS.fallbackTtlMs });
             return fallback;

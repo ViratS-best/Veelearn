@@ -26,7 +26,7 @@ Wait for:
 ```bash
 curl -X POST http://localhost:3000/api/login \
   -H "Content-Type: application/json" \
-  -d '{"email":"viratsuper6@gmail.com","password":"Virat@123"}'
+  -d '{"email":"viratsuper6@gmail.com","password":"<your-admin-password>"}'
 ```
 
 ### Option B: Postman
@@ -35,7 +35,7 @@ curl -X POST http://localhost:3000/api/login \
 ```json
 {
   "email": "viratsuper6@gmail.com",
-  "password": "Virat@123"
+  "password": "<your-admin-password>"
 }
 ```
 
@@ -239,7 +239,7 @@ Save as `.json` and import into Postman:
         "method": "POST",
         "url": "http://localhost:3000/api/login",
         "body": {
-          "raw": "{\"email\":\"viratsuper6@gmail.com\",\"password\":\"Virat@123\"}"
+          "raw": "{\"email\":\"viratsuper6@gmail.com\",\"password\":\"<your-admin-password>\"}"
         }
       }
     },

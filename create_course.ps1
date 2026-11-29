@@ -2,7 +2,7 @@
 
 $baseUrl = "http://localhost:3000/api"
 $email = "viratsuper6@gmail.com"
-$password = "Virat@123"
+$password = $env:VEELEARN_PASSWORD
 
 Write-Host "Creating Arithmetic Course..." -ForegroundColor Cyan
 

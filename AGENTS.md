@@ -1993,7 +1993,7 @@ Error: ER_BAD_FIELD_ERROR: Unknown column 'updated_at' in 'field list'
 **Test Account**:
 
 - Email: viratsuper6@gmail.com
-- Password: Virat@123
+- Password: <your-admin-password>
 
 ### SESSION 10 - CRITICAL FAILURES CONFIRMED & ANALYSIS COMPLETE 🚨🔥
 
@@ -3113,7 +3113,7 @@ npx http-server . -p 5000
 1. Open http://localhost:5000 in browser
 2. Login with test account:
    - Email: `viratsuper6@gmail.com`
-   - Password: `Virat@123`
+   - Password: `<your-admin-password>`
 3. Go to "Admin Panel" (if you have admin role)
 4. Find pending courses and click "Approve Course"
 5. **Expected**: Course IMMEDIATELY appears in "Available Courses" for other users
@@ -3717,7 +3717,7 @@ curl http://localhost:3000/api/courses
 **TEST #1: Login & Token Storage** ✅
 
 1. Open http://localhost:5000
-2. Login: viratsuper6@gmail.com / Virat@123
+2. Login: viratsuper6@gmail.com / <your-admin-password>
 3. Open DevTools Console (F12)
 4. Run: `console.log(localStorage.getItem('token'))`
 5. **Expected**: Long JWT token string
@@ -3871,7 +3871,7 @@ cd veelearn-frontend && npx http-server . -p 5000
 **Step 2: Test in Browser**
 
 1. Open http://localhost:5000
-2. Try login with: viratsuper6@gmail.com / Virat@123
+2. Try login with: viratsuper6@gmail.com / <your-admin-password>
 3. Open DevTools (F12)
 4. Run tests from above
 5. Report which tests FAIL
@@ -4078,7 +4078,7 @@ npx http-server . -p 5000
 1. **Test Token Storage**
 
    - Open DevTools (F12)
-   - Login with viratsuper6@gmail.com / Virat@123
+   - Login with viratsuper6@gmail.com / <your-admin-password>
    - In Console: `localStorage.getItem('token')`
    - Should show long JWT string
 
@@ -4436,3 +4436,94 @@ _For detailed implementation plan, see DEVELOPMENT_ROADMAP.md_
 **Indexing**: Search Console `sitemaps.submit` plus an IndexNow ping and a URL-Inspection read-back. Google has no API that force-indexes an ordinary page; the submitted sitemap and internal links are the real levers.
 
 **Env**: `GSC_SITE_URL` (`sc-domain:veelearn.org`) and `GOOGLE_APPLICATION_CREDENTIALS` (absolute path to the service-account JSON), set in the environment or in a gitignored `.env.seo`. The service account must be a Full user on the Search Console property or sitemap submission returns 403.
+
+---
+
+### 🔒 SECURITY HARDENING PASS — C-2 · H-1…H-5 · MEDIUMS · LOWS
+
+**Status**: COMPLETE (code + offline verification: 770 existing checks green, secret scan clean over 1,069 files, boot smoke test done). **Nothing is deployed**; the rotation steps at the end are still the user's to do.
+
+**C-2 — secrets**
+- The stale local `gh-pages` branch held `.env` and `veelearn-backend/.env` in commit `3701e8a` (`JWT_SECRET`, `MYSQL_PASSWORD`, `RESEND_API_KEY`, `SMTP_PASSWORD`, `BREVO_API_KEY`, `MYSQL_PUBLIC_URL`, `DB_SSL_CA`). The ref was reset to `origin/gh-pages`, reflogs expired and `git gc --prune=now` run: the commit is gone, `git rev-list --all --objects | grep ' \.env$'` is now 0. That branch was **local only** — `origin/*` never had it.
+- Boot now refuses a weak or leaked signing key. `jwtSecretProblem()` rejects a missing secret, the SHA-256 of the compromised key (`529bf1ae…b9bb`, length 18), anything under 32 characters, and obvious placeholders, then exits 1. Verified: an 18-char key exits 1 with the message; a 48-byte key gets past the guard to the DB connect.
+- Removed hardcoded credentials: the superadmin bootstrap no longer falls back to `viratsuper6@gmail.com` / a default password (both must come from `SUPERADMIN_EMAIL` / `SUPERADMIN_PASSWORD`, otherwise the step is skipped with a warning); `backfill_embeddings.js` and `build_outlines.js` refuse to run without `VEELEARN_PASSWORD`; eight one-off `.ps1`/`.js` course scripts read `$env:VEELEARN_PASSWORD` / `process.env.VEELEARN_PASSWORD`; the old password was replaced with `<your-admin-password>` in 41 tracked docs. `.gitignore` now covers `.env*` (examples re-included), `*service-account*.json`, `*.p12`, `*.pfx`.
+
+**The SEO pipeline can no longer publish a secret** (`scripts/check-secrets.mjs`, new)
+- Scans every tracked and untracked-unignored file (1,069, `node_modules` skipped) for private-key blocks, `postgres://user:pass@`, AWS/GitHub/Stripe/Slack/Resend/Google token shapes, assigned `JWT_SECRET`/`PGPASSWORD`/`BREVO_API_KEY`/… values (excluding `process.env.X =` and `$env:X =` assignments), real env files, key files and service-account JSON. Placeholders (`your-…`, `<…>`, `${…}`, `$VAR`) are ignored. Exit 1 on any finding.
+- `scripts/run-freebuff-daily.mjs` runs the full-tree scan **after the build and before `git add`**, and independently refuses to stage any `.env*` path. Both abort before the commit, the `master` push and the `gh-pages` mirror. Added `npm run seo:guard`.
+
+**H-1 + M (lockout) — rate limiting**
+- `express-rate-limit`'s default store is a `Map` per process and Render runs several instances, so a client had one budget per instance. `rate-limit-store.js` (new) keeps the counter in Postgres (`rate_limit_hits`, `ON CONFLICT … RETURNING`), shared by every instance, and **fails open** if the database is unavailable.
+- The key was `req.ip`, which a client could steer with its own `X-Forwarded-For`. `clientIpFromRequest()` takes the **last** entry of the chain — the one the edge proxy appends — and `rateLimitKey()` normalises it with `ipKeyGenerator` so an IPv6 client cannot rotate inside its own /64.
+- Auth, write and search limiter shares the Postgres store; the general limiter keeps the in-memory store with the corrected key.
+- Per-account lockout: `login_attempts` (`email_key`, `failures`, `locked_until`) locks an address for 15 minutes after 8 failed sign-ins, whatever IP they come from, and is cleared on success. `LOGIN_MAX_FAILURES` / `LOGIN_LOCK_MINUTES` override.
+
+**H-2 — the JWT is no longer readable by JavaScript**
+- `/api/login` and `/api/register` still set the httpOnly cookie but no longer return `token` in the body. `script.js` stopped writing it to `localStorage` and now removes any leftover copy on load; the other dashboards replaced `localStorage.getItem('token')` with `null` and purge the key. Nothing in the frontend calls `setItem('token', …)` any more.
+- Requests authenticate with the cookie: `script.js` and the five pages that had no `credentials` (`course-viewer`, `parent-`, `student-`, `teacher-`, `school-admin-dashboard`) default `credentials: 'include'` for every call to our own API.
+- The `if (!authToken) location = 'index.html'` guards on five pages would have bounced every logged-in user, so they now probe `/api/users/me` and only redirect on 401/403. `simulator-marketplace.html` likewise asks the API instead of reading a token.
+- The teacher dashboard's WebSocket used `?token=`; the server now reads the session **cookie** on the upgrade request (query token still accepted) and the page connects without one.
+
+**H-3 — password reset**
+- Codes come from `crypto.randomInt`, not `Math.random`. Only `sha256(email:code)` is stored, compared with `timingSafeEqual`; five wrong attempts burn the code (429 after that); the address is normalised and the update matches `LOWER(email)`, so a mixed-case account can actually reset.
+
+**H-4 — unapproved teachers**
+- `teacherAccessState()` requires `is_approved` **or** `teacher_approved`. Login answers 403 for a pending teacher/school-admin, and the four teacher routes carry a new `requireApprovedTeacher` middleware so an already-issued token cannot keep exercising the role.
+
+**Mediums**
+- `/api/search` no longer returns `creator_email` (both the course and simulator queries); it returns `creator_name` (`display_name`, else the email local part) and the two search renderers prefer it. `/api/simulators/:id` does the same and drops the field.
+- CORS: the `*.github.io` regex is gone — only `veelearn.org`, `www.veelearn.org` and the project's own Pages origin are allowed. Verified: `Origin: https://evil.github.io` gets no `Access-Control-Allow-Origin`, `https://veelearn.org` does.
+- XSS middleware now sanitises nested objects and arrays (depth 8) instead of top-level strings only.
+- `express.json` limit 50 MB → 5 MB.
+- `safeErrorMessage()` keeps driver messages in the logs and returns `Internal server error` in production, applied to all five `err.message` response payloads.
+
+**Lows**
+- `/api/simulators/:id` read `req.user`, which nothing populated, so a private simulator was refused to its own author. It now verifies an optional session from the bearer header or cookie, and only the owner reads a private row.
+
+**Dependencies (H-5)**
+- `npm audit --omit=dev` was `{critical: 1, high: 8, moderate: 5}`; it is now **0**. `npm audit fix` cleared `proxy-addr` (critical, IPv4-mapped IPv6 trust bypass — directly relevant to the limiter), `axios`, `body-parser`, `follow-redirects`, `form-data`, `ip-address`, `ws`, `@xmldom/xmldom` and `qs`; `nodemailer` was bumped 8 → 10.6.1 and `createTransport` still loads.
+
+**Still the user's to do (not code)**
+1. `cd veelearn-backend && npm run gen-secret` → set the value as `JWT_SECRET` on Render. The API now **refuses to boot** with the old 18-character key, so this must land before the deploy.
+2. Rotate `PGPASSWORD`, `RESEND_API_KEY`, `BREVO_API_KEY`, `SMTP_PASSWORD` — all were in the leaked `.env`.
+3. `veelearn-backend/node_modules` is still tracked (3,232 files), which is why the dependency bump touches ~1,470 files. `git rm -r --cached veelearn-backend/node_modules` (then commit) stops vendoring deps; `.gitignore` already covers it and the lockfile is tracked.
+
+---
+
+## 🔍 LIVE RE-AUDIT OF PRODUCTION (vee-learn.org / api.veelearn.org)
+
+**Status**: scanned 2026-11-29. **The hardening pass above is NOT deployed** — `HEAD == origin/master`
+at `32c513b` and every fix is still an uncommitted working-tree change, so the live API is the
+pre-fix build. The scan therefore measures the old code, and 7 of its 8 findings are already
+fixed on disk; they will disappear on the next deploy.
+
+**Tool**: `node scripts/live-audit.mjs` (`--api` / `--site` override the two hosts). Read-only:
+GETs plus login/reset attempts with throwaway data, no writes, no real credentials. The login
+throttle probe uses a non-existent address so no real account can be locked, and runs last so a
+429 on the operator's IP cannot poison the earlier checks. Exit code 1 when a CRIT/HIGH is open.
+
+| # | Sev | Live finding | Evidence | Closed on disk? |
+|---|---|---|---|---|
+| 1 | HIGH | Credentialed CORS reflects **any** `*.github.io` origin | `GET /api/users/me` + `Origin: https://attacker.github.io` → `ACAO: https://attacker.github.io` with `Allow-Credentials: true` | yes — regex replaced by an allow-list |
+| 2 | HIGH | Deployed `script.js` persists the session JWT in `localStorage` | live `/script.js` lines 1949-50 `authToken = data.data.token; localStorage.setItem("token", authToken)` | yes — login returns no token, page purges the key |
+| 3 | MED | `/api/search` returns `creator_email` to anonymous callers | `?q=algebra` → `"creator_email":"viratsuper6@gmail.com"` (the superadmin address) | yes — returns `creator_name` |
+| 4 | MED | `/api/simulators` returns `creator_email` | list row fields include `creator_email` | yes — same change |
+| 5 | MED | Malformed JSON body answers **500** | `POST /api/login` body `{"email":` → 500 `Internal server error` | fixed this pass — global handler now maps `entity.parse.failed`/`SyntaxError` to 400 and `entity.too.large` to 413 (verified locally: 400 `Malformed request body`) |
+| 6 | MED | `veelearn.org` sends no CSP / X-Frame-Options | GitHub Pages headers | **no** — Pages cannot set response headers; needs a host with custom headers or a `<meta>` CSP (which cannot express `frame-ancestors`) |
+| 7 | LOW | `veelearn.org` sends no `X-Content-Type-Options` | same | **no** — same hosting limit |
+| 8 | LOW | Password-reset throttle leaks | 6 rapid resets → `429 429 200 429 429 429` | yes — Postgres `ON CONFLICT … RETURNING` store is atomic |
+
+**Clean on the live site**: HSTS on both hosts, `nosniff` + clickjacking + no `X-Powered-By` on the
+API, hostile/lookalike origins refused, anonymous `/api/users/me` 401 with no stack, nested-object
+body 400 (not the old 500), admin/user-directory/all-courses endpoints 401, private simulator 404,
+and login throttled (429 from attempt #10, `retry-after` 900 s).
+
+**Secret exposure: none.** `/.env`, `/.env.local`, `/.env.seo`, `/veelearn-backend/.env`,
+`/.git/config`, `/AGENTS.md`, `/package.json` and `/node_modules/` all return 404 — GitHub Pages
+serves that same 404 document for every missing path, so the first automated pass reported four
+false CRITs until it learned to reject the not-found page. The rotated keys are **not** reachable
+from the site.
+
+**Not testable without credentials**: `/api/courses`, `/api/question-bank/search` (both 401
+anonymously), answer-key leakage, teacher-approval gate, reset-code strength. Re-run those after
+deploy with a throwaway teacher/student account.

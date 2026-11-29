@@ -149,7 +149,7 @@ Document which tests pass/fail and any console errors.
 ```
 Superadmin:
   Email: viratsuper6@gmail.com
-  Password: Virat@123
+  Password: <your-admin-password>
   Role: superadmin
 
 Admin (if needed):

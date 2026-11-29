@@ -130,7 +130,7 @@ http://localhost:5000
 
 # 5. Login
 Email: viratsuper6@gmail.com
-Password: Virat@123
+Password: <your-admin-password>
 
 # 6. Run all 6 tests
 # See: RUN_TESTS_NOW.md

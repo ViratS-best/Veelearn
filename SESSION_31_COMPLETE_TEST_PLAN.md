@@ -60,7 +60,7 @@ http://localhost:5000
 **Expected**: Login successful, Dashboard appears
 
 1. Email: `viratsuper6@gmail.com`
-2. Password: `Virat@123`
+2. Password: `<your-admin-password>`
 3. Click "Login"
 
 **PASS IF**:

@@ -76,7 +76,7 @@ npx http-server . -p 5000
 
 ### Test in Browser
 1. Open: http://localhost:5000
-2. Login: viratsuper6@gmail.com / Virat@123
+2. Login: viratsuper6@gmail.com / <your-admin-password>
 3. Click: Dashboard → View Algebra Course
 4. **Expected**: Quiz questions appear as blue boxes
 5. Click: Select answer → Submit

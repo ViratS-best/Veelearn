@@ -60,7 +60,7 @@ QUICK START
 
 6. TEST IN BROWSER
    http://localhost:5000
-   Login: viratsuper6@gmail.com / Virat@123
+   Login: viratsuper6@gmail.com / <your-admin-password>
    View Algebra course
    Should see: 8 blue quiz boxes
 

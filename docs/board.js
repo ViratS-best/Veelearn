@@ -37,7 +37,8 @@
     typing: null,
     enginePromise: null,
     reduced: false,
-    resolveTyping: null
+    resolveTyping: null,
+    sceneVersion: 0
   };
 
   const prefersReduced = () =>
@@ -249,9 +250,10 @@
 
   async function mountPreset(canvas, preset, params) {
     if (!preset || !SUPPORTED.includes(preset)) return false;
+    const version = state.sceneVersion;
     try {
       const engine = await loadEngine();
-      if (!engine || typeof engine.mountWidget !== 'function') return false;
+      if (version !== state.sceneVersion || !engine || typeof engine.mountWidget !== 'function') return false;
       const extra = INTERACTIVE[preset] || { objective: '', state: {}, inputs: [], outputs: [] };
       const merged = Object.assign({}, params || {});
       if (preset === 'function_plot' && !(merged.expressions || []).length) {
@@ -267,7 +269,14 @@
         outputs: extra.outputs,
         behavior: { preset, params: merged }
       };
-      state.widget = await engine.mountWidget(canvas, spec, { skipDrawing: true });
+      const mount = document.createElement('div');
+      canvas.appendChild(mount);
+      const widget = await engine.mountWidget(mount, spec, { skipDrawing: true });
+      if (version !== state.sceneVersion) {
+        if (widget) widget.destroy();
+        return false;
+      }
+      state.widget = widget;
       addNudges(canvas, state.widget, preset);
       return true;
     } catch (_) {
@@ -277,6 +286,7 @@
 
   /** Remove whatever is mounted (widget or sandboxed scene) without touching the steps. */
   function clearScene() {
+    state.sceneVersion += 1;
     if (state.widget && typeof state.widget.destroy === 'function') {
       try {
         state.widget.destroy();
@@ -402,6 +412,7 @@
     const canvas = panel.querySelector('.sx-board-canvas');
     const note = panel.querySelector('.sx-board-note');
     clearScene();
+    const version = state.sceneVersion;
     canvas.innerHTML = '';
     canvas.hidden = true;
     if (note) note.hidden = true;
@@ -414,6 +425,7 @@
       canvas.hidden = false;
       mounted = await mountPreset(canvas, data.preset, data.params);
     }
+    if (version !== state.sceneVersion) return { ok: false };
     if (!mounted && data.preset) {
       canvas.hidden = true;
       canvas.innerHTML = '';
@@ -432,38 +444,35 @@
     const data = payload || {};
     const steps = (Array.isArray(data.steps) ? data.steps : []).map((s) => String(s)).filter(Boolean);
     const panel = ensurePanel();
+    const host = data.host || document.querySelector('.sx-stage') || document.body;
+    skip();
+    if (panel.parentNode !== host) host.appendChild(panel);
+    panel.classList.toggle('is-inline', !!data.host);
 
     panel.querySelector('.sx-board-title').textContent = data.title || 'On the board';
-    const canvas = panel.querySelector('.sx-board-canvas');
-    const note = panel.querySelector('.sx-board-note');
     const list = panel.querySelector('.sx-board-steps');
 
     panel.hidden = false;
     panel.classList.add('is-open');
     requestAnimationFrame(() => panel.classList.add('is-in'));
 
-    clearScene();
-    canvas.innerHTML = '';
-    canvas.hidden = true;
-    note.hidden = true;
-
-    if (data.code) {
-      canvas.hidden = false;
-      mountCode(canvas, data.code, data.controls, data.params);
-    } else if (data.preset) {
-      canvas.hidden = false;
-      const mounted = await mountPreset(canvas, data.preset, data.params);
-      if (!mounted) {
-        canvas.hidden = true;
-        canvas.innerHTML = '';
-        note.textContent = 'The diagram could not load, so this is the written method.';
-        note.hidden = false;
+    list.replaceChildren();
+    list.hidden = !steps.length;
+    if (data.host) {
+      for (const step of steps) {
+        const li = document.createElement('li');
+        li.textContent = step;
+        list.appendChild(li);
       }
+      return scene(data);
     }
 
-    if (global.Mascot && global.Mascot.writing) global.Mascot.writing(true);
+    const pending = scene(data);
+    const version = state.sceneVersion;
+    await pending;
+    if (version !== state.sceneVersion) return { ok: false };
     await typeSteps(list, steps);
-    if (global.Mascot && global.Mascot.writing) global.Mascot.writing(false);
+    if (version !== state.sceneVersion) return { ok: false };
 
     const closeBtn = panel.querySelector('#sx-board-close');
     if (closeBtn) closeBtn.focus({ preventScroll: true });
@@ -482,7 +491,7 @@
   }
 
   document.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape' && state.panel && !state.panel.hidden) api.close();
+    if (e.key === 'Escape' && state.panel && !state.panel.hidden && !state.panel.classList.contains('is-inline')) api.close();
   });
 
   const api = {

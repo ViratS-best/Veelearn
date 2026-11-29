@@ -34,7 +34,7 @@ Serving HTTP on port 5000
 http://localhost:5000
 ```
 
-Login with: `viratsuper6@gmail.com` / `Virat@123`
+Login with: `viratsuper6@gmail.com` / `<your-admin-password>`
 
 ---
 

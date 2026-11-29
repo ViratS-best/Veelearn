@@ -47,7 +47,7 @@ Open: **http://localhost:5000**
 ### Test A: Login & Dashboard
 1. Click "Login"
 2. Email: `viratsuper6@gmail.com`
-3. Password: `Virat@123`
+3. Password: `<your-admin-password>`
 4. Click "Login"
 5. Should see dashboard with course management
 

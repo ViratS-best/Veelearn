@@ -14,11 +14,15 @@
     return window.location.origin;
   })();
 
-  const token = localStorage.getItem('token');
-  if (!token) {
-    window.location.href = 'index.html';
-    return;
-  }
+  // The session is an httpOnly cookie, so there is no token to read here. Ask the
+  // API who we are; only a request it rejects sends the visitor back to sign in.
+  const token = null;
+  (async () => {
+    try {
+      const me = await fetch(`${API_BASE_URL}/api/users/me`, { credentials: 'include' });
+      if (me.status === 401 || me.status === 403) window.location.href = 'index.html';
+    } catch (_) { /* offline: leave the page alone */ }
+  })();
 
   const params = new URLSearchParams(window.location.search);
   const storedMinutes = parseInt((() => { try { return localStorage.getItem('learnerSessionMinutes') || ''; } catch (_) { return ''; } })(), 10);
@@ -104,24 +108,24 @@
     ended: false,
     introSeen: new Set(),
     map: null,
-    lastSolution: null,
+    coach: null,
     visualReady: false
   };
 
   const TIER_LABEL = { 1: 'recall', 2: 'apply', 3: 'stretch', 4: 'challenge' };
 
   // ------------------------------------------------------------------ helpers
-  async function api(path, body) {
+  async function api(path, body, timeout = 40000) {
     // A request that never settles used to leave `busy` true forever, which reads
     // as "the buttons stopped working". Every call now has a deadline.
     const controller = typeof AbortController === 'function' ? new AbortController() : null;
-    const timer = controller ? setTimeout(() => controller.abort(), 40000) : null;
+    const timer = controller ? setTimeout(() => controller.abort(), timeout) : null;
     let res;
     try {
       res = await fetch(`${API_BASE_URL}${path}`, {
         method: body ? 'POST' : 'GET',
         headers: Object.assign(
-          { Authorization: `Bearer ${token}` },
+          token ? { Authorization: `Bearer ${token}` } : {},
           body ? { 'Content-Type': 'application/json' } : {}
         ),
         credentials: 'include',
@@ -165,6 +169,7 @@
   }
 
   function hideCards() {
+    if (window.Board && Board.isOpen()) Board.close();
     ['sx-intro', 'sx-question-card', 'sx-summary'].forEach((id) => {
       const node = el(id);
       if (node) node.hidden = true;
@@ -526,6 +531,7 @@
       }
       if (!phrase) return;
       setTimeout(() => {
+        if (!box.getClientRects().length) return;
         ink(() => Annotate.underline({ anchor: box, text: phrase, ms: 420 }));
         if (i === 0 && window.Mascot) Promise.resolve(Mascot.pointAt(box)).catch(() => {});
       }, 260 + i * 340);
@@ -550,7 +556,7 @@
     try {
       const res = await fetch(`${API_BASE_URL}/api/session/${state.id}/teach`, {
         method: 'POST',
-        headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+        headers: Object.assign({ 'Content-Type': 'application/json' }, token ? { Authorization: `Bearer ${token}` } : {}),
         credentials: 'include',
         // A fresh lesson is a different explanation, not the same text replayed.
         body: JSON.stringify(fresh ? { fresh: true } : {})
@@ -612,6 +618,7 @@
     // The finished lesson is laid out in sections: idea, worked examples, watch out.
     const table = renderLesson(box, text);
     typesetContent();
+    if (!box.getClientRects().length) return text;
     if (table && state.visualReady && window.Mascot) {
       Promise.resolve(Mascot.pointAt(table)).catch(() => {});
     } else {
@@ -812,6 +819,36 @@
     }
   }
 
+  function writeStem(stem) {
+    const host = el('sx-stem');
+    const clues = [];
+    host.replaceChildren();
+    let pending = '';
+    function append(text) {
+      if (!text) return;
+      const node = document.createElement('span');
+      node.className = 'sx-vee-clue';
+      node.textContent = text;
+      host.appendChild(node);
+      clues.push({ node, text: text.trim() });
+    }
+    for (const part of String(stem || '').split(/(?<=[.!?])(?=\s+[A-Z$])|(?<=\n)/)) {
+      pending += part;
+      // Keep an entire typeset expression in the same span.
+      if ((pending.match(/\$/g) || []).length % 2) continue;
+      append(pending);
+      pending = '';
+    }
+    append(pending);
+    return clues;
+  }
+
+  function pointToCard(question) {
+    if (state.question !== question || state.coach.step || state.busy || el('sx-question-card').hidden) return;
+    const figure = el('sx-figure');
+    ink(() => Mascot.pointAt(figure.hidden ? el('sx-stem') : figure));
+  }
+
   function showQuestion(question, item) {
     if (window.Annotate) Annotate.clear();
     if (state.visualReady && window.Mascot) {
@@ -819,8 +856,6 @@
       Mascot.mood('idle');
       Mascot.park();
     }
-    if (window.Board && Board.isOpen()) Board.close();
-
     state.question = question;
     state.item = item;
     state.hints = 0;
@@ -834,7 +869,20 @@
 
     el('sx-q-skill').textContent = item.name;
     el('sx-q-tier').textContent = `tier ${question.tier} · ${TIER_LABEL[question.tier] || 'practice'}`;
-    el('sx-stem').textContent = question.stem;
+    state.coach = {
+      clues: writeStem(question.stem),
+      balance: !question.visual?.preset && /\b(?:add|subtract)\b[^.!?]{0,45}\bboth sides\b|\b(?:balance|sides)\b[^.!?]{0,30}\b(?:equal|balanced)\b|\bsolve\b[^.!?]*\bx\s*[+-][^=]+=/i.test(question.stem),
+      step: '',
+      hint: '',
+      why: '',
+      ask: '',
+      revision: 0
+    };
+    state.lastAttempts = 0;
+    state.lastChosen = '';
+    el('sx-coach').hidden = true;
+    el('sx-coach-sketch').replaceChildren();
+    el('sx-coach-status').hidden = true;
     renderProvenance(question);
     renderFigure(question);
     const card = el('sx-question-card');
@@ -845,14 +893,8 @@
     }
     typesetContent();
 
-    // Vee is still on the job when a saved session reopens: point at the question
-    // on screen and underline the part of it that carries the ask.
-    if (state.visualReady) {
-      setTimeout(() => {
-        if (window.Mascot) Promise.resolve(Mascot.pointAt('#sx-stem')).catch(() => {});
-        underlineKeyParts(el('sx-stem'), question.stem);
-      }, 320);
-    }
+    // Let the card settle before Vee moves to its stem or diagram.
+    if (state.visualReady) setTimeout(() => pointToCard(question), 320);
 
     renderOptions(question.options);
     setOptionsEnabled(true);
@@ -860,10 +902,6 @@
     const feedback = el('sx-feedback');
     feedback.hidden = true;
     feedback.innerHTML = '';
-
-    const hintbox = el('sx-hintbox');
-    hintbox.hidden = true;
-    hintbox.textContent = '';
 
     const askLog = el('sx-ask-log');
     if (askLog) {
@@ -889,7 +927,10 @@
 
     const box = el('sx-options');
     const picked = box.querySelector(`[data-key="${CSS.escape(String(key))}"]`);
-    if (picked) picked.classList.add('is-picked');
+    if (picked) {
+      picked.classList.add('is-picked');
+      ink(() => Mascot.pointAt(picked, { mood: 'thinking' }));
+    }
 
     try {
       const result = await api(`/api/session/${state.id}/answer`, {
@@ -929,12 +970,15 @@
     const good = !!result.correct;
     const itemName = (result.item && result.item.name) || (state.item && state.item.name) || 'this skill';
 
-    // Reveal the key only now that grading has happened.
+    state.lastAttempts = result.cardAttempts || (result.solution ? 2 : 1);
+    state.lastChosen = chosenKey;
+    if (window.Annotate) Annotate.clear();
+    if (window.Mascot) Mascot.hideBubble();
+
+    // Leave the learner's own choice visible while Vee coaches a retry.
     if (good) {
       const card = el('sx-options').querySelector(`[data-key="${CSS.escape(String(chosenKey))}"]`);
       if (card) card.classList.add('is-right');
-    } else if (result.solution) {
-      markOptions(result.solution.answer, chosenKey);
     } else {
       const card = el('sx-options').querySelector(`[data-key="${CSS.escape(String(chosenKey))}"]`);
       if (card) card.classList.add('is-wrong');
@@ -957,15 +1001,13 @@
       if (result.selected) {
         parts.push(`<p class="sx-line">You chose ${esc(chosenKey)} — ${esc(result.selected)}.</p>`);
       }
-      if (result.why) parts.push(`<p class="sx-line sx-why" data-annotate="why">${esc(result.why)}</p>`);
-      if (result.hint) parts.push(`<p class="sx-line sx-hintline"><strong>Hint.</strong> ${esc(result.hint)}</p>`);
-      if (result.solution && result.solution.steps && result.solution.steps.length) {
-        parts.push(`<div class="sx-solution" data-annotate="solution">
-          <p class="sx-kicker">The full method</p>
-          <ol>${result.solution.steps.map((s) => `<li>${esc(s)}</li>`).join('')}</ol>
-          <p class="sx-line" data-annotate="solution-answer">Answer: <strong>${esc(result.solution.answer)}</strong>. Here is an easier one to lock it in.</p>
-          <button type="button" class="sx-ghost" id="sx-board-btn">Show me on the board</button>
-        </div>`);
+      if (result.solution) {
+        const steps = result.solution.steps || [];
+        parts.push(`<details class="sx-solution" data-annotate="solution">
+          <summary>${steps.length ? 'Show the full method' : 'Show the answer'}</summary>
+          ${steps.length ? `<ol>${steps.map((s) => `<li>${esc(s)}</li>`).join('')}</ol>` : ''}
+          <p class="sx-line" data-annotate="solution-answer">Answer: <strong>${esc(result.solution.answer)}</strong></p>
+        </details>`);
       }
     }
 
@@ -991,10 +1033,12 @@
     feedback.innerHTML = parts.join('');
     feedback.hidden = false;
     typesetContent();
-    state.lastSolution = result.solution || null;
-
-    const boardBtn = el('sx-board-btn');
-    if (boardBtn) boardBtn.addEventListener('click', drawBoard);
+    const solution = feedback.querySelector('details');
+    if (solution) solution.addEventListener('toggle', () => {
+      if (!solution.isConnected) return;
+      if (solution.open) markOptions(result.solution.answer, chosenKey);
+      else el('sx-options').querySelector('.sx-option.is-right')?.classList.remove('is-right');
+    });
 
     const explainBtn = el('sx-explain-btn');
     if (explainBtn) explainBtn.addEventListener('click', explainAgain);
@@ -1058,6 +1102,8 @@
       el('sx-hint-btn').hidden = false;
       el('sx-skip-btn').hidden = false;
       state.qStart = Date.now();
+      if (state.coach && !el('sx-coach').hidden) showCoach('plan');
+      el('sx-options').querySelector('button')?.focus();
       return;
     }
 
@@ -1128,32 +1174,25 @@
 
   // ------------------------------------------------------------------- hint
   async function askHint() {
-    if (!state.question || state.solved) return;
+    if (!state.question || state.solved || state.busy) return;
+    const question = state.question;
     const btn = el('sx-hint-btn');
+    if (btn.disabled || btn.hidden) return;
     btn.disabled = true;
     try {
-      const out = await api(`/api/session/${state.id}/hint`, { questionId: state.question.id });
-      const box = el('sx-hintbox');
-      box.textContent =
-        out.hint ||
-        'Write down what the card gives you, what it wants, and the one rule that links them.';
-      box.hidden = false;
-      typesetContent();
-      if (state.visualReady && window.Mascot) {
-        Mascot.mood('thinking');
-        Promise.resolve(Mascot.pointAt('#sx-hintbox')).catch(() => {});
-      }
-      if (window.Annotate) {
-        Promise.resolve(
-          Annotate.underline({ anchor: '#sx-hintbox', text: box.textContent.slice(0, 40), ms: 300 })
-        ).catch(() => {});
-      }
+      const out = await api(`/api/session/${state.id}/hint`, { questionId: question.id });
+      if (state.question !== question || el('sx-question-card').hidden) return;
       state.hints = Number(out.level) || state.hints + 1;
       btn.textContent = out.exhausted ? 'That is all the hints' : 'Another hint';
       btn.disabled = !!out.exhausted;
+      if (state.solved) return;
+      state.coach.hint = out.hint || '';
+      showCoach('plan', { reveal: true });
     } catch (err) {
-      btn.disabled = false;
-      showError(err.message);
+      if (state.question === question && !el('sx-question-card').hidden) {
+        btn.disabled = false;
+        showError(err.message);
+      }
     }
   }
 
@@ -1287,43 +1326,15 @@
     }
   }
 
-  /** A quick confetti puff for every correct answer: fun, cheap, no canvas. */
-  function confettiBurst() {
-    if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-    const colors = ['#ea580c', '#f59e0b', '#22c55e', '#3b82f6', '#ec4899'];
-    const host = document.createElement('div');
-    host.className = 'sx-confetti';
-    host.setAttribute('aria-hidden', 'true');
-    for (let i = 0; i < 26; i += 1) {
-      const bit = document.createElement('i');
-      const angle = Math.random() * Math.PI * 2;
-      const dist = 60 + Math.random() * 120;
-      bit.style.background = colors[i % colors.length];
-      bit.style.left = 50 + '%';
-      bit.style.top = 40 + '%';
-      bit.style.setProperty('--dx', Math.cos(angle) * dist + 'px');
-      bit.style.setProperty('--dy', Math.sin(angle) * dist + 'px');
-      bit.style.animationDelay = Math.random() * 90 + 'ms';
-      host.appendChild(bit);
-    }
-    document.body.appendChild(host);
-    setTimeout(() => host.remove(), 1100);
-  }
-
   /** Play a validated script, saying the line first so the ink lands on speech. */
   function playAI(payload) {
     if (!window.Annotate || !Array.isArray(payload.script)) return false;
     // A board step is not an annotation: open the drawing, then play the ink
     // around it. The validator only lets a whitelisted preset through.
     const boardStep = payload.script.find((s) => s && s.do === 'board');
-    if (boardStep && window.Board) {
-      Board.open({
-        title: state.item ? state.item.name : 'On the board',
-        steps: ((state.lastSolution && state.lastSolution.steps) || []).slice(0, 3),
-        preset: boardStep.preset,
-        params: boardStep.params
-      }).catch(() => {});
-    }
+    if (boardStep && window.Board) showCoach('sketch', { preset: boardStep });
+    const coach = state.coach;
+    const revision = coach.revision;
     const steps = [];
     if (payload.say) steps.push({ at: 0, do: 'say', text: payload.say });
     let lastAt = 0;
@@ -1334,46 +1345,21 @@
     }
     if (payload.ask && payload.ask.text) steps.push({ at: lastAt + 500, do: 'say', text: payload.ask.text });
     if (window.Mascot && payload.mood) Mascot.mood(payload.mood);
-    Promise.resolve(Annotate.play(steps, { tail: 500 })).catch(() => {});
+    ink(() => Annotate.play(steps, {
+      tail: 500,
+      isCurrent: () => state.coach === coach && coach.revision === revision && !el('sx-feedback').hidden
+    }));
     return true;
   }
 
-  /** The pre-P3 choreography: used when the AI turn cannot be reached at all. */
-  function ruleFirstMiss(optionEl, result) {
-    if (window.Mascot) Mascot.mood('oops');
-    ink(() => Annotate.circle({ anchor: optionEl, ms: 380 }));
-    ink(() => Mascot.moveTo('#sx-feedback [data-annotate="why"]'));
-
-    const why = String(result.why || '');
-    const first = why.split('. ')[0];
-    const phrase = first ? (first.endsWith('.') ? first : `${first}.`) : '';
-    if (phrase && phrase.length > 8 && why.includes(phrase)) {
-      ink(() => Annotate.underline({ anchor: '#sx-feedback [data-annotate="why"]', text: phrase, ms: 320 }));
-    }
-  }
-
-  function ruleReteach(optionEl) {
-    if (window.Mascot) Mascot.mood('oops');
-    ink(() => Annotate.strike({ anchor: optionEl, ms: 320 }));
-    ink(() => Annotate.box({ anchor: '#sx-feedback [data-annotate="solution"]', ms: 380 }));
-    ink(() => Annotate.stamp({ anchor: '#sx-feedback [data-annotate="solution-answer"]', mark: 'v', ms: 300 }));
-    ink(() => Mascot.pointAt('#sx-feedback [data-annotate="solution"]'));
-  }
-
-  /**
-   * The visual reaction to a graded answer.
-   *   wrong #1 → one narrowing move (FUNNEL, authored reason: no AI call)
-   *   wrong #2 → reteach (TEACH): model-chosen script, cached, template fallback
-   *   correct  → stamp + dots, no AI call
-   */
   function react(good, result, chosenKey) {
-    if (!state.visualReady) return;
-    const optionEl = `#sx-options [data-key="${CSS.escape(String(chosenKey))}"]`;
-
+    const option = el('sx-options').querySelector(`[data-key="${CSS.escape(String(chosenKey))}"]`);
+    const verdict = el('sx-feedback').querySelector('[data-annotate="verdict"]');
     if (good) {
-      if (window.Mascot) Mascot.mood('happy');
-      confettiBurst();
-      ink(() => Annotate.stamp({ anchor: optionEl, mark: 'v', ms: 300 }));
+      hideCoach();
+      ink(() => Mascot.pointAt(verdict, { mood: 'cheer', near: verdict }));
+      ink(() => Annotate.stamp({ anchor: option, mark: 'v', ms: 300 }));
+      verdict.scrollIntoView({ block: 'nearest' });
       if (result.mastery && result.mastery.levelUp && window.Celebrate) {
         const filled = (result.mastery.dots || []).filter(Boolean).length;
         Celebrate.levelUp({ text: `${filled} of 4 dots · ${state.item ? state.item.name : ''}` });
@@ -1381,49 +1367,34 @@
       return;
     }
 
-    const attempts = result.item ? Number(result.item.attempts) || 1 : 1;
-    state.lastAttempts = attempts;
-    state.lastChosen = chosenKey;
-
-    if (result.solution) {
-      // Second miss: the template plays now, the model upgrades it if it lands.
-      // Free models here answer in 5–25 s, so nothing may wait on them.
-      ruleReteach(optionEl);
-      Promise.resolve(requestAI('reteach', { distractor: chosenKey, attempts }))
-        .then((payload) => {
-          if (!payload || payload.fallback) return; // the template on screen is the answer
-          if (window.Annotate) Annotate.clear();
-          playAI(payload);
-        })
-        .catch(() => {});
-      return;
-    }
-
-    ruleFirstMiss(optionEl, result);
+    state.coach.why = result.why || '';
+    state.coach.hint = result.hint || state.coach.hint;
+    showCoach('reread', { reveal: true });
+    // Prepare the drawing while the learner rereads. They choose when to open it.
+    if (window.Board) loadCoachSketch(state.coach);
   }
 
   /** "Explain it another way" — one more AI turn, capped on the server. */
   async function explainAgain() {
     if (!state.question) return;
     const btn = el('sx-explain-btn');
-    if (btn) {
-      btn.disabled = true;
-      btn.textContent = 'Thinking…';
-    }
+    const coach = state.coach;
+    if (!coach || !btn) return;
+    btn.disabled = true;
+    btn.textContent = 'Thinking…';
     const payload = await requestAI('explain_again', {
       distractor: state.lastChosen || '',
       attempts: state.lastAttempts || 1
     });
-    if (btn) {
-      btn.disabled = false;
-      btn.textContent = 'Explain it another way';
-    }
-    if (!payload) {
-      // Nothing playable came back: the deterministic rule is still better than silence.
-      if (window.Annotate) Annotate.clear();
-      if (state.lastChosen) ruleReteach(`#sx-options [data-key="${CSS.escape(String(state.lastChosen))}"]`);
+    if (state.coach !== coach || !btn.isConnected || el('sx-question-card').hidden) return;
+    btn.disabled = false;
+    btn.textContent = 'Explain it another way';
+    if (!payload || payload.fallback) {
+      showCoach('plan', { reveal: true });
       return;
     }
+    if (payload.say) coach.hint = payload.say;
+    showCoach('plan', { reveal: true });
     if (window.Annotate) Annotate.clear();
     playAI(payload);
   }
@@ -1435,87 +1406,205 @@
     );
   }
 
-  /**
-   * The drawing for this question, generated for this question.
-   *
-   * The board used to fall back to a stock `y = a·x²` plot whenever the card had
-   * no preset, which is why a fractions question could open a parabola. Now the
-   * server writes a scene from the card and the authored method; when that is
-   * unavailable the board shows the method itself, never an unrelated graph.
-   */
-  async function requestBoardScene(ask) {
-    if (!state.id || !state.question) return null;
-    try {
-      const out = await api(`/api/session/${state.id}/board`, {
-        questionId: state.question.id,
-        ask: ask || ''
+  const SKETCH_PROMPT = 'Build a small experiment that isolates one move the learner can try. Give them a control to change and something to observe.';
+
+  function loadCoachSketch(coach) {
+    if (coach.balance && !coach.ask) return null;
+    if (!coach.sketch) {
+      const questionId = state.question.id;
+      coach.sketch = api(`/api/session/${state.id}/board`, {
+        questionId,
+        ask: coach.ask || SKETCH_PROMPT
+      }, 100000).then((out) => out && out.scene).catch(() => null);
+    }
+    return coach.sketch;
+  }
+
+  function clearClue(coach) {
+    coach.clues.forEach(({ node }) => node.classList.remove('is-vee-clue'));
+  }
+
+  function hideCoach() {
+    const coach = state.coach;
+    clearClue(coach);
+    coach.step = '';
+    coach.revision += 1;
+    el('sx-coach').hidden = true;
+    if (window.Board && Board.isOpen()) Board.close();
+  }
+
+  function findClue(coach) {
+    const words = (text) => text.toLowerCase().match(/\p{L}{4,}|\d+(?:\.\d+)?/gu) || [];
+    const terms = new Set(words(coach.hint || coach.why));
+    let best;
+    let bestScore = -1;
+    for (const clue of coach.clues) {
+      if (!clue.text) continue;
+      const score = [...new Set(words(clue.text))].filter((word) => terms.has(word)).length;
+      if (score >= bestScore) {
+        best = clue;
+        bestScore = score;
+      }
+    }
+    return best;
+  }
+
+  function mountBalanceExample(host, stem) {
+    const example = document.createElement('div');
+    example.className = 'sx-balance';
+    const heading = document.createElement('p');
+    heading.textContent = 'On this example, change one side. What change would balance it again?';
+    example.appendChild(heading);
+
+    const start = [4, 5, 6].find((n) => !(stem.match(/\d+/g) || []).includes(String(n))) || 4;
+    const sides = ['Left', 'Right'].map((side) => {
+      const row = document.createElement('label');
+      const blocks = document.createElement('span');
+      blocks.className = 'sx-balance-blocks';
+      blocks.setAttribute('aria-hidden', 'true');
+      const input = document.createElement('input');
+      input.type = 'range';
+      input.min = '-2';
+      input.max = '3';
+      input.value = '0';
+      const label = document.createElement('span');
+      label.textContent = `${side} side change`;
+      row.append(label, input, blocks);
+      example.appendChild(row);
+      return { input, blocks };
+    });
+
+    const output = document.createElement('output');
+    function update() {
+      const [left, right] = sides.map(({ input, blocks }) => {
+        const count = start + Number(input.value);
+        blocks.replaceChildren(...Array.from({ length: count }, () => document.createElement('i')));
+        return count;
       });
-      return out && out.scene ? out.scene : null;
-    } catch (_) {
-      return null;
+      output.textContent = `Left ${left} · Right ${right}. ${left === right ? 'Balanced.' : 'Unbalanced.'}`;
+      output.classList.toggle('is-balanced', left === right);
     }
+    sides.forEach(({ input }) => input.addEventListener('input', update));
+    example.appendChild(output);
+    host.appendChild(example);
+    update();
   }
 
-  async function buildBoard(title, ask) {
-    if (!window.Board) return;
-    const question = state.question || {};
-    const visual = question.visual && typeof question.visual === 'object' ? question.visual : {};
-    const steps = ((state.lastSolution && state.lastSolution.steps) || []).slice(0, 3);
-    const base = {
-      title: title || (state.item ? state.item.name : 'On the board'),
-      // Even with nothing to draw, the board holds the question and the ask, not
-      // a diagram from another topic.
-      steps: steps.length ? steps : [String(question.stem || 'Read the question once more.').slice(0, 220)]
-    };
-    if (window.Mascot) Mascot.mood('writing');
+  async function mountCoachSketch(coach, preset) {
+    const host = el('sx-coach-sketch');
+    const status = el('sx-coach-status');
+    const question = state.question;
+    const revision = coach.revision;
+    const active = () => state.coach === coach && coach.revision === revision && !el('sx-coach').hidden && !el('sx-question-card').hidden;
+    const pending = window.Board && loadCoachSketch(coach);
+    const visual = preset || question.visual || {};
+    const figure = el('sx-figure').querySelector('svg, img');
+    status.textContent = 'Vee is drawing a sketch…';
+    status.hidden = !pending;
 
-    // The card's own diagram is a picture of the question, not something the
-    // learner can move. Open it first because it is instant, then upgrade to the
-    // generated scene, which is the interactive one (its sliders redraw it).
-    if (visual.preset) {
-      await Board.open(Object.assign({}, base, { preset: visual.preset, params: visual.params })).catch(() => {});
-    } else {
-      await Board.open(base).catch(() => {});
+    let preview = false;
+    if (!visual.preset && coach.balance && !coach.ask) {
+      mountBalanceExample(host, question.stem || '');
+      preview = true;
     }
-    if (state.visualReady && window.Mascot) Mascot.pointAt('#board').catch(() => {});
-    const scene = await requestBoardScene(ask);
+    const title = state.item?.name || 'Sketch';
+    if (window.Board && visual.preset) {
+      const opened = await Board.open({ host, title, preset: visual.preset, params: visual.params }).catch(() => null);
+      preview = !!opened?.ok;
+    }
+    if (!active()) return;
+    if (!preview && figure) host.prepend(figure.cloneNode(true));
+
+    const scene = await pending;
+    if (!active()) return;
+    let interactive = false;
     const drawable = scene && (scene.code || scene.preset);
-    if (!drawable || !window.Board || !Board.isOpen()) return;
-    await Board.scene(scene).catch(() => {});
+    // A new scene would reset a control the learner may already be moving.
+    const tryingExample = host.contains(document.activeElement);
+    if (drawable && (!preview || (!tryingExample && (scene.code || scene.preset !== visual.preset)))) {
+      const opened = await Board.open({ ...scene, host, title: scene.title || title, steps: [] }).catch(() => null);
+      interactive = !!opened?.ok;
+      if (!active()) return;
+      if (interactive) host.querySelector(':scope > :is(svg, img)')?.remove();
+    } else {
+      interactive = preview;
+    }
+    if (!interactive && window.Board && Board.isOpen()) Board.close();
+    if (!interactive && figure && !host.querySelector(':scope > :is(svg, img)')) host.prepend(figure.cloneNode(true));
+    status.textContent = 'No interactive sketch is available for this card. Use Plan a move for a next step.';
+    status.hidden = interactive;
+    ink(() => Mascot.pointAt(interactive ? host : el('sx-hintbox'), { near: '.sx-coach-head' }));
   }
 
-  /** Vee draws a small interactive sketch when the question asks to be shown. */
+  function showCoach(step, options = {}) {
+    const coach = state.coach;
+    const section = el('sx-coach');
+    if (!coach || el('sx-question-card').hidden) return;
+    if (step === 'sketch' && options.ask && coach.ask !== options.ask) {
+      coach.ask = options.ask;
+      coach.sketch = null;
+    } else if (step === 'sketch' && coach.step === step && !section.hidden && !options.preset) {
+      if (options.reveal) section.scrollIntoView({ block: 'nearest' });
+      return;
+    }
+
+    coach.revision += 1;
+    coach.step = step;
+    section.hidden = false;
+    el('sx-coach-lead').textContent = coach.why;
+    section.querySelectorAll('[data-step]').forEach((button) => {
+      button.setAttribute('aria-pressed', String(button.dataset.step === step));
+    });
+
+    if (window.Board && Board.isOpen()) Board.close();
+    clearClue(coach);
+    el('sx-coach-sketch').hidden = step !== 'sketch';
+    el('sx-coach-sketch').replaceChildren();
+    el('sx-coach-status').hidden = true;
+    const copy = el('sx-hintbox');
+    if (step === 'reread') {
+      const clue = findClue(coach);
+      if (clue) {
+        clue.node.classList.add('is-vee-clue');
+        copy.textContent = clue.text;
+        ink(() => Mascot.pointAt(clue.node, { near: '.sx-coach-head' }));
+      } else {
+        copy.textContent = 'Read the question again and pick out what it asks you to find.';
+        ink(() => Mascot.pointAt(copy));
+      }
+    } else if (step === 'plan') {
+      copy.textContent = coach.hint || 'Name what you know, what you need to find, and the rule that connects them.';
+      ink(() => Mascot.pointAt(copy, { mood: 'pointing' }));
+    } else {
+      copy.textContent = coach.hint || 'Change one thing in the sketch and see what moves with it.';
+      ink(() => Mascot.pointAt('.sx-coach-head', { mood: 'writing' }));
+      mountCoachSketch(coach, options.preset);
+    }
+    typesetContent();
+    if (options.reveal) section.scrollIntoView({ block: 'nearest' });
+  }
+
   function openQuickDraw(question) {
-    return buildBoard('Vee’s sketch', question);
+    showCoach('sketch', { ask: question, reveal: true });
   }
 
-  /** Board mode: the worked steps plus the drawing generated for this card. */
   function drawBoard() {
-    return buildBoard(state.item ? state.item.name : 'On the board');
+    showCoach('sketch', { reveal: true });
   }
 
   function initVisual() {
     if (state.visualReady) return;
     state.visualReady = true;
     if (window.Annotate) Annotate.attach(el('sx-stage'));
-    // Resizing clears the ink layer; re-issue pointing and underlining for whatever
-    // is on screen so a split-screen window is not less interactive than a full one.
+    // Repaint the decorative lesson ink after a resize. Vee keeps its active target.
     if (!state.onResize) {
       let resizeTimer = null;
       state.onResize = () => {
         clearTimeout(resizeTimer);
         resizeTimer = setTimeout(() => {
-          if (!state.visualReady) return;
           const intro = el('sx-intro');
           const introText = el('sx-intro-text');
-          const stem = el('sx-stem');
-          if (intro && !intro.hidden && introText) {
-            if (window.Mascot) Promise.resolve(Mascot.pointAt(introText)).catch(() => {});
-            underlineKeyParts(introText, introText.textContent);
-          } else if (stem && state.question && el('sx-question-card') && !el('sx-question-card').hidden) {
-            if (window.Mascot) Promise.resolve(Mascot.pointAt(stem)).catch(() => {});
-            underlineKeyParts(stem, state.question.stem);
-          }
+          if (intro && !intro.hidden && introText) underlineKeyParts(introText, introText.textContent);
         }, 420);
       };
       window.addEventListener('resize', state.onResize);
@@ -1524,24 +1613,18 @@
       Promise.resolve(Mascot.attach('#sx-mascot-host'))
         .then(() => {
           Mascot.park();
-          Mascot.mood('idle');
-          // A resumed session renders its card before the mascot exists, so the
-          // pointing and underline are re-issued here rather than lost.
-          if (state.question && el('sx-question-card') && !el('sx-question-card').hidden) {
-            setTimeout(() => {
-              Promise.resolve(Mascot.pointAt('#sx-stem')).catch(() => {});
-              underlineKeyParts(el('sx-stem'), state.question.stem);
-            }, 400);
+          const intro = el('sx-intro');
+          if (!intro.hidden) {
+            ink(() => Mascot.pointAt(el('sx-intro-text')));
           }
+          if (state.question) pointToCard(state.question);
         })
         .catch(() => {});
-      // Clicking Vee is a shortcut for "show me on the board".
+      // The mascot is also a keyboard-accessible way to ask for coaching.
       const host = document.querySelector('#sx-mascot-host');
       if (host) {
-        host.title = 'Drag Vee to move it · click to draw on the board · double-click to put it back';
-        // A click opens the board, but a drag ends in a click too, and a
-        // double-click puts Vee back under the page's control. Delaying the
-        // single click is what lets the double-click win without a stray board.
+        host.title = 'Click for help or drag Vee. Double-click to restore automatic movement.';
+        // Distinguish pointer clicks from a drag or a double-click that resets Vee.
         let clickTimer = null;
         host.addEventListener('click', (e) => {
           if (window.Mascot && Mascot.wasDragged && Mascot.wasDragged()) return;
@@ -1553,8 +1636,13 @@
           clearTimeout(clickTimer);
           clickTimer = setTimeout(() => {
             clickTimer = null;
-            drawBoard();
-          }, 260);
+            if (!el('sx-question-card').hidden) showCoach(state.coach.hint ? 'plan' : 'reread', { reveal: true });
+            else if (!el('sx-intro').hidden) {
+              const target = el('sx-intro-text').querySelector('.sx-lesson-steps, .sx-table, p') || el('sx-intro-text');
+              target.scrollIntoView({ block: 'nearest' });
+              ink(() => Mascot.pointAt(target));
+            }
+          }, e.detail === 0 ? 0 : 260);
         });
         host.addEventListener('dblclick', () => {
           clearTimeout(clickTimer);
@@ -1795,9 +1883,9 @@
   // field is left alone.
   function wireShortcuts() {
     document.addEventListener('keydown', (e) => {
-      const tag = (e.target && e.target.tagName) || '';
-      if (/INPUT|TEXTAREA|SELECT/.test(tag) || e.metaKey || e.ctrlKey || e.altKey) return;
+      if (e.defaultPrevented || e.target?.closest('input, textarea, select, [contenteditable]') || e.metaKey || e.ctrlKey || e.altKey) return;
       if (e.key === 'Enter') {
+        if (e.target?.closest('button, a, summary')) return;
         const next = el('sx-continue');
         if (next && !next.hidden) {
           e.preventDefault();
@@ -1920,6 +2008,7 @@
     const btn = el('sx-ask-btn');
     const log = el('sx-ask-log');
     if (!log || asking || !state.id) return;
+    const card = state.question;
     const question = String(presetText || (input && input.value) || '').trim();
     if (!question) return;
 
@@ -1959,7 +2048,7 @@
     try {
       const res = await fetch(`${API_BASE_URL}/api/session/${state.id}/teach`, {
         method: 'POST',
-        headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+        headers: Object.assign({ 'Content-Type': 'application/json' }, token ? { Authorization: `Bearer ${token}` } : {}),
         credentials: 'include',
         // A preset ask ("Teach me this step", "Show me a similar example") tells the
         // server what kind of teaching turn it is; a typed question does not need to.
@@ -2022,7 +2111,7 @@
       Mascot.mood('happy');
       Promise.resolve(Mascot.pointAt(table)).catch(() => {});
     }
-    if (wantsDrawing(question)) openQuickDraw(question);
+    if (state.question === card && wantsDrawing(question)) openQuickDraw(question);
     asking = false;
     if (btn) btn.disabled = false;
   }
@@ -2095,6 +2184,18 @@
       });
     }
     el('sx-hint-btn').addEventListener('click', askHint);
+    let lastLessonTarget;
+    el('sx-intro-text').addEventListener('pointerover', (event) => {
+      const target = event.target.closest('p, li, td, pre, .sx-lesson-h');
+      if (target && target !== lastLessonTarget) {
+        lastLessonTarget = target;
+        ink(() => Mascot.pointAt(target));
+      }
+    });
+    el('sx-sketch-btn').addEventListener('click', drawBoard);
+    el('sx-coach').querySelectorAll('[data-step]').forEach((button) => {
+      button.addEventListener('click', () => showCoach(button.dataset.step));
+    });
     el('sx-skip-btn').addEventListener('click', skip);
     // Tapping the source chip reveals the full credit (hover shows it as a title).
     if (el('sx-q-src')) {
@@ -2117,23 +2218,6 @@
       }
     });
 
-    document.addEventListener('keydown', (e) => {
-      if (e.target && /input|textarea/i.test(e.target.tagName)) return;
-      const cont = el('sx-continue');
-      if (e.key === 'Enter' && cont && !el('sx-feedback').hidden) {
-        e.preventDefault();
-        cont.click();
-        return;
-      }
-      if (el('sx-question-card').hidden || state.solved) return;
-      if (/^[1-4]$/.test(e.key)) {
-        const btns = el('sx-options').querySelectorAll('.sx-option');
-        const btn = btns[Number(e.key) - 1];
-        if (btn && !btn.disabled) btn.click();
-      } else if (e.key === 'h' || e.key === 'H') {
-        askHint();
-      }
-    });
   }
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', () => { wire(); boot(); });

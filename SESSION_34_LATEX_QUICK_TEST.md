@@ -17,7 +17,7 @@ Open browser: `http://localhost:5000`
 
 ### 2. Login
 - Email: `viratsuper6@gmail.com`
-- Password: `Virat@123`
+- Password: `<your-admin-password>`
 
 ### 3. Create/Edit a Course
 - Click "Create New Course" or edit existing course

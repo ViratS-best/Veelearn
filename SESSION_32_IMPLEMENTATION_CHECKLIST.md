@@ -87,7 +87,7 @@
 
 ### Login Flow
 - [ ] Go to login page
-- [ ] Enter credentials: viratsuper6@gmail.com / Virat@123
+- [ ] Enter credentials: viratsuper6@gmail.com / <your-admin-password>
 - [ ] **Verify**: Dashboard shows INSTANTLY (no loading screen)
 - [ ] **Verify**: Courses load within 1 second
 - [ ] **Verify**: User email shows correctly

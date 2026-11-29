@@ -10,7 +10,7 @@ async function login() {
   return new Promise((resolve, reject) => {
     const loginData = JSON.stringify({
       email: 'viratsuper6@gmail.com',
-      password: 'Virat@123'
+      password: process.env.VEELEARN_PASSWORD || ''
     });
 
     const options = {
