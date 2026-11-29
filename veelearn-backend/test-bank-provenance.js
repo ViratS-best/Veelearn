@@ -224,6 +224,63 @@ ok(
     'recommendations rank by question count then unit count',
     /const qa = Number\(a\.questions\)/.test(tutorSrc) && /return qb - qa/.test(tutorSrc) && /return ub - ua/.test(tutorSrc)
 );
+
+// The last-resort model (openrouter/free) writes its plan out loud and keeps
+// answering an older turn. Both are corrected in code, not just in the prompt.
+const tutor = require('./ai-tutor-handlers');
+const SCRATCHPAD = [
+    'The user wants to learn calculus. I need to recommend outlines from AVAILABLE_COURSES.',
+    'From AVAILABLE_COURSES, there are two calculus-related outlines:\n- 73: Calculus Fundamentals (Grade 11).',
+    'We need answer user. Need follow instructions. We need craft final response.',
+    'I should recommend 1-3 outlines.'
+].join('\n\n');
+const COACHING = 'You want calculus - the catalog has two grade-11 outlines.\n\n**Your next step:** open Calculus Fundamentals Unit 1.';
+
+eq('a scratchpad-only reply is not shown to the learner', tutor.stripReasoningLeak(SCRATCHPAD), '');
+eq('a clean coaching reply is untouched', tutor.stripReasoningLeak(COACHING), COACHING);
+eq(
+    'notes before the answer are dropped and the answer is kept',
+    tutor.stripReasoningLeak(`${SCRATCHPAD}\n\n${COACHING}`),
+    COACHING
+);
+
+eq(
+    'a thinking block is dropped',
+    tutor.stripReasoningLeak('<thinking>we need answer user</thinking>Real answer here.'),
+    'Real answer here.'
+);
+
+const TUTOR_CATALOG = [
+    { id: 73, title: 'Calculus Fundamentals', desc_preview: 'Limits, derivatives, and the math of motion.' },
+    { id: 64, title: 'Introduction to Calculus', desc_preview: 'Limits, derivatives, and accumulation.' }
+];
+const CALC_PICKS = [
+    { courseId: 73, title: 'Calculus Fundamentals' },
+    { courseId: 64, title: 'Introduction to Calculus' }
+];
+const mathcountsAsk = tutor.filterRecommendationsToLatest(CALC_PICKS, 'I want to learn MATHCOUNTS', TUTOR_CATALOG);
+eq('a pick from the previous topic is dropped', mathcountsAsk.recommendations.length, 0);
+eq('the missing subject is named, not invented as a course', mathcountsAsk.missingTopics.join(','), 'mathcounts');
+eq(
+    'a pick that matches the latest message survives',
+    tutor.filterRecommendationsToLatest(CALC_PICKS, 'i want to learn calculus', TUTOR_CATALOG).recommendations.length,
+    2
+);
+eq(
+    'a message with no subject keeps the picks',
+    tutor.filterRecommendationsToLatest(CALC_PICKS, 'what?', TUTOR_CATALOG).recommendations.length,
+    2
+);
+ok('the reply is stripped before it is read or stored', /guardSocraticReply\(stripReasoningLeak\(replyText\)\)/.test(tutorSrc));
+ok('picks are checked against the latest message', /filterRecommendationsToLatest\(recommendations, message, visibleCatalog\)/.test(tutorSrc));
+ok(
+    'the latest turn is restated right above the request',
+    /role: 'system',[\s\S]{0,240}latest request\. Answer that one/.test(tutorSrc)
+);
+ok(
+    'an all-notes reply becomes something honest',
+    /if \(!safeReply\) \{/.test(tutorSrc) && /I lost the thread of that one/.test(tutorSrc)
+);
 const recCardSrc = fs.readFileSync(path.join(__dirname, '..', 'veelearn-frontend', 'learner-gamification.js'), 'utf8');
 ok(
     'a recommendation card offers only practice with the tutor',

@@ -88,6 +88,8 @@ Rules (strict):
 - Keep text concise (under 180 words unless they ask for more detail on the method). Widget JSON does not count toward that limit.
 - Match their level. If they say they are in grades 1–3 / elementary / don't know basic math, do NOT suggest algebra, competition math, Mathcounts, AMC, or advanced topics. Prefer AVAILABLE_COURSES whose grade_level and title/description match their request.
 - NEVER invent course titles. Only recommend outlines that appear in AVAILABLE_COURSES. If the list is empty, say so and coach without naming fake courses.
+- The learner's LATEST message is the request. Earlier turns are background only: if the latest message names a different topic, subject, exam or course than the conversation was about, the new one wins outright. Never answer the earlier topic, and never say "you said you wanted X" unless the latest message says it too.
+- Write only what you say to the learner. Never write notes to yourself, a plan, an analysis, or lines like "The user wants...", "We need...", "I should recommend...", "AVAILABLE_COURSES from...". The first line of the reply is the first sentence the learner reads.
 - Use LaTeX with $...$ or $$...$$ for math in your prose.
 
 Outline recommendations (required when relevant):
@@ -118,6 +120,32 @@ followed by a JSON array of widgetSpec objects.
 - 3D toys: spinning_box or orbit_mesh with size/color/rotationSpeed in state + slider inputs.
 - Physics: fusion_dt, projectile, gravity_orbit, pendulum, spring_mass, collision_1d, wave_1d, particles2d.
 - Never emit executable JavaScript. Only declarative JSON.`;
+
+/**
+ * A weak fallback model pastes its scratchpad into the answer. `openrouter/free`
+ * routes to whatever free model is available, and several of them write the
+ * plan out loud: "The user wants to learn calculus. I need to recommend...",
+ * "We need answer user." The learner must never see that, so thinking blocks go
+ * first and then whole paragraphs that open with a note-to-self. A reply that is
+ * nothing but notes comes back empty, and the caller says something honest
+ * instead of showing the transcript.
+ */
+const THINK_BLOCK_RE = /<(?:thinking|thought|reasoning|scratchpad|analysis)>[\s\S]*?<\/(?:thinking|thought|reasoning|scratchpad|analysis)>/gi;
+const THINK_LABEL_RE = /^\s*(?:thinking|analysis|scratchpad|reasoning)\s*:[^\n]*(?:\n(?!\s*\n)[^\n]*)*/i;
+const SELF_TALK_RE =
+    /^\s*(?:#{2,}\s*)?(?:we\s+(?:need|must|should)\s+(?:to\s+)?(?:answer\s+(?:the\s+)?user|follow|craft|recommend|produce|reply|respond)|need\s+(?:answer|to\s+answer|to\s+follow)|the\s+user\s+(?:wants|said|asked|is\s+asking)|user\s+(?:wants|asks|said)|i\s+(?:need|should|must|will)\s+(?:to\s+)?(?:answer|recommend|craft|reply|respond)|let'?s?\s+(?:craft|plan|analyze|figure|recommend)|follow(?:ing)?\s+(?:the\s+)?instructions|craft\s+(?:a\s+|the\s+)?(?:final\s+)?(?:response|answer)|(?:from|in)\s+available_courses|available_courses\s+(?:contains|has|holds|lists))/i;
+
+function stripReasoningLeak(text) {
+    if (!text || typeof text !== 'string') return text;
+    const withoutBlocks = String(text)
+        .replace(THINK_BLOCK_RE, '\n\n')
+        .replace(THINK_LABEL_RE, ' ');
+    const kept = withoutBlocks.split(/\n\s*\n/).filter((block) => {
+        const firstLine = block.trim().split('\n')[0] || '';
+        return !SELF_TALK_RE.test(firstLine);
+    });
+    return kept.join('\n\n').replace(/\n{3,}/g, '\n\n').trim();
+}
 
 function guardSocraticReply(text) {
     if (!text || typeof text !== 'string') return text;
@@ -969,6 +997,45 @@ function autoFallbackWidgets(message, historyBlob) {
  * Rank courses that actually fit the prompt, then pick the most liked.
  * Child units of masters are excluded from the catalog before this runs.
  */
+/**
+ * Words that ask a question but name no subject. They must not count as a topic
+ * here, or "what?" would look like a request the catalog cannot serve.
+ */
+const NON_TOPIC_WORDS = new Set([
+    'what', 'when', 'where', 'which', 'how', 'why', 'who', 'can', 'could', 'should', 'would', 'help',
+    'need', 'use', 'good', 'best', 'start', 'today', 'now', 'again', 'more', 'some', 'any', 'does',
+    'did', 'doing', 'like', 'make', 'give', 'show', 'tell', 'explain', 'understand', 'study', 'studying',
+    'work', 'working', 'problem', 'problems', 'question', 'questions', 'learn', 'learning', 'math',
+    'science', 'topic', 'topics', 'thing', 'things', 'stuff', 'right', 'also', 'just', 'really',
+    'actually', 'from', 'into', 'then', 'than', 'them', 'they', 'this', 'very', 'with', 'have', 'has',
+    'was', 'were', 'been', 'being', 'because', 'while', 'after', 'before', 'between', 'about', 'want'
+]);
+
+/**
+ * The learner's latest message is the request, so the picks have to touch it.
+ * A weak fallback model keeps answering an older turn: asked to learn
+ * MATHCOUNTS it recommends the calculus maps from three messages ago. When the
+ * message names a topic the catalog covers, only outlines touching that topic
+ * survive; when it names a topic the catalog does not cover, a pick on another
+ * subject is not an answer either and is dropped.
+ */
+function filterRecommendationsToLatest(recommendations, message, catalog) {
+    if (!recommendations.length) return { recommendations, missingTopics: [] };
+    const topics = tokenizeForMatch(message).filter((t) => !NON_TOPIC_WORDS.has(t));
+    if (!topics.length) return { recommendations, missingTopics: [] };
+
+    const covered = topics.filter((t) => catalog.some((c) => courseHaystack(c).includes(t)));
+    if (!covered.length) {
+        return { recommendations: [], missingTopics: topics.slice(0, 2) };
+    }
+    const kept = recommendations.filter((r) => {
+        const row = catalog.find((c) => Number(c.id) === Number(r.courseId));
+        const hay = row ? courseHaystack(row) : String(r.title || '').toLowerCase();
+        return covered.some((t) => hay.includes(t));
+    });
+    return { recommendations: kept, missingTopics: [] };
+}
+
 function fallbackRecommendations(message, catalog, limit = 3, grade = null) {
     if (!catalog?.length) return [];
     const grades = extractGradeHints(message);
@@ -1220,6 +1287,13 @@ function createAiTutorHandlers({ query, aiChatCompletion, apiResponse }) {
                     content: `Personalization context:\n${contextBlock}`
                 },
                 ...historyMessages,
+                {
+                    // A weak model reads the most recent system turn hardest, so
+                    // the change of topic is restated right above the request.
+                    role: 'system',
+                    content:
+                        "The next message is the learner's latest request. Answer that one. If it names a different topic, subject or exam than the earlier turns, the earlier topic is finished - never go back to it."
+                },
                 { role: 'user', content: message }
             ];
 
@@ -1252,9 +1326,13 @@ function createAiTutorHandlers({ query, aiChatCompletion, apiResponse }) {
             }
 
             let { replyText, rawRecs, rawWidgets } = splitReplyAndPayloads(rawReply);
-            let safeReply = guardSocraticReply(replyText);
+            let safeReply = guardSocraticReply(stripReasoningLeak(replyText));
             let recommendations = validateRecommendations(rawRecs, visibleCatalog);
             let widgets = validateWidgetSpecs(rawWidgets);
+
+            // The latest message decides the subject, whatever the model answered.
+            const latestFit = filterRecommendationsToLatest(recommendations, message, visibleCatalog);
+            recommendations = latestFit.recommendations;
 
             // Geometry: never inject a canned figure the model did not choose
             if (isGeometryIntent(message)) {
@@ -1272,6 +1350,22 @@ function createAiTutorHandlers({ query, aiChatCompletion, apiResponse }) {
                 if (recommendations.length && !/veelearn (course|outline)|recommended (course|outline)|here are (a few )?(courses|outlines)|most liked/i.test(safeReply)) {
                     safeReply = `${safeReply}\n\nI picked the Veelearn outline whose size and questions best match what you asked for — open it below.`.trim();
                 }
+            }
+
+            // Asked for a subject the catalog does not have: saying nothing about
+            // it is better than answering the previous topic from history.
+            if (latestFit.missingTopics.length) {
+                const names = latestFit.missingTopics.join(' or ');
+                if (!safeReply.toLowerCase().includes(latestFit.missingTopics[0])) {
+                    safeReply = `Nothing in the catalog covers ${names} yet, so I cannot point you at an outline for it. Tell me what you want to practise — number sense, algebra, counting, geometry — and I will take you through a problem step by step.`;
+                }
+            }
+
+            // A reply that was nothing but the model's notes is replaced, never shown.
+            if (!safeReply) {
+                safeReply = recommendations.length
+                    ? 'Here are the Veelearn outlines that match what you just asked for — open one below.'
+                    : 'I lost the thread of that one. Name the subject you want to learn and I will point you at the right outline.';
             }
 
             const widgetsJson = widgets.length ? JSON.stringify(widgets) : null;
@@ -1370,6 +1464,8 @@ function createAiTutorHandlers({ query, aiChatCompletion, apiResponse }) {
 module.exports = createAiTutorHandlers;
 module.exports.splitReplyAndRecommendations = splitReplyAndRecommendations;
 module.exports.splitReplyAndPayloads = splitReplyAndPayloads;
+module.exports.stripReasoningLeak = stripReasoningLeak;
+module.exports.filterRecommendationsToLatest = filterRecommendationsToLatest;
 module.exports.validateWidgetSpecs = validateWidgetSpecs;
 module.exports.wantsVisualization = wantsVisualization;
 module.exports.autoFallbackWidgets = autoFallbackWidgets;
