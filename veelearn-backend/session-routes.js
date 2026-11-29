@@ -167,6 +167,25 @@ function createSessionRoutes({
             res.end();
         },
 
+        /**
+         * POST /api/session/:sessionId/resume { minutes }
+         *
+         * Opens the session exactly where it stopped — same plan, same correct /
+         * wrong history, same card — and puts a fresh stretch on the clock when the
+         * previous one ran out or the session had already been ended.
+         */
+        async resume(req, res) {
+            try {
+                const out = await engine.resume(req.user.id, sessionIdFrom(req), {
+                    minutes: req.body?.minutes
+                });
+                if (out.error) return apiResponse(res, out.error, out.message);
+                return apiResponse(res, 200, 'Session resumed', out);
+            } catch (e) {
+                return fail(res, e, 'Could not resume the session');
+            }
+        },
+
         /** POST /api/session/:sessionId/extend { minutes } */
         async extend(req, res) {
             try {

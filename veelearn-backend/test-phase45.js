@@ -391,7 +391,7 @@ function makeDb(seed = {}) {
         }
 
         // ---- P5: transcript / history / digest
-        if (s.startsWith('select s.id, s.started_at, s.ended_at, s.minutes, s.mode, s.course_id, s.rating')) {
+        if (s.startsWith('select s.id, s.started_at, s.ended_at, s.minutes, s.elapsed_s, s.mode, s.course_id, s.rating')) {
             const session = db.sessions.find((r) => Number(r.id) === Number(p[0]) && Number(r.user_id) === Number(p[1]));
             if (!session) return [];
             const summary = db.summaries.find((r) => Number(r.session_id) === Number(session.id)) || {};

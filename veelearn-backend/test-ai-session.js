@@ -1489,6 +1489,175 @@ ok('a finished item advances even if the model asks to stay', createSessionAI.de
     ok('generated questions match the unit example difficulty', /Match the difficulty of the unit/.test(impactSource));
     ok('fresh MCQs can be written for one skill on demand', /async function generateQuestionsForSkill\(/.test(impactSource));
 
+    // ----------------------------------- resuming a finished (or expired) session
+    // `?session=<id>` on a completed session used to fall through to /start, which
+    // built a brand new plan from the learner's default track: the "resume" opened
+    // an unrelated science unit with none of the previous cards. The clock made it
+    // worse — elapsed time was wall-clock time since `started_at`, so a session
+    // picked up later was already over and the page ended it before painting a card.
+    function resumeHarness({ status = 'completed', elapsed = 900, minutes = 15 } = {}) {
+        const db = {
+            session: {
+                id: 701,
+                user_id: 3,
+                course_id: 2,
+                mode: 'course',
+                minutes,
+                goal_text: 'Unit 3: Photosynthesis',
+                status,
+                item_index: 0,
+                xp_awarded: 12,
+                gems_awarded: 1,
+                started_at: '2026-11-20T10:00:00Z',
+                ended_at: status === 'completed' ? '2026-11-20T10:15:00Z' : null,
+                last_active_at: '2026-11-20T10:15:00Z',
+                turn_buffer: null,
+                sprint: 0,
+                rating: 5,
+                elapsed_s: elapsed
+            },
+            items: [
+                {
+                    id: 66,
+                    session_id: 701,
+                    skill_id: 8,
+                    ord: 0,
+                    is_review: 0,
+                    target_dots: 4,
+                    status: 'active',
+                    correct_count: 2,
+                    attempts: 3,
+                    question_ids: JSON.stringify([911, 912]),
+                    review_pool: null,
+                    frame_md: 'Light reactions and the Calvin cycle.',
+                    unit_index: 3,
+                    unit_label: 'Unit 3: Photosynthesis',
+                    current_question_id: 912,
+                    started_at: null,
+                    completed_at: null,
+                    skill_name: 'Photosynthesis',
+                    skill_code: 'course.2.o3.s1',
+                    track: 'course',
+                    intro_md: ''
+                }
+            ],
+            sql: [],
+            summariesRead: 0,
+            summariesDeleted: 0
+        };
+        const query = async (sql, params = []) => {
+            const s = String(sql).toLowerCase().replace(/\s+/g, ' ').trim();
+            db.sql.push(s);
+            if (s.startsWith('select id, user_id, course_id, mode')) return [db.session];
+            if (s.startsWith('select elapsed_s from sessions')) return [{ elapsed_s: db.session.elapsed_s }];
+            if (s.startsWith('update sessions')) {
+                if (/set status = 'active'/.test(s)) {
+                    db.session.status = 'active';
+                    db.session.ended_at = null;
+                }
+                if (s.includes('minutes = ?')) db.session.minutes = Number(params[0]);
+                return { affectedRows: 1 };
+            }
+            if (s.startsWith('delete from session_summaries')) {
+                db.summariesDeleted += 1;
+                return { affectedRows: 1 };
+            }
+            if (s.startsWith('select summary, next_step from session_summaries')) {
+                db.summariesRead += 1;
+                return [{ summary: 'Old ending', next_step: 'Next up: something else' }];
+            }
+            if (s.includes('from session_focus_items f') && s.includes('join skills s')) return db.items.slice();
+            if (s.startsWith('select distinct question_id from practice_attempts')) return [];
+            if (s.includes('from skill_mastery')) return [{ skill_id: 8, level: 3 }];
+            if (s.includes('coalesce(max(seq)')) return [{ s: 1 }];
+            if (s.startsWith('insert into session_events')) return { affectedRows: 1 };
+            if (s.startsWith('update session_focus_items')) return { affectedRows: 1 };
+            return [];
+        };
+        const card = {
+            id: 912,
+            skill_id: 8,
+            tier: 2,
+            qtype: 'mcq',
+            stem: 'Which product of the light reactions does the Calvin cycle use?',
+            options: JSON.stringify([{ k: 'A', t: 'ATP' }, { k: 'B', t: 'Oxygen' }]),
+            answer: 'A',
+            hints: '[]',
+            solution_steps: '[]',
+            visual: null
+        };
+        const qbank = {
+            getRaw: async (id) => (Number(id) === 912 ? card : null),
+            toCard: (row) => ({ id: row.id, skillId: row.skill_id, tier: row.tier, stem: row.stem }),
+            listSkills: async () => [],
+            pick: async () => null,
+            pickUnserved: async () => null
+        };
+        return { db, engine: sessionEngine({ query, qbank, log: { info() {} } }) };
+    }
+
+    {
+        const { db, engine } = resumeHarness({ status: 'completed', elapsed: 900, minutes: 15 });
+        const out = await engine.resume(3, 701, { minutes: 10 });
+        ok(
+            'resuming a finished session reopens it instead of starting a new plan',
+            out && out.resumed === true && out.session.status === 'active' && Number(out.session.id) === 701,
+            JSON.stringify(out && out.session)
+        );
+        ok(
+            'the reopened session keeps its own unit and the card it stopped on',
+            out.item && out.item.name === 'Photosynthesis' && out.question && Number(out.question.id) === 912,
+            JSON.stringify(out.item)
+        );
+        ok(
+            'the correct/wrong history survives the resume',
+            out.item && Number(out.item.correctCount) === 2 && Number(out.item.attempts) === 3 && out.focus[0].status === 'active',
+            JSON.stringify(out.item)
+        );
+        ok('a fresh stretch is put on the clock', Number(out.session.remainingMs) > 9 * 60000, String(out.session.remainingMs));
+        ok(
+            'the previous ending is cleared so the summary does not come straight back',
+            db.summariesDeleted === 1 && db.summariesRead === 0,
+            `${db.summariesDeleted}/${db.summariesRead}`
+        );
+    }
+
+    {
+        const { db, engine } = resumeHarness({ status: 'active', elapsed: 900, minutes: 15 });
+        const out = await engine.resume(3, 701, { minutes: 10 });
+        ok(
+            'an open session whose clock is spent gets time instead of ending on load',
+            out.session.status === 'active' && Number(out.session.remainingMs) > 9 * 60000,
+            String(out.session.remainingMs)
+        );
+        ok('a session that never ended keeps no stale ending of its own', db.summariesDeleted === 0, String(db.summariesDeleted));
+    }
+
+    {
+        const { db, engine } = resumeHarness({ status: 'active', elapsed: 600, minutes: 20 });
+        await engine.state(3, 701);
+        const clock = db.sql.find((s) => s.startsWith('update sessions') && s.includes('elapsed_s'));
+        ok(
+            'the clock charges worked time since the last touch, not time since the start',
+            !!clock && clock.includes('last_active_at') && !/now\(\) - started_at/.test(clock),
+            clock
+        );
+    }
+
+    {
+        const sessionAppSrc = fs.readFileSync(path.join(FRONTEND, 'session', 'session-app.js'), 'utf8');
+        ok(
+            '?session= resumes that session instead of starting a new plan',
+            /\/resume`[\s\S]{0,160}minutes: requestedMinutes/.test(sessionAppSrc)
+        );
+        ok('"Keep going" reopens the same session with more time', /session\.html\?session=\$\{state\.id\}&minutes=/.test(sessionAppSrc));
+        ok('the end screen offers to continue the same session', /sx-summary-continue/.test(sessionAppSrc));
+        ok(
+            'sessions store their own elapsed seconds',
+            /elapsed_s INT DEFAULT 0/.test(fs.readFileSync(path.join(__dirname, 'session-schema.js'), 'utf8'))
+        );
+    }
+
     // ------------------------------------------------------------- the report
     if (failures.length) {
         console.error(`\n${failures.length} FAILED of ${pass + failures.length}:`);

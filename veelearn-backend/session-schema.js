@@ -104,6 +104,7 @@ const TABLES = [
         minutes SMALLINT DEFAULT 20,
         goal_text VARCHAR(160) NULL,
         status VARCHAR(12) DEFAULT 'active',
+        elapsed_s INT DEFAULT 0,
         item_index SMALLINT DEFAULT 0,
         turn_buffer LONGTEXT NULL,
         xp_awarded INT DEFAULT 0,
@@ -336,6 +337,9 @@ const ALTERS = [
     'ALTER TABLE session_focus_items ADD COLUMN IF NOT EXISTS unit_index SMALLINT DEFAULT 0',
     'ALTER TABLE session_focus_items ADD COLUMN IF NOT EXISTS unit_label VARCHAR(150) NULL',
     'ALTER TABLE sessions ADD COLUMN IF NOT EXISTS rating SMALLINT NULL',
+    // Time worked, not time since `started_at`: a resumed session used to find its
+    // clock already spent the moment the page loaded.
+    'ALTER TABLE sessions ADD COLUMN IF NOT EXISTS elapsed_s INT DEFAULT 0',
     'ALTER TABLE sessions ADD COLUMN IF NOT EXISTS sprint SMALLINT DEFAULT 0',
     'ALTER TABLE users ADD COLUMN IF NOT EXISTS exam_date DATE NULL',
     'ALTER TABLE users ADD COLUMN IF NOT EXISTS parent_email VARCHAR(190) NULL',

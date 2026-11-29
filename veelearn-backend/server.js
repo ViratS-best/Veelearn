@@ -8594,6 +8594,7 @@ app.post('/api/session/:sessionId/answer', writeLimiter, authenticateToken, (req
     sessionRoutes.answer(req, res)
 );
 app.post('/api/session/:sessionId/teach', authenticateToken, (req, res) => sessionRoutes.teach(req, res));
+app.post('/api/session/:sessionId/resume', writeLimiter, authenticateToken, (req, res) => sessionRoutes.resume(req, res));
 app.post('/api/session/:sessionId/extend', writeLimiter, authenticateToken, (req, res) => sessionRoutes.extend(req, res));
 app.post('/api/session/:sessionId/hint', writeLimiter, authenticateToken, (req, res) => sessionRoutes.hint(req, res));
 app.post('/api/session/:sessionId/skip', writeLimiter, authenticateToken, (req, res) => sessionRoutes.skip(req, res));

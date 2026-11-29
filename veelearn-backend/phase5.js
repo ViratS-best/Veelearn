@@ -165,7 +165,7 @@ function createPhase5({ query, log, sendEmail } = {}) {
     /** Markdown evidence a teacher or a parent can read without the app. */
     async function transcript({ userId, sessionId }) {
         const rows = await query(
-            `SELECT s.id, s.started_at, s.ended_at, s.minutes, s.mode, s.course_id, s.rating,
+            `SELECT s.id, s.started_at, s.ended_at, s.minutes, s.elapsed_s, s.mode, s.course_id, s.rating,
                     su.summary, su.next_step
              FROM sessions s
              LEFT JOIN session_summaries su ON su.session_id = s.id
@@ -200,9 +200,14 @@ function createPhase5({ query, log, sendEmail } = {}) {
         );
 
         const started = session.started_at ? new Date(session.started_at) : new Date();
-        const minutes = session.ended_at
-            ? Math.max(1, Math.round((new Date(session.ended_at) - started) / 60000))
-            : Number(session.minutes || 0);
+        // Worked time, not the wall clock between two timestamps: a session picked
+        // up the next day would otherwise claim to have lasted thousands of minutes.
+        const worked = Number(session.elapsed_s || 0);
+        const minutes = worked
+            ? Math.max(1, Math.round(worked / 60))
+            : session.ended_at
+              ? Math.max(1, Math.round((new Date(session.ended_at) - started) / 60000))
+              : Number(session.minutes || 0);
 
         const lines = [];
         lines.push(`# Veelearn session — ${isoDate(started)}`);

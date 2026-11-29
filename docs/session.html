@@ -17,7 +17,7 @@
     </script>
     <script defer src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-svg.js"></script>
     <link rel="stylesheet" href="styles-learner-shell.css?v=23">
-    <link rel="stylesheet" href="session.css?v=18">
+    <link rel="stylesheet" href="session.css?v=19">
     <script>
       // Match the dashboard theme the learner bought in the gem store.
       (function () {
@@ -119,7 +119,10 @@
                     <p class="sx-intro" id="sx-summary-text"></p>
                     <p class="sx-next" id="sx-summary-next"></p>
                     <div class="sx-rewards" id="sx-summary-rewards"></div>
-                    <a class="sx-btn sx-primary" href="index.html">Back to dashboard</a>
+                    <div class="sx-done-actions">
+                        <button type="button" class="sx-btn sx-primary" id="sx-summary-continue">Continue learning (+10 min)</button>
+                        <a class="sx-btn sx-ghost" href="index.html">Back to dashboard</a>
+                    </div>
                 </article>
 
                 <div class="sx-error" id="sx-error" hidden></div>
@@ -146,7 +149,7 @@
     <script src="board.js?v=8"></script>
     <script src="celebrate.js"></script>
     <script src="qbank-provenance.js?v=3"></script>
-    <script src="session/session-app.js?v=26"></script>
+    <script src="session/session-app.js?v=27"></script>
   <script src="mobile-responsive.js?v=2" defer></script>
 </body>
 </html>

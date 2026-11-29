@@ -369,12 +369,46 @@ function createSessionEngine({ query, qbank, log, chatStream, impact } = {}) {
         const rows = await query(
             `SELECT id, user_id, course_id, mode, minutes, goal_text, status, item_index,
                     xp_awarded, gems_awarded, started_at, ended_at, last_active_at,
-                    turn_buffer, sprint, rating,
-                    GREATEST(0, CAST(EXTRACT(EPOCH FROM (NOW() - started_at)) AS INTEGER)) AS elapsed_s
+                    turn_buffer, sprint, rating, elapsed_s
              FROM sessions WHERE id = ? AND user_id = ? LIMIT 1`,
             [sessionId, userId]
         );
         return rows[0] || null;
+    }
+
+    // A gap longer than this is a break, not work: nothing is charged for it.
+    // `elapsed_s` used to be wall-clock time since `started_at`, so a session
+    // picked up an hour (or a day) later was already over before it painted: the
+    // timer hit zero, the page called /end and the learner was shown the summary
+    // of a session they had not touched. Time away is not time worked, but a few
+    // minutes thinking about a card is.
+    const CLOCK_GAP_CAP = 600;
+
+    /**
+     * Move the session clock forward by the time since the last touch, capped.
+     * A learner reading a lesson for ten minutes is not charged ten minutes, and
+     * nobody is charged for the hours the tab was closed.
+     */
+    async function touch(session) {
+        if (!session || session.status !== 'active') return session;
+        try {
+            await query(
+                `UPDATE sessions
+                 SET elapsed_s = COALESCE(elapsed_s, 0) +
+                     CASE WHEN CAST(EXTRACT(EPOCH FROM (NOW() - last_active_at)) AS INTEGER) BETWEEN 0 AND ?
+                          THEN CAST(EXTRACT(EPOCH FROM (NOW() - last_active_at)) AS INTEGER)
+                          ELSE 0 END,
+                     last_active_at = NOW()
+                 WHERE id = ? AND status = 'active'`,
+                [CLOCK_GAP_CAP, session.id]
+            );
+            const rows = await query('SELECT elapsed_s FROM sessions WHERE id = ? LIMIT 1', [session.id]);
+            const fresh = Number(rows && rows[0] ? rows[0].elapsed_s : NaN);
+            if (Number.isFinite(fresh)) session.elapsed_s = fresh;
+        } catch (e) {
+            info(`[session] clock skipped: ${e.message}`);
+        }
+        return session;
     }
 
     async function focusItems(sessionId) {
@@ -733,6 +767,7 @@ function createSessionEngine({ query, qbank, log, chatStream, impact } = {}) {
     async function teach(userId, sessionId, { onDelta, question, askMode, fresh } = {}) {
         const session = await sessionRow(userId, sessionId);
         if (!session) return { error: 404, message: 'Session not found' };
+        await touch(session);
         const items = await focusItems(sessionId);
         const item = currentItem(items, session.item_index);
         if (!item) return { error: 409, message: 'That session has no current unit' };
@@ -929,14 +964,67 @@ function createSessionEngine({ query, qbank, log, chatStream, impact } = {}) {
         const session = await sessionRow(userId, sessionId);
         if (!session) return { error: 404, message: 'Session not found' };
         if (session.status !== 'active') return { error: 409, message: 'This session is not active' };
+        await touch(session);
         const add = Math.max(1, Math.min(60, parseInt(minutes, 10) || 10));
-        await query('UPDATE sessions SET minutes = minutes + ?, last_active_at = NOW() WHERE id = ?', [add, sessionId]);
+        // `minutes` is the total allowance, so it has to clear the time already
+        // worked first: adding ten minutes to an expired clock adds nothing.
+        const base = Math.max(Number(session.minutes || 0), Math.ceil(Number(session.elapsed_s || 0) / 60));
+        await query('UPDATE sessions SET minutes = ?, last_active_at = NOW() WHERE id = ?', [base + add, sessionId]);
         return { ok: true, added: add, state: await state(userId, sessionId) };
+    }
+
+    /**
+     * Open a session exactly where it stopped: same plan, same cards, same counts.
+     *
+     * `?session=<id>` used to be sent to `/start` whenever the row was not active,
+     * which built a brand new plan from the learner's default track — so "resume"
+     * landed on an unrelated unit and the right/wrong history of the old session
+     * was never shown. A finished or time-expired session is reopened here, with a
+     * fresh stretch on the clock.
+     */
+    async function resume(userId, sessionId, { minutes } = {}) {
+        const session = await sessionRow(userId, sessionId);
+        if (!session) return { error: 404, message: 'Session not found' };
+        const add = Math.max(1, Math.min(60, parseInt(minutes, 10) || 10));
+        await touch(session);
+
+        const worked = Number(session.elapsed_s || 0);
+        const allowed = Math.max(Number(session.minutes || 20) * 60, worked);
+        const remaining = allowed - worked;
+
+        if (session.status === 'completed') {
+            await query(
+                "UPDATE sessions SET status = 'active', ended_at = NULL, minutes = ?, last_active_at = NOW() WHERE id = ?",
+                [Math.ceil(worked / 60) + add, sessionId]
+            );
+            // The ending written last time described the previous stretch; the next
+            // /end writes its own, so the stale summary must not follow the learner.
+            try {
+                await query('DELETE FROM session_summaries WHERE session_id = ?', [sessionId]);
+            } catch (e) {
+                info(`[session] stale summary kept: ${e.message}`);
+            }
+            await logEvent(sessionId, await nextSeq(sessionId), 'resume', null, null, { added: add, reopened: true });
+        } else if (remaining <= 5) {
+            // Still active but the clock is spent. Without this the page loaded an
+            // already-zero timer and ended the session before the first card.
+            await query('UPDATE sessions SET minutes = ?, last_active_at = NOW() WHERE id = ?', [
+                Math.ceil(worked / 60) + add,
+                sessionId
+            ]);
+            await logEvent(sessionId, await nextSeq(sessionId), 'resume', null, null, { added: add });
+        }
+        // A session with time left needs nothing: touch() already moved the clock.
+
+        const out = await state(userId, sessionId);
+        if (!out) return { error: 404, message: 'Session not found' };
+        return { ...out, resumed: true };
     }
 
     async function state(userId, sessionId, { ensure = true } = {}) {
         const session = await sessionRow(userId, sessionId);
         if (!session) return null;
+        await touch(session);
         const items = await focusItems(sessionId);
         const item = currentItem(items, session.item_index);
         const remainingMs = Math.max(0, Number(session.minutes || 20) * 60000 - Number(session.elapsed_s || 0) * 1000);
@@ -946,9 +1034,12 @@ function createSessionEngine({ query, qbank, log, chatStream, impact } = {}) {
             question = await ensureQuestion(item, userId);
         }
 
-        const summaryRows = await query('SELECT summary, next_step FROM session_summaries WHERE session_id = ? LIMIT 1', [
-            sessionId
-        ]);
+        // A reopened session is running again: its previous ending is history, and
+        // rendering it would put the learner straight back on the summary card.
+        const summaryRows =
+            session.status === 'completed'
+                ? await query('SELECT summary, next_step FROM session_summaries WHERE session_id = ? LIMIT 1', [sessionId])
+                : [];
 
         const masteryRows = await query('SELECT skill_id, level FROM skill_mastery WHERE user_id = ?', [userId]);
         const levelById = new Map(masteryRows.map((r) => [Number(r.skill_id), Number(r.level || 0)]));
@@ -1272,6 +1363,7 @@ function createSessionEngine({ query, qbank, log, chatStream, impact } = {}) {
         const session = await sessionRow(userId, sessionId);
         if (!session) return { error: 404, message: 'Session not found' };
         if (session.status !== 'active') return { error: 409, message: 'This session is not active' };
+        await touch(session);
 
         const items = await focusItems(sessionId);
         const item = items.find((i) => Number(i.id) === Number(itemId));
@@ -1648,6 +1740,7 @@ function createSessionEngine({ query, qbank, log, chatStream, impact } = {}) {
         const session = await sessionRow(userId, sessionId);
         if (!session) return { error: 404, message: 'Session not found' };
         if (session.status !== 'active') return { error: 409, message: 'This session is not active' };
+        await touch(session);
 
         const raw = await qbank.getRaw(questionId);
         if (!raw) return { error: 400, message: 'Unknown question' };
@@ -1672,6 +1765,7 @@ function createSessionEngine({ query, qbank, log, chatStream, impact } = {}) {
     async function skip(userId, sessionId, { itemId } = {}) {
         const session = await sessionRow(userId, sessionId);
         if (!session) return { error: 404, message: 'Session not found' };
+        await touch(session);
         const items = await focusItems(sessionId);
         const item = items.find((i) => Number(i.id) === Number(itemId));
         if (!item) return { error: 400, message: 'Unknown focus item' };
@@ -1806,7 +1900,7 @@ function createSessionEngine({ query, qbank, log, chatStream, impact } = {}) {
     async function history(userId, { limit, q } = {}) {
         const n = mastery.clamp(limit || 20, 1, 50);
         const term = String(q || '').trim();
-        const base = `SELECT se.id, se.minutes, se.status, se.started_at, se.ended_at, se.xp_awarded,
+        const base = `SELECT se.id, se.minutes, se.elapsed_s, se.status, se.started_at, se.ended_at, se.xp_awarded,
                              se.mode, se.rating, se.course_id, se.goal_text, su.summary, su.next_step
                       FROM sessions se
                       LEFT JOIN session_summaries su ON su.session_id = se.id
@@ -1825,6 +1919,9 @@ function createSessionEngine({ query, qbank, log, chatStream, impact } = {}) {
         return rows.map((r) => ({
             id: Number(r.id),
             minutes: Number(r.minutes || 0),
+            // Minutes actually worked. `minutes` is the allowance, and a session
+            // picked up again grows it, so it is not the length to show.
+            elapsedMinutes: Math.round(Number(r.elapsed_s || 0) / 60),
             status: r.status,
             mode: r.mode || 'focus',
             goal: r.goal_text || '',
@@ -1838,7 +1935,7 @@ function createSessionEngine({ query, qbank, log, chatStream, impact } = {}) {
         }));
     }
 
-    return { active, answer, end, extend, hint, history, mapFor, rate, skip, start, state, teach };
+    return { active, answer, end, extend, hint, history, mapFor, rate, resume, skip, start, state, teach };
 }
 
 module.exports = createSessionEngine;

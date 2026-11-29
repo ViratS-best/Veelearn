@@ -4,6 +4,22 @@
 
 ---
 
+### ✅ RESUMING A SESSION KEEPS THE PLAN, THE CARDS AND A LIVE CLOCK
+
+**Status**: COMPLETE (offline-verified: `test-ai-session.js` 284 · `test-session-core.js` 73 · `test-phase45.js` 91 green; `docs/` synced; **not pushed**, so Render is still running the old API)
+
+**Four causes, one fix each**
+- **`?session=<id>` was not a resume at all.** `boot()` only used an id when the row was still `active`; anything else fell through to `POST /api/session/start` with no course, which planned a brand new session from the learner's default track. That is why “resume” opened an unrelated unit (Photosynthesis) with a placeholder goal and none of the previous cards. The page now calls `POST /api/session/:id/resume`, which opens that exact session or falls back to a fresh one only if the id is gone.
+- **The clock was wall-clock time since `started_at`.** `elapsed_s` was computed as `NOW() - started_at`, so a session picked up an hour (or a day) later reported `remainingMs = 0`: the page painted the timer, `paintTimer` hit zero and called `/end` before the first card. `sessions.elapsed_s` is now a real column (with the `ALTER`), advanced by `touch()` — the gap since `last_active_at` is charged only when it is under 10 minutes, so thinking on a card counts and being away does not. `+10 min` also had nothing to add (`minutes + 10` against a wall-clock elapsed that was already days), which is why extending appeared to do nothing.
+- **A finished session could only be replaced, never continued.** `/resume` reopens it (`status='active'`, `ended_at=NULL`), keeps every `session_focus_items` count and `current_question_id`, clears the stale `session_summaries` row (a reopened session must not paint the old summary), and sets `minutes = ceil(worked/60) + add` so `remainingMs` is the added stretch instead of zero. `state()` also only returns a summary for a `completed` session.
+- **“Continue learning” genuinely adds time now.** The end card has **Continue learning (+10 min)** (`#sx-summary-continue` → `/resume`), and the celebration’s **Keep going** goes to `session.html?session=<id>&minutes=10` instead of `session.html?minutes=…` (a new plan). `applyState` re-arms `state.ended` and the End-session button, so the reopened session grades answers again.
+
+**Also**: `session_history` rows carry `elapsedMinutes` (worked time) and the dashboard pane, the “My sessions” modal and the session card show that rather than the grown allowance; `learner-shell.js?v=15`, `session/session-app.js?v=27`, `session.css?v=19`.
+
+**Tests added in `test-ai-session.js`**: a completed session is reopened with its unit, its card and its 2/3 correct/attempt history intact and >9 minutes on the clock; the stale summary is deleted and never read while active; an open session with a spent clock gets time instead of ending on load; the clock SQL accrues from `last_active_at` (never `NOW() - started_at`); the page calls `/resume` for `?session=`, “Keep going” reopens the same session, and the end card offers continue.
+
+---
+
 ### ✅ SIGN-IN LIMIT RAISED: 20 PER 15 MINUTES (≈80 AN HOUR)
 
 **Status**: COMPLETE (edited, `node --check` clean; NOT pushed, so neither Render nor Pages is running it yet)

@@ -323,7 +323,7 @@
           <strong>${escPane(row.goal || (live ? 'Session in progress' : 'Practice session'))}</strong>
           <span class="ls-session-pill${live ? ' is-live' : ''}">${live ? 'In progress' : 'Finished'}</span>
         </div>
-        <p class="ls-session-meta">${row.minutes || 0} min · ${escPane(row.mode || 'focus')}${stars}${when ? ' · ' + escPane(when) : ''}</p>
+        <p class="ls-session-meta">${row.elapsedMinutes || row.minutes || 0} min · ${escPane(row.mode || 'focus')}${stars}${when ? ' · ' + escPane(when) : ''}</p>
         <p class="ls-session-summary">${escPane(body)}</p>
         <div class="ls-session-actions">${actions}</div>
       </article>`;

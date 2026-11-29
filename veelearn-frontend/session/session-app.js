@@ -1123,6 +1123,13 @@
     }
 
     hideError();
+    // A session picked back up is running again, so an earlier ending no longer
+    // blocks the page from grading answers or ending it a second time.
+    const live = sessionState.session.status !== 'completed';
+    state.ended = !live;
+    state.ending = false;
+    const endBtn = el('sx-end-btn');
+    if (endBtn) endBtn.hidden = !live;
     state.id = sessionState.session.id;
     state.session = sessionState;
     state.map = sessionState.map;
@@ -1259,6 +1266,31 @@
     }
   }
 
+  /**
+   * "Continue learning" after a session has ended: reopen the same session with
+   * another stretch on the clock, instead of dropping the learner into a brand
+   * new plan. The plan, the cards and the correct/wrong history all stay.
+   */
+  async function keepLearning(minutes) {
+    if (!state.id) return;
+    const btn = el('sx-summary-continue');
+    if (btn) {
+      btn.disabled = true;
+      btn.textContent = 'Adding time…';
+    }
+    try {
+      const out = await api(`/api/session/${state.id}/resume`, { minutes: minutes || 10 });
+      applyState(out);
+    } catch (err) {
+      showError(err.message);
+    } finally {
+      if (btn) {
+        btn.disabled = false;
+        btn.textContent = `Continue learning (+${minutes || 10} min)`;
+      }
+    }
+  }
+
   async function finish(reason) {
     if (state.ended || state.ending || !state.id) return;
     state.ending = true;
@@ -1282,7 +1314,10 @@
           xp: Number(session.xpAwarded || reward.xp || 0),
           gems: Number(session.gemsAwarded || reward.gems || 0),
           onChoose: (choice) => {
-            if (choice === 'keep') window.location.href = `session.html?minutes=${state.session ? state.session.minutes : requestedMinutes}`;
+            // Keep going reopens this session with ten more minutes, so the learner
+            // resumes the plan they were on rather than starting again from the
+            // course's first unit.
+            if (choice === 'keep') window.location.href = `session.html?session=${state.id}&minutes=10`;
           }
         });
       }
@@ -1780,7 +1815,7 @@
       <li class="sx-hist-row">
         <div>
           <strong>${esc((row.startedAt || '').slice(0, 10))}</strong>
-          <span class="sx-hist-meta">${row.minutes || 0} min · ${esc(row.mode || 'focus')}${
+          <span class="sx-hist-meta">${row.elapsedMinutes || row.minutes || 0} min · ${esc(row.mode || 'focus')}${
             row.rating ? ` · ${row.rating}★` : ''
           }</span>
           <p class="sx-hist-summary">${esc(row.summary || 'No summary saved.')}</p>
@@ -1817,7 +1852,7 @@
           list.innerHTML = (found.sessions || [])
             .map(
               (row) => `<li class="sx-hist-row"><div><strong>${esc((row.startedAt || '').slice(0, 10))}</strong>
-                <span class="sx-hist-meta">${row.minutes || 0} min · ${esc(row.mode || 'focus')}</span>
+                <span class="sx-hist-meta">${row.elapsedMinutes || row.minutes || 0} min · ${esc(row.mode || 'focus')}</span>
                 <p class="sx-hist-summary">${esc(row.summary || 'No summary saved.')}</p></div></li>`
             )
             .join('') || '<li class="sx-modal-note">Nothing matches that yet.</li>';
@@ -2120,13 +2155,22 @@
   async function boot() {
     try {
       // ?session=<id> opens exactly that session, so the dashboard can resume any
-      // one of them rather than always starting the newest.
+      // one of them rather than always starting the newest. It asks the resume
+      // endpoint, not /start: anything that was not active used to fall through to
+      // a brand new plan from the default track, which is why "resume" landed on
+      // an unrelated unit with none of the previous cards.
       if (requestedSession) {
-        const existing = await api(`/api/session/${encodeURIComponent(requestedSession)}`);
-        if (existing && existing.session && existing.session.status === 'active') {
-          applyState(existing);
-          initVisual();
-          return;
+        try {
+          const existing = await api(`/api/session/${encodeURIComponent(requestedSession)}/resume`, {
+            minutes: requestedMinutes
+          });
+          if (existing && existing.session) {
+            applyState(existing);
+            initVisual();
+            return;
+          }
+        } catch (_) {
+          // Gone, or not this learner's: fall through and start a fresh session.
         }
       }
       const body = { minutes: requestedMinutes };
@@ -2205,6 +2249,8 @@
       });
     }
     el('sx-end-btn').addEventListener('click', () => finish('quit'));
+    const summaryContinue = el('sx-summary-continue');
+    if (summaryContinue) summaryContinue.addEventListener('click', () => keepLearning(10));
 
     const mapToggle = el('sx-map-toggle');
     mapToggle.addEventListener('click', () => {
