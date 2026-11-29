@@ -4527,3 +4527,49 @@ from the site.
 **Not testable without credentials**: `/api/courses`, `/api/question-bank/search` (both 401
 anonymously), answer-key leakage, teacher-approval gate, reset-code strength. Re-run those after
 deploy with a throwaway teacher/student account.
+
+---
+
+## 🚀 DEPLOYED: hardening live, and the detour it forced (2026-11-29)
+
+**Status**: COMPLETE — `master` at `2d51706`, `gh-pages` mirror refreshed, Render redeployed
+(uptime reset observed), 34 live checks pass with **no HIGH/CRIT** left.
+
+**Commits**
+- `ad342d1` — the whole hardening pass plus everything it depended on: `rate-limit-store.js`,
+  the CORS allow-list, cookie-only sessions, reset-code and teacher gates, the boot secret
+  guard, the credential scrub across 41 docs and 8 scripts, `.gitignore` env patterns, and the
+  SEO tree scan (`scripts/check-secrets.mjs`). `docs/` was resynced so Pages serves the same
+  frontend (it differed from `veelearn-frontend/` by exactly those 12 files).
+- `2d51706` — the rate-limit counter fix below.
+
+**The deploy would have broken logged-in users, so the gates were rewritten first.** Login no
+longer returns a token, but six places still decided "are you signed in?" by reading
+`localStorage.getItem('token')`, and each said *please log in* to a signed-in visitor:
+`session/session-app.js` also **redirected the session page to `index.html`** (the core free
+tutor), the outline editor refused to load the map, the scratch studio refused to save/publish,
+course likes refused, and the marketplace refused reviews, forks and deletes. All six now ask
+`/api/users/me` with `credentials: 'include'` — or let the API answer 401 — and the token header
+is dropped where the cookie is the credential.
+
+**A security control was silently off in the first deploy.** `db.js` answers *every* write with
+`{ affectedRows, insertId, rows }`, so a caller reading `rows[0]` from `INSERT … RETURNING` got
+`undefined`. The Postgres rate-limit store turned that into `NaN` hits, and `NaN > limit` is
+false, so **every shared limit allowed everything**; the login lockout compared `0` against 8 and
+never locked. The live probe caught it: 12 rapid bad logins, no 429. Both call sites now read
+`.rows` (`rate-limit-store.js`, `recordLoginFailure`), and the same probe 429s on the third
+attempt. Any future `RETURNING` caller must do the same.
+
+**Live state after the deploy**: hostile and lookalike origins refused, real origin allowed;
+`/script.js` stores no token and wraps `fetch` with credentials; malformed JSON 400; anonymous
+`/api/users/me` 401 without a stack; `/.env*`, `/.git/config`, `AGENTS.md`, `package.json`,
+`node_modules/` all 404; login throttled.
+
+**Still open (not code bugs in the API)**
+- `veelearn.org` sends no CSP, `X-Frame-Options` or `X-Content-Type-Options` — GitHub Pages will
+  not emit response headers. Needs a header-capable layer (e.g. Cloudflare) in front of Pages.
+- `/api/simulators` still returns `creator_email` on public rows. Dropping it makes the
+  marketplace cards read "By Unknown" unless they switch to a `creator_name`, so that is a
+  product decision, not a one-line fix.
+- The audit's reset probe sends 4 requests, below the 5/15 min cap, so its "reset unthrottled"
+  finding is a probe artifact; `/api/forgot-password` does carry `authLimiter` on the shared store.
