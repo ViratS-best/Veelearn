@@ -4,6 +4,15 @@
 
 ---
 
+### ✅ AI-CREDITS BANNER AND SERVER WARNING REMOVED, SCHOOL-ONLY REGISTER NOTE
+
+**Status**: COMPLETE (static-site change; checked in a local `docs` server at `index.html?auth=register` and on the login panel; `docs/` and `veelearn-frontend/` identical; not pushed, so Pages and Render still serve the old pages)
+
+- **The banner is gone.** `ai-credit-notice.js` was deleted from both trees and its `<script>` include removed from all 202 pages that loaded it (101 in each tree, blog/guides/studio pages included). Nothing else referenced the file, and its injected `--vee-ai-notice-height` / `body.vee-ai-fixed-app` rules were self-contained, so pages fall back to their own layout. The "Veelearn has run out of AI credits" copy, free-model line and donate CTA no longer render.
+- **The free-server warning is gone from the auth section.** The amber `⚠️ WARNING` block ("Running on free servers that auto shut every 15 minutes…") was removed from `index.html` in both trees and from the legacy `veelearn-react/public/vanilla/index.html`. The auth section now runs "Welcome to Veelearn" straight into the login form (61 px heading gap preserved). The unrelated "Long Animations" warning in the animation-preferences modal is untouched.
+- **School-only note above the role links.** Under "Register as:" and above 🏫 School Admin / 👨‍🏫 Teacher / 🎓 Student / 👨‍👩‍👧 Parent: "Only register for these if your school has told you to." (the request's "said you to" corrected to "told you to"), muted at 13.6 px on the white card (≈4.8:1 contrast).
+- **Checks**: no `ai-credit-notice` reference and no "free servers" / "15 minutes" copy remain in either tree; the HTML diff is 6 added / 220 deleted lines (the 202 includes + the 6-line warning in three copies + the note); the two `index.html` copies are byte-identical; the browser check shows the note between the heading and the four links, no banner node, and no warning in the login panel. No CSS or JS changed, so no version bumps.
+
 ### ✅ RESUMING A SESSION KEEPS THE PLAN, THE CARDS AND A LIVE CLOCK
 
 **Status**: COMPLETE (offline-verified: `test-ai-session.js` 284 · `test-session-core.js` 73 · `test-phase45.js` 91 green; `docs/` synced; **not pushed**, so Render is still running the old API)
