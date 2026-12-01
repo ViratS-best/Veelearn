@@ -1,0 +1,583 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Calculus Derivatives Worksheet: 20 Problems With Answers</title>
+  <meta name="description" content="A calculus derivatives worksheet with 20 problems in five sets, a full answer key, four worked examples and the mistakes that cost the most marks." />
+  <meta name="robots" content="index, follow" />
+  <link rel="canonical" href="https://veelearn.org/blog/calculus-derivatives-worksheet.html" />
+  <link rel="icon" type="image/png" href="/VEELEARN.png" />
+  <meta name="theme-color" content="#6254f5" />
+  <meta property="og:type" content="article" />
+  <meta property="og:url" content="https://veelearn.org/blog/calculus-derivatives-worksheet.html" />
+  <meta property="og:title" content="Calculus Derivatives Worksheet: 20 Problems With Answers" />
+  <meta property="og:description" content="Twenty derivatives problems in five sets — rewriting, product, quotient, chain, mixed — with a full answer key, four worked examples and the traps to avoid." />
+  <meta property="og:image" content="https://veelearn.org/assets/og-image.png" />
+  <meta property="og:site_name" content="Veelearn" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="Calculus Derivatives Worksheet: 20 Problems With Answers" />
+  <meta name="twitter:description" content="A printable derivatives worksheet: 20 problems across five sets, every answer named with its rule, plus four fully worked examples." />
+  <meta name="twitter:image" content="https://veelearn.org/assets/og-image.png" />
+  <link rel="stylesheet" href="../compare.css" />
+  <style>
+    .sheet p, .sheet ul, .sheet ol { max-width: 820px; }
+    .sheet h3 { margin: 26px 0 8px; color: var(--ink); font-size: 1.1rem; line-height: 1.3; }
+    .sheet ul, .sheet ol { padding-left: 24px; }
+    .sheet li { margin: 6px 0; }
+    .sheet code {
+      background: var(--soft);
+      border: 1px solid #e2daff;
+      border-radius: 6px;
+      padding: 1px 6px;
+      font-family: "Cascadia Mono", Consolas, "SF Mono", Menlo, monospace;
+      font-size: 0.92em;
+      color: #3b2f7a;
+    }
+    .sheet pre {
+      background: #241a5c;
+      color: #ece7ff;
+      border-radius: 14px;
+      padding: 16px 18px;
+      overflow-x: auto;
+      font-size: 0.92rem;
+      line-height: 1.7;
+      max-width: 820px;
+    }
+    .sheet pre code { background: none; border: 0; color: inherit; padding: 0; }
+    .problems { max-width: 820px; padding-left: 26px; }
+    .problems li { margin: 12px 0; }
+    .problems li code { font-size: 0.95em; }
+    .steps { max-width: 820px; padding-left: 26px; }
+    .steps li { margin: 8px 0; }
+  </style>
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "WebPage",
+    "name": "Calculus Derivatives Worksheet: 20 Problems With Answers",
+    "url": "https://veelearn.org/blog/calculus-derivatives-worksheet.html",
+    "description": "A calculus derivatives worksheet of 20 original problems arranged in five sets — rewriting, product and quotient, chain rule, transcendental functions, and mixed exam-style questions — with a complete answer key, four fully worked examples, self-marking guidance and the mistakes that cost the most marks.",
+    "isPartOf": { "@type": "WebSite", "name": "Veelearn", "url": "https://veelearn.org/" },
+    "publisher": { "@type": "EducationalOrganization", "name": "Veelearn", "url": "https://veelearn.org/" },
+    "datePublished": "2026-12-01",
+    "dateModified": "2026-12-01"
+  }
+  </script>
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "BreadcrumbList",
+    "itemListElement": [
+      { "@type": "ListItem", "position": 1, "name": "Home", "item": "https://veelearn.org/" },
+      { "@type": "ListItem", "position": 2, "name": "Blog", "item": "https://veelearn.org/blog.html" },
+      { "@type": "ListItem", "position": 3, "name": "Calculus Derivatives Worksheet", "item": "https://veelearn.org/blog/calculus-derivatives-worksheet.html" }
+    ]
+  }
+  </script>
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "FAQPage",
+    "mainEntity": [
+      {
+        "@type": "Question",
+        "name": "How many problems should a derivatives worksheet have?",
+        "acceptedAnswer": { "@type": "Answer", "text": "Twenty is enough for one sitting if they are arranged by decision rather than at random. Four problems that all need the power rule train one habit; four that all need the chain rule train another. Twenty mixed problems in a row train nothing but fatigue, because you never repeat the same choice twice while it is still fresh. Use five sets of four, mark each set before starting the next, and repeat the whole sheet a week later with the answers covered." }
+      },
+      {
+        "@type": "Question",
+        "name": "Should I rewrite roots and fractions as powers before differentiating?",
+        "acceptedAnswer": { "@type": "Answer", "text": "Yes, almost always. A square root is a power of one half and a reciprocal is a power of minus one, so writing x to the half and x to the minus one turns an unfamiliar expression into a single application of the power rule. The same rewrite catches expressions like a polynomial divided by x: split it into separate powers first and you avoid the quotient rule entirely. Rewriting costs five seconds and removes most of the chances to misplace a sign." }
+      },
+      {
+        "@type": "Question",
+        "name": "How do I check a derivative without the answer key?",
+        "acceptedAnswer": { "@type": "Answer", "text": "Three checks catch nearly everything. First, test one point numerically: pick a simple x, estimate the slope of the original function from a small step, and compare it with your formula evaluated there. Second, check the shape: a cubic must differentiate to a quadratic, and a product rule answer must have two terms, never one. Third, sanity-check the sign: if the original curve is falling at that point, the derivative must be negative. Any disagreement means the algebra is wrong, not the check." }
+      },
+      {
+        "@type": "Question",
+        "name": "Why does the chain rule lose the most marks?",
+        "acceptedAnswer": { "@type": "Answer", "text": "Because it is the only rule that charges you for something outside the expression you are looking at. After differentiating the outside you are holding a correct-looking answer, and the missing inner derivative is invisible: five times the fourth power looks finished even when the three from the inside has not been multiplied in. The fix is mechanical rather than clever — always write the inside function, write its derivative underneath it, then multiply at the end instead of trying to do both in one step." }
+      },
+      {
+        "@type": "Question",
+        "name": "Is this worksheet enough for AP Calculus AB or a first college course?",
+        "acceptedAnswer": { "@type": "Answer", "text": "It covers the differentiation skills those courses test — power, product, quotient, chain, trigonometric, exponential and logarithmic rules, plus second derivatives and tangent lines — but it is one sheet, not a course. Use it as a diagnostic: if you can do all twenty problems with the key covered and no rule sheet open, differentiation is not where your marks are going. If four or five collapse, the sets you failed tell you exactly which rule to drill next." }
+      }
+    ]
+  }
+  </script>
+</head>
+<body>
+  <header class="site-head">
+    <div class="wrap">
+      <a class="brand" href="../index.html"><img src="/VEELEARN.png" alt="Veelearn logo" width="32" height="32" />Veelearn</a>
+      <nav class="nav" aria-label="Main">
+        <a href="../math.html">Math</a>
+        <a href="../physics.html">Physics</a>
+        <a href="../chemistry.html">Chemistry</a>
+        <a href="../compare.html">Compare</a>
+        <a href="../blog.html">Blog</a>
+      </nav>
+      <span class="head-cta"><a class="btn btn-primary btn-sm" href="/index.html?auth=register&amp;from=blog-calculus-derivatives-worksheet-nav">Practise derivatives free</a></span>
+    </div>
+  </header>
+
+  <main>
+    <section class="hero">
+      <div class="wrap sheet">
+        <span class="kicker">Calculus · Practice worksheet</span>
+        <h1>Calculus derivatives worksheet: <span class="hl">20 problems, five sets, one answer key</span></h1>
+        <p class="lede">Reading the rules does not make derivatives automatic; taking them does. This worksheet gives you twenty problems in the order a first calculus course actually tests them — rewriting first, then product and quotient, then the chain rule, then the transcendental functions, then the mixed questions that decide exam marks. Every answer is given, every answer names the rule it needs, and four of the problems are solved step by step so you can see the standard your working should meet.</p>
+        <div class="hero-cta">
+          <a class="btn btn-primary btn-lg" href="/index.html?auth=register&amp;from=blog-calculus-derivatives-worksheet-hero">Practise derivatives free</a>
+          <a class="btn btn-ghost btn-lg" href="#problems">Jump to the problems</a>
+        </div>
+        <ul class="trust">
+          <li>100% free, including the tutor</li>
+          <li>Nonprofit</li>
+          <li>Fiscally sponsored by Hack Club</li>
+        </ul>
+      </div>
+    </section>
+
+    <section class="section">
+      <div class="wrap sheet">
+        <div class="section-head">
+          <h2>The short answer</h2>
+          <p>Three things separate a worksheet that teaches from a page of random exercises.</p>
+        </div>
+        <div class="grid-3">
+          <div class="card">
+            <div class="icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v16H6.5A2.5 2.5 0 0 0 4 21.5z"/><path d="M4 21.5V5.5"/></svg></div>
+            <h3>Grouped by decision</h3>
+            <p>Four problems that all need the chain rule train one habit. Twenty mixed problems in a row train fatigue. Each set here isolates the choice it is testing, so a mistake points at a rule rather than at bad luck.</p>
+          </div>
+          <div class="card">
+            <div class="icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 4H5v16h4M15 4h4v16h-4"/><path d="M9 12h6"/></svg></div>
+            <h3>Rewriting before rules</h3>
+            <p>Roots, reciprocals and a polynomial over a single <code>x</code> are not new rules to memorise. They are powers you have not rewritten yet. The first set exists because this one habit prevents more errors than any amount of practice with the quotient rule.</p>
+          </div>
+          <div class="card">
+            <div class="icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 18 9 11l4 4 7-9"/><path d="M16 6h4v4"/><path d="M3 3v18h18"/></svg></div>
+            <h3>Answers that explain</h3>
+            <p>A key that says only <code>15(3x + 1)⁴</code> teaches nothing when you wrote <code>5(3x + 1)⁴</code>. Every answer here names the rule and, where the mistake is predictable, says which step usually goes missing.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section">
+      <div class="wrap sheet">
+        <div class="section-head">
+          <h2>What this worksheet is for</h2>
+          <p>A reference sheet shortens the search. A worksheet builds the reflex.</p>
+        </div>
+        <p>There is a specific moment in a calculus exam when the rules stop helping: you have read the question, you know the answer is one differentiation away, and the only question left is whether your hands know the rule well enough to do it without thinking. That is the moment this sheet is built for. Nothing here is conceptually new — every problem uses a rule you have already met — and that is exactly the point. The difficulty is in recognising which rule applies within the first few seconds, because under time pressure you do not get to derive the rule from scratch.</p>
+        <p>Twenty problems is a deliberate number. It is small enough to finish in one sitting without the quality collapsing, and large enough that no single rule appears only once. Used well, the sheet gets written on twice: once with the rule table open beside you, and once a week later with everything covered. The gap between those two attempts is the most honest measurement of what you actually know, and it is far more informative than a score out of twenty.</p>
+        <p>Every problem is original, written to the shape and difficulty of a first calculus course. Nothing is copied from a released exam, and you will not find these expressions on a published answer key somewhere else — which matters, because a worksheet you can search for is a worksheet you will search for. The last set in particular is written the way exam questions are written: the structural clue is deliberately not obvious, and the first step is deciding what kind of expression you are looking at.</p>
+        <h3>Before you start: what you need open</h3>
+        <p>Nothing, if you want the honest attempt. If this is your first pass, keep one page beside you with the power rule, the product rule, the quotient rule and the chain rule, plus the six trigonometric derivatives and the derivatives of <code>eˣ</code> and <code>ln x</code>. Those ten facts are the entire toolkit for the twenty problems below. If you want the fuller reference — inverse trigonometric derivatives, the limit definition and a table for choosing a rule in ten seconds — the <a href="../blog/calculus-derivatives-cheat-sheet.html">calculus derivatives cheat sheet</a> covers it in one page.</p>
+        <h3>How long it should take</h3>
+        <p>An experienced student finishes in about twenty-five minutes; a first pass with the rules open takes forty. If you are past an hour, stop marking and switch to reading the worked examples instead — grinding out problems while a rule is missing reinforces the wrong pattern. Forty minutes of accurate work followed by ten minutes of marking beats ninety minutes of guessing, and the marking is where most of the learning actually happens.</p>
+      </div>
+    </section>
+
+    <section class="section">
+      <div class="wrap sheet">
+        <div class="section-head">
+          <h2>The five sets at a glance</h2>
+          <p>Each set has four problems and one decision to practise.</p>
+        </div>
+        <div class="table-card">
+          <div class="table-scroll">
+            <table class="cmp">
+              <thead>
+                <tr>
+                  <th scope="col">Set</th>
+                  <th scope="col" class="us">The decision it trains</th>
+                  <th scope="col">What it looks like when it goes wrong</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td>Set A</td>
+                  <td class="us">Rewrite roots, reciprocals and divided polynomials as powers</td>
+                  <td>A quotient rule applied to something that was never a quotient, and a sign lost on the way.</td>
+                </tr>
+                <tr>
+                  <td>Set B</td>
+                  <td class="us">Two things multiplied, or one divided by another</td>
+                  <td>A single-term answer, because the product rule was treated as <code>f'g'</code>.</td>
+                </tr>
+                <tr>
+                  <td>Set C</td>
+                  <td class="us">Something inside something else</td>
+                  <td>A correct outside derivative with the inner factor missing entirely.</td>
+                </tr>
+                <tr>
+                  <td>Set D</td>
+                  <td class="us">Trigonometric, exponential and logarithmic facts</td>
+                  <td>A sign dropped from the derivative of <code>cos x</code>, or a missing <code>ln a</code>.</td>
+                </tr>
+                <tr>
+                  <td>Set E</td>
+                  <td class="us">Two rules in one problem, and questions built on the answer</td>
+                  <td>Four-term tangles, or a tangent line built from the wrong point.</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+        <p class="callout"><strong>If you have only ten minutes:</strong> do Set C and Set E. The chain rule and the mixed set are where almost every lost mark lives, and the first two sets are largely reassurance. Then come back to Set A on a day when you have more time, because rewriting is the habit that makes everything after it faster.</p>
+      </div>
+    </section>
+
+    <section class="section" id="problems">
+      <div class="wrap sheet">
+        <div class="section-head">
+          <h2>Set A — rewrite before you differentiate</h2>
+          <p>Four expressions that are easier than they look once the shape changes.</p>
+        </div>
+        <p>Differentiate each of the following with respect to <code>x</code>. There is no need to simplify beyond a tidy answer, but every root and every reciprocal should be rewritten as a power before you start. Problems 2, 3 and 4 are all one rule in disguise; if you reach for the quotient rule on any of them, go back and read the expression again.</p>
+        <ol class="problems">
+          <li><code>f(x) = 5x³ − 2x² + 7x − 4</code></li>
+          <li><code>y = 1/x²</code></li>
+          <li><code>y = √x + 3/x</code></li>
+          <li><code>g(x) = (2x³ − 5)/x</code></li>
+        </ol>
+        <p>The trap in problem 1 is the constant: <code>−4</code> differentiates to <code>0</code>, not to <code>−4</code> and not to <code>−1</code>. In problem 4, dividing a three-term numerator by a single term is a rewrite, not a quotient rule, and doing it the long way costs a minute and usually a sign.</p>
+      </div>
+    </section>
+
+    <section class="section">
+      <div class="wrap sheet">
+        <div class="section-head">
+          <h2>Set B — product and quotient</h2>
+          <p>Name the two parts before you differentiate either of them.</p>
+        </div>
+        <p>These four need the product rule or the quotient rule once. Write down what <code>f</code> and <code>g</code> are, then their derivatives, then assemble — the assembly is the easy part and should never be where the mark goes. Problem 6 can also be expanded first and differentiated term by term, which is a useful check on your product rule rather than a shortcut.</p>
+        <ol class="problems">
+          <li><code>f(x) = x² sin x</code></li>
+          <li><code>f(x) = (x² + 1)(x − 3)</code></li>
+          <li><code>f(x) = (x² + 1)/(x − 2)</code></li>
+          <li><code>f(x) = x eˣ</code></li>
+        </ol>
+        <p>Watch the quotient rule's order in problem 7: it is <code>f'g − fg'</code> over <code>g²</code>, and reversing the numerator flips the sign of the whole answer. Watch the product rule in problems 5, 6 and 8 for the other classic error — an answer with one term instead of two.</p>
+      </div>
+    </section>
+
+    <section class="section">
+      <div class="wrap sheet">
+        <div class="section-head">
+          <h2>Set C — the chain rule</h2>
+          <p>Four problems, one question repeated: what is inside, and what is its derivative?</p>
+        </div>
+        <p>For each of these, say the inside function out loud before you differentiate. Then do the outside completely, leaving the inside untouched, and only afterwards multiply by the derivative of the inside. Problem 10 is a square root, so rewrite it as a power of one half first — the chain rule is the same either way, but the power form makes the missing factor obvious.</p>
+        <ol class="problems">
+          <li><code>y = (3x + 1)⁵</code></li>
+          <li><code>y = √(4x + 9)</code></li>
+          <li><code>y = sin(x²)</code></li>
+          <li><code>y = e^(3x²)</code></li>
+        </ol>
+        <p>Problem 11 is the one students most often get wrong: <code>sin(x²)</code> is not <code>sin x</code> squared. The x appears inside the sine, so the derivative is a cosine times the derivative of the inside, which is <code>2x</code>. Problem 12 has the same structure with a quadratic exponent, and the exponent's derivative supplies the <code>6x</code>.</p>
+      </div>
+    </section>
+
+    <section class="section">
+      <div class="wrap sheet">
+        <div class="section-head">
+          <h2>Set D — trigonometric, exponential and logarithmic</h2>
+          <p>Four short facts, applied where the surrounding algebra does the work.</p>
+        </div>
+        <p>None of these needs a new technique; they need the standard derivatives written down correctly. Problems 15 and 16 are product rules built on facts from the list, which is exactly how exam questions combine two topics without announcing it.</p>
+        <ol class="problems">
+          <li><code>y = tan x</code></li>
+          <li><code>y = ln(5x)</code></li>
+          <li><code>y = x² ln x</code></li>
+          <li><code>y = eˣ cos x</code></li>
+        </ol>
+        <p>Problem 13 should be answered as <code>sec²x</code>, and it can be re-derived from <code>sin x / cos x</code> in two lines if you ever doubt the sign. Problem 14 has a satisfying answer: <code>ln(5x)</code> is <code>ln 5 + ln x</code>, so the constant contributes nothing and the derivative is simply <code>1/x</code>. If you wrote <code>1/(5x)</code>, the chain rule was half-applied and the five was never cancelled.</p>
+      </div>
+    </section>
+
+    <section class="section">
+      <div class="wrap sheet">
+        <div class="section-head">
+          <h2>Set E — mixed, and questions built on the derivative</h2>
+          <p>The last four look like exam questions because they are written like exam questions.</p>
+        </div>
+        <p>Two rules in one expression, and two problems where the derivative is only the first half of the answer. Expect these to take twice as long as anything in Set A. That is normal: the difficulty is not arithmetic, it is keeping track of which rule is currently being applied.</p>
+        <ol class="problems">
+          <li><code>y = x²(2x + 1)³</code></li>
+          <li><code>y = ln(sin x)</code></li>
+          <li><code>f(x) = x³ − 3x</code>. Find <code>f''(x)</code>, the second derivative.</li>
+          <li>Find the equation of the tangent line to <code>y = x² + 1</code> at <code>x = 1</code>.</li>
+        </ol>
+        <p>Problem 17 is a product whose second factor needs the chain rule; factor out the common <code>(2x + 1)²</code> at the end and the answer collapses from four terms to a clean product. Problem 19 asks a separate question: differentiate once, then differentiate the result. Problem 20 has three steps, and the third one — substituting into point-slope form — is the one people skip when they are moving quickly.</p>
+      </div>
+    </section>
+
+    <section class="section">
+      <div class="wrap sheet">
+        <div class="section-head">
+          <h2>The answer key</h2>
+          <p>Mark one set at a time. Do not read further than the set you have just finished.</p>
+        </div>
+        <div class="table-card">
+          <div class="table-scroll">
+            <table class="cmp">
+              <thead>
+                <tr>
+                  <th scope="col">#</th>
+                  <th scope="col" class="us">Answer</th>
+                  <th scope="col">Rule it needs</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr><td>1</td><td class="us"><code>f'(x) = 15x² − 4x + 7</code></td><td>Power rule term by term; the constant differentiates to zero.</td></tr>
+                <tr><td>2</td><td class="us"><code>y' = −2/x³</code></td><td>Rewrite as <code>x⁻²</code>, then the power rule.</td></tr>
+                <tr><td>3</td><td class="us"><code>y' = 1/(2√x) − 3/x²</code></td><td>Rewrite <code>√x</code> as <code>x^(1/2)</code> and <code>3/x</code> as <code>3x⁻¹</code>.</td></tr>
+                <tr><td>4</td><td class="us"><code>g'(x) = 4x + 5/x²</code></td><td>Split into <code>2x² − 5x⁻¹</code>; no quotient rule needed.</td></tr>
+                <tr><td>5</td><td class="us"><code>f'(x) = 2x sin x + x² cos x</code></td><td>Product rule, two terms.</td></tr>
+                <tr><td>6</td><td class="us"><code>f'(x) = 3x² − 6x + 1</code></td><td>Product rule, or expand first and check.</td></tr>
+                <tr><td>7</td><td class="us"><code>f'(x) = (x² − 4x − 1)/(x − 2)²</code></td><td>Quotient rule, then simplify the numerator.</td></tr>
+                <tr><td>8</td><td class="us"><code>f'(x) = eˣ(x + 1)</code></td><td>Product rule with <code>eˣ</code> as one factor.</td></tr>
+                <tr><td>9</td><td class="us"><code>y' = 15(3x + 1)⁴</code></td><td>Chain rule; the inner derivative is 3.</td></tr>
+                <tr><td>10</td><td class="us"><code>y' = 2/√(4x + 9)</code></td><td>Chain rule on a power of one half.</td></tr>
+                <tr><td>11</td><td class="us"><code>y' = 2x cos(x²)</code></td><td>Chain rule; the inner derivative is <code>2x</code>.</td></tr>
+                <tr><td>12</td><td class="us"><code>y' = 6x e^(3x²)</code></td><td>Chain rule; the inner derivative is <code>6x</code>.</td></tr>
+                <tr><td>13</td><td class="us"><code>y' = sec²x</code></td><td>Standard trigonometric derivative.</td></tr>
+                <tr><td>14</td><td class="us"><code>y' = 1/x</code></td><td>Chain rule, then cancel the five.</td></tr>
+                <tr><td>15</td><td class="us"><code>y' = 2x ln x + x</code></td><td>Product rule with <code>ln x</code> as one factor.</td></tr>
+                <tr><td>16</td><td class="us"><code>y' = eˣ(cos x − sin x)</code></td><td>Product rule plus the derivative of <code>cos x</code>.</td></tr>
+                <tr><td>17</td><td class="us"><code>y' = 2x(2x + 1)²(5x + 1)</code></td><td>Product rule then chain rule, factored.</td></tr>
+                <tr><td>18</td><td class="us"><code>y' = cot x</code></td><td>Chain rule: <code>cos x / sin x</code>.</td></tr>
+                <tr><td>19</td><td class="us"><code>f''(x) = 6x</code></td><td>Differentiate twice.</td></tr>
+                <tr><td>20</td><td class="us"><code>y = 2x</code></td><td>Slope at <code>x = 1</code> is 2; the point is <code>(1, 2)</code>.</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+        <div class="hero-cta" style="margin-top:22px;">
+          <a class="btn btn-primary" href="/index.html?auth=register&amp;from=blog-calculus-derivatives-worksheet-table">Get instant feedback on a new card</a>
+          <a class="btn btn-ghost" href="../blog/how-to-solve-calculus-problems.html">The calculus problem-solving guide →</a>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="worked">
+      <div class="wrap sheet">
+        <div class="section-head">
+          <h2>Four worked examples, step by step</h2>
+          <p>The same problems as above, written out at the length your own working should be.</p>
+        </div>
+        <h3>1. A product with a chain inside: <code>y = x²(2x + 1)³</code></h3>
+        <p>This is problem 17, and it is the one worth copying the format of. Name the parts first: <code>f = x²</code>, so <code>f' = 2x</code>; and <code>g = (2x + 1)³</code>, which needs the chain rule on its own. The inside is <code>2x + 1</code> with derivative <code>2</code>, so <code>g' = 3(2x + 1)² · 2 = 6(2x + 1)²</code>. Now assemble the product rule, <code>f'g + fg'</code>:</p>
+        <pre><code>y' = 2x · (2x + 1)³ + x² · 6(2x + 1)²</code></pre>
+        <p>That is already correct and would earn the marks. Factoring makes it usable, and examiners set these questions because the factored form shows whether you noticed the common bracket. Both terms share <code>2x(2x + 1)²</code>:</p>
+        <pre><code>y' = 2x(2x + 1)² · [ (2x + 1) + 3x ]
+   = 2x(2x + 1)² (5x + 1)</code></pre>
+        <p>The bracket comes from dividing the first term by the common factor, leaving <code>(2x + 1)</code>, and the second term, leaving <code>3x</code>. Four terms collapsed to three factors, and the places where the derivative is zero are now visible: <code>x = 0</code>, <code>x = −1/2</code> and <code>x = −1/5</code>.</p>
+
+        <h3>2. A quotient where the numerator needs work: <code>f(x) = (x² + 1)/(x − 2)</code></h3>
+        <p>Problem 7. With <code>f = x² + 1</code>, <code>f' = 2x</code>, and <code>g = x − 2</code>, <code>g' = 1</code>, the quotient rule gives:</p>
+        <pre><code>f'(x) = [ 2x(x − 2) − (x² + 1) · 1 ] / (x − 2)²</code></pre>
+        <p>Expand the first product: <code>2x² − 4x</code>. Subtract the second term, remembering that the minus sign distributes over both parts of <code>x² + 1</code>: <code>2x² − 4x − x² − 1 = x² − 4x − 1</code>. So:</p>
+        <pre><code>f'(x) = (x² − 4x − 1) / (x − 2)²</code></pre>
+        <p>Leave the denominator factored. If you expand it to <code>x² − 4x + 4</code>, the one fact the denominator was telling you — that the derivative does not exist at <code>x = 2</code> — becomes invisible. The numerator does not factor over the integers, and that is fine; not every answer simplifies.</p>
+
+        <h3>3. Quotient and chain together: <code>y = cos(2x) / x</code></h3>
+        <p>Not in the sets, because it combines two of them. Here <code>f = cos(2x)</code> and <code>g = x</code>. The top needs the chain rule: the inside is <code>2x</code> with derivative <code>2</code>, and the derivative of cosine is minus sine, so <code>f' = −2 sin(2x)</code>. With <code>g' = 1</code>, the quotient rule gives:</p>
+        <pre><code>y' = [ −2 sin(2x) · x − cos(2x) · 1 ] / x²
+   = −( 2x sin(2x) + cos(2x) ) / x²</code></pre>
+        <p>Two things went right here that usually go wrong. The minus sign from <code>cos</code> was applied to the whole top term rather than just the sine, and the <code>2</code> from inside the cosine was not dropped. Both are visible only if you write the two parts separately before assembling, which is why the instruction to name <code>f</code> and <code>g</code> first is not a formality.</p>
+
+        <h3>4. A tangent line, end to end: <code>y = √x</code> at <code>x = 4</code></h3>
+        <p>Problem 20 asks for the same three steps with different numbers. Rewrite <code>√x</code> as <code>x^(1/2)</code>, then differentiate: <code>y' = (1/2)x^(−1/2) = 1/(2√x)</code>. Evaluate at <code>x = 4</code> to get the slope, <code>1/(2 · 2) = 1/4</code>. Find the point on the curve: <code>y = √4 = 2</code>, so the point is <code>(4, 2)</code>. Then point-slope form:</p>
+        <pre><code>y − 2 = (1/4)(x − 4)
+y = x/4 − 1 + 2
+y = x/4 + 1</code></pre>
+        <p>Substituting <code>x = 4</code> back into the line gives <code>y = 2</code>, which matches the point, and substituting <code>x = 8</code> gives <code>3</code> while the curve gives about <code>2.83</code> — the line sits slightly above a concave-down curve, exactly as it should. That two-point check takes ten seconds and catches most slope errors.</p>
+      </div>
+    </section>
+
+    <section class="section">
+      <div class="wrap sheet">
+        <div class="section-head">
+          <h2>What your error is telling you</h2>
+          <p>Marking is only useful if a wrong answer changes what you do next.</p>
+        </div>
+        <div class="table-card">
+          <div class="table-scroll">
+            <table class="cmp">
+              <thead>
+                <tr>
+                  <th scope="col">What you wrote</th>
+                  <th scope="col" class="us">What it means</th>
+                  <th scope="col">The drill</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td><code>5(3x + 1)⁴</code> instead of <code>15(3x + 1)⁴</code></td>
+                  <td class="us">The inner derivative was never multiplied in.</td>
+                  <td>Five more chain problems, writing the inside and its derivative on separate lines first.</td>
+                </tr>
+                <tr>
+                  <td><code>2x cos x</code> instead of two terms</td>
+                  <td class="us">The product rule collapsed to <code>f'g'</code>.</td>
+                  <td>Do five products, and count the terms before simplifying — there are always two.</td>
+                </tr>
+                <tr>
+                  <td>An answer with the wrong overall sign</td>
+                  <td class="us">The quotient rule's numerator was reversed, or a minus was dropped from <code>cos</code>.</td>
+                  <td>Re-derive the quotient rule once from the product rule, then redo three quotients slowly.</td>
+                </tr>
+                <tr>
+                  <td><code>−4</code> instead of <code>0</code> for a constant</td>
+                  <td class="us">The constant was treated as a term with an invisible <code>x⁰</code> that was differentiated to <code>x⁻¹</code>.</td>
+                  <td>Ten polynomial differentiations, saying "constant, so zero" out loud each time.</td>
+                </tr>
+                <tr>
+                  <td><code>1/(5x)</code> for the derivative of <code>ln(5x)</code></td>
+                  <td class="us">The chain rule was applied but the factor was never cancelled.</td>
+                  <td>Three log problems, simplifying fully before writing the answer down.</td>
+                </tr>
+                <tr>
+                  <td>A tangent line through the wrong point</td>
+                  <td class="us">The slope was found but <code>y</code> at that <code>x</code> was never evaluated.</td>
+                  <td>Four tangent-line questions, always writing the point before the line.</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+        <p class="callout"><strong>Our take:</strong> a worksheet is a diagnostic, not a grade. Eighteen out of twenty with the same mistake twice is worth less than fifteen out of twenty where the five misses are five different causes, because only the second tells you where to spend the next hour. Mark by cause, not by count.</p>
+      </div>
+    </section>
+
+    <section class="section">
+      <div class="wrap sheet">
+        <div class="section-head">
+          <h2>The mistakes that cost the most, and the habits that prevent them</h2>
+          <p>Six errors account for almost every lost derivative mark.</p>
+        </div>
+        <div class="split">
+          <div class="panel fair">
+            <h3>The mistakes</h3>
+            <ul>
+              <li>Dropping the inner derivative in a chain-rule problem.</li>
+              <li>Writing <code>(fg)' = f'g'</code> and losing a term.</li>
+              <li>Reversing the quotient rule's numerator and flipping the sign.</li>
+              <li>Turning a constant into itself instead of zero.</li>
+              <li>Losing the minus sign on the derivative of <code>cos x</code>.</li>
+              <li>Applying the chain rule to the outside but not the inside of a log.</li>
+            </ul>
+          </div>
+          <div class="panel win">
+            <h3>The habits</h3>
+            <ul>
+              <li>Name the inside function before differentiating anything.</li>
+              <li>Rewrite roots, reciprocals and divided polynomials as powers.</li>
+              <li>Do the outside completely, then multiply by the inside.</li>
+              <li>Count the terms in a product rule answer before simplifying.</li>
+              <li>Simplify the numerator before declaring a quotient answer.</li>
+              <li>Check one point numerically when an answer looks odd.</li>
+            </ul>
+          </div>
+        </div>
+        <p style="margin-top:20px;">None of these is a matter of intelligence, and none of them is fixed by reading the rule one more time. They are fixed by writing the intermediate line that makes the error impossible — the inside function, the two terms, the evaluated point. Every habit in the right-hand column costs one extra line and saves a mark.</p>
+      </div>
+    </section>
+
+    <section class="section">
+      <div class="wrap sheet">
+        <div class="section-head">
+          <h2>Checking an answer without the key</h2>
+          <p>The skill that transfers to an exam, where no key exists.</p>
+        </div>
+        <p><strong>Test a point numerically.</strong> Pick an <code>x</code> where your function is easy to evaluate, take a small step <code>h</code> such as <code>0.001</code>, and compute <code>[f(x + h) − f(x)] / h</code>. That is an estimate of the slope. Compare it with your derivative evaluated at the same <code>x</code>. Agreement to two or three decimal places is strong evidence the formula is right; disagreement means the algebra is wrong, not that the check is unreliable.</p>
+        <p><strong>Check the shape of the answer.</strong> A cubic differentiates to a quadratic. A product of two things produces two terms. A quotient produces a squared denominator. A chain-rule answer keeps the original inside function intact somewhere. If any of those statements fails, stop simplifying and look again at the structure, because the mistake happened before the algebra did.</p>
+        <p><strong>Check the sign against the graph.</strong> Where the original curve is rising, the derivative is positive; where it is falling, negative; where it turns, zero. A derivative that is positive everywhere for a function with a visible maximum is wrong, and the picture tells you so in less time than re-deriving it. Sketching the derivative underneath the original is the single most useful five-minute habit in calculus, and it is also the bridge to the next topic: once you can read a derivative's sign and size, you can read concavity from the second derivative the same way. If you want to go further in that direction, <a href="../blog/what-is-differential-equations.html">what differential equations are</a> is where derivatives stop being exercises and start being the language of a model.</p>
+      </div>
+    </section>
+
+    <section class="section">
+      <div class="wrap sheet">
+        <div class="section-head">
+          <h2>Where to go after these twenty</h2>
+          <p>The sheet is a starting line, and the next steps are specific.</p>
+        </div>
+        <p>If Set A was the only shaky one, you do not have a calculus problem — you have an algebra problem, and rewriting expressions as powers is worth an hour on its own. If Set C collapsed, work through <a href="../blog/what-is-trigonometry.html">what trigonometry actually measures</a> alongside it, because most chain-rule confusion hides inside composite trigonometric functions where the inside is mistaken for the outer function. If Set E was fine but slow, the issue is fluency, and the fix is more problems on a clock rather than more explanation.</p>
+        <p>If you want a wider view of the subject before drilling further, <a href="../blog/how-to-solve-calculus-problems.html">how to solve calculus problems</a> covers the whole workflow — reading the question, choosing a method, and checking the answer — while the <a href="../blog/calculus-derivatives-cheat-sheet.html">derivatives cheat sheet</a> is the reference page to keep open. And if you want to test whether the rules have stuck, the <a href="../blog/how-to-study-for-science-exams.html">science exam preparation guide</a> explains how to space this practice over a week so that it survives the exam, rather than evaporating the day after.</p>
+      </div>
+    </section>
+
+    <section class="cta-band">
+      <div class="wrap">
+        <h2>Get a fresh problem, then a hint that names the next step.</h2>
+        <p>Veelearn writes a lesson for the exact skill you open — the rule, a worked example at the difficulty of your practice card, and the mistakes to avoid — then builds practice around it and keeps the unit open until you have mastered it. When you get stuck, ask for the next step or a similar example and get a specific answer, not a reminder to read the question again. Free, because Veelearn is a nonprofit.</p>
+        <div class="hero-cta">
+          <a class="btn btn-light btn-lg" href="/index.html?auth=register&amp;from=blog-calculus-derivatives-worksheet-band">Start learning free</a>
+          <a class="btn btn-ghost btn-lg" href="../math.html" style="background:rgba(255,255,255,.12);color:#fff;border-color:rgba(255,255,255,.55);">Browse math courses</a>
+        </div>
+        <p class="donate">Every lesson, practice card and simulation stays free. If you know a teacher who could use this worksheet, point them at <a href="../compare.html">how Veelearn compares</a>.</p>
+      </div>
+    </section>
+
+    <section class="section faq">
+      <div class="wrap sheet">
+        <div class="section-head">
+          <h2>Derivatives worksheet questions, answered</h2>
+        </div>
+        <details>
+          <summary>How many problems should a derivatives worksheet have?</summary>
+          <p>Twenty is enough for one sitting if they are arranged by decision rather than at random. Four problems that all need the power rule train one habit; four that all need the chain rule train another. Twenty mixed problems in a row train nothing but fatigue, because you never repeat the same choice twice while it is still fresh. Use five sets of four, mark each set before starting the next, and repeat the whole sheet a week later with the answers covered.</p>
+        </details>
+        <details>
+          <summary>Should I rewrite roots and fractions as powers before differentiating?</summary>
+          <p>Yes, almost always. A square root is a power of one half and a reciprocal is a power of minus one, so writing <code>x^(1/2)</code> and <code>x^(−1)</code> turns an unfamiliar expression into a single application of the power rule. The same rewrite catches expressions like a polynomial divided by <code>x</code>: split it into separate powers first and you avoid the quotient rule entirely. Rewriting costs five seconds and removes most of the chances to misplace a sign.</p>
+        </details>
+        <details>
+          <summary>How do I check a derivative without the answer key?</summary>
+          <p>Three checks catch nearly everything. First, test one point numerically: pick a simple <code>x</code>, estimate the slope of the original function from a small step, and compare it with your formula evaluated there. Second, check the shape: a cubic must differentiate to a quadratic, and a product rule answer must have two terms, never one. Third, sanity-check the sign: if the original curve is falling at that point, the derivative must be negative. Any disagreement means the algebra is wrong, not the check.</p>
+        </details>
+        <details>
+          <summary>Why does the chain rule lose the most marks?</summary>
+          <p>Because it is the only rule that charges you for something outside the expression you are looking at. After differentiating the outside you are holding a correct-looking answer, and the missing inner derivative is invisible: <code>5(3x + 1)⁴</code> looks finished even when the <code>3</code> from the inside has not been multiplied in. The fix is mechanical rather than clever — always write the inside function, write its derivative underneath it, then multiply at the end instead of trying to do both in one step.</p>
+        </details>
+        <details>
+          <summary>Is this worksheet enough for AP Calculus AB or a first college course?</summary>
+          <p>It covers the differentiation skills those courses test — power, product, quotient, chain, trigonometric, exponential and logarithmic rules, plus second derivatives and tangent lines — but it is one sheet, not a course. Use it as a diagnostic: if you can do all twenty problems with the key covered and no rule sheet open, differentiation is not where your marks are going. If four or five collapse, the sets you failed tell you exactly which rule to drill next.</p>
+        </details>
+        <div class="hero-cta" style="margin-top:24px;">
+          <a class="btn btn-primary btn-lg" href="/index.html?auth=register&amp;from=blog-calculus-derivatives-worksheet-faq">Start practising free</a>
+          <a class="btn btn-ghost btn-lg" href="../blog/what-is-linear-algebra.html">What linear algebra is →</a>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-foot">
+    <div class="wrap">
+      <p><strong>Veelearn is a nonprofit.</strong> Learning is 100% free, and it always will be. Veelearn is a fiscally sponsored project of The Hack Foundation, a 501(c)(3) nonprofit (EIN 81-2908499). Donations are tax-deductible to the full extent of the law.</p>
+      <p>Want to help keep it free? Volunteer by <a href="../blog/earn-volunteer-hours-creating-courses.html">creating a course</a>, or share Veelearn with a teacher you know.</p>
+      <ul class="foot-links">
+        <li><a href="../index.html">Home</a></li>
+        <li><a href="../blog.html">Blog</a></li>
+        <li><a href="../math.html">Math</a></li>
+        <li><a href="../compare.html">Compare</a></li>
+        <li><a href="../blog/calculus-derivatives-cheat-sheet.html">Derivatives cheat sheet</a></li>
+        <li><a href="../blog/how-to-solve-calculus-problems.html">Calculus problems</a></li>
+        <li><a href="/index.html?auth=register&amp;from=blog-calculus-derivatives-worksheet-foot">Sign up</a></li>
+      </ul>
+    </div>
+  </footer>
+
+  <div class="mobile-cta">
+    <a class="btn btn-primary" href="/index.html?auth=register&amp;from=blog-calculus-derivatives-worksheet-sticky">Practise derivatives free</a>
+  </div>
+</body>
+</html>
