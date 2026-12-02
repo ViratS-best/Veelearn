@@ -67,11 +67,14 @@ function analyse(file) {
     .replace(/<style[\s\S]*?<\/style>/gi, ' ')
     .replace(/<[^>]+>/g, ' ');
   let published = '';
+  let modified = '';
   for (const block of jsonLd) {
     try {
       const data = JSON.parse(block);
       const found = data.datePublished || data.dateCreated;
       if (typeof found === 'string' && /^\d{4}-\d{2}-\d{2}/.test(found)) published = found.slice(0, 10);
+      const changed = data.dateModified;
+      if (typeof changed === 'string' && /^\d{4}-\d{2}-\d{2}/.test(changed)) modified = changed.slice(0, 10);
     } catch (_) {}
   }
   return {
@@ -87,7 +90,8 @@ function analyse(file) {
     inlineScripts: inlineScripts.length,
     externalLinks: external,
     words: text.split(/\s+/).filter(Boolean).length,
-    published
+    published,
+    modified
   };
 }
 
@@ -164,7 +168,7 @@ function syncBlogSchema(posts) {
       url: post.canonical || `https://veelearn.org/blog/${post.slug}.html`,
       author: { '@type': 'Organization', name: 'Veelearn' },
       datePublished: post.published || undefined,
-      dateModified: post.published || undefined,
+      dateModified: post.modified || post.published || undefined,
       articleSection: categoryFor(post)
     }));
     const replacement = `<script type="application/ld+json">\n${JSON.stringify(data, null, 2)}\n</script>`;
