@@ -4,6 +4,22 @@
 
 ---
 
+### 📡 SITEMAP RESUBMITTED CLEAN (99 URLS); STALE LASTMOD FIXED; REQUEST INDEXING SKIPPED
+
+**Status**: Google has processed the resubmitted sitemap with **99 submitted, 0 errors, 0 warnings, `isPending: false`** (last downloaded `2026-12-02T03:24:03Z`). The four retitled pages are live. Manual Request Indexing was **not** performed — see the last bullet.
+
+**The sitemap was the gap.** `GET_SITEMAP` reported **89 URLs** before this turn even though the build had written 99 since the sprint: the sprint's sitemap was never submitted, so the 10 new posts *and* the four retitled pages were outside the sitemap Google had on file. Resubmitted `https://veelearn.org/sitemap.xml` for `sc-domain:veelearn.org`; the re-download reports 99/0/0.
+
+**One retitled page was telling Google it was five months old.** `blog/best-of-physics-learning-platforms.html` carried `"dateModified": "2026-07-27"` inside its `BlogPosting` JSON-LD, and `tools/build-sitemap.js` prefers that field over the file mtime — so the one page whose snippet had just changed was announced to Google with a July date, giving it no reason to re-crawl. Set to `2026-12-02`, rebuilt (`build:site ok — 67 posts validated`, `wrote 99 urls`), republished with `./publish-frontend.ps1` (gh-pages `dcead3d`), and verified live: `<lastmod>2026-12-02</lastmod>` and the article's `dateModified` both serve the new date. The other three pages have no `dateModified` in JSON-LD and correctly fall back to file mtime.
+
+**Google has already re-crawled two of the four, without a manual request.** URL Inspection now shows `compare.html` re-crawled `2026-12-02T11:31:07Z` and the PhET guide `2026-12-02T04:55:53Z` — both after the deploy — so the new `<h1>`/titles are in front of Google. The physics roundup's last crawl is still `2026-11-15` (before its retitle). `for-students.html` is the stuck one: **"Crawled - currently not indexed"**, last crawl `2026-09-27`, which is exactly the state a manual Request Indexing is for.
+
+**Request Indexing: not done, and it cannot be automated.** The URL Inspection API is read-only and the Indexing API accepts only `JobPosting`/`BroadcastEvent`, so this is a UI-only action. The preview browser profile is signed out of Google (`google.com` serves "Sign in"; Search Console redirects to `accounts.google.com`), and the user chose to skip the sign-in and the requests rather than leave a session in the panel. Nothing is lost: the sitemap's 2026-12-02 `lastmod` plus the already-observed recrawls are the same signal, just slower for `for-students.html`. If it is still unindexed in a week, the manual path is Search Console → URL Inspection → paste each URL → **Request Indexing**, in this order of need: `https://veelearn.org/for-students.html`, `https://veelearn.org/blog/best-of-physics-learning-platforms.html`, `https://veelearn.org/compare.html`, `https://veelearn.org/guides/how-to-use-phet-simulations.html`.
+
+**Unmeasured**: whether the new snippets win clicks. That needs a re-crawl plus a GSC window; the CTR pass above is only a hypothesis until then.
+
+---
+
 ### ✅ CTR PASS: 4 TITLES REWRITTEN, compare.html NOW OWNS ITS QUERY
 
 **Status**: COMPLETE — rebuilt, committed and deployed with `./publish-frontend.ps1`.
