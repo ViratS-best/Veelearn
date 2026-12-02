@@ -4,6 +4,210 @@
 
 ---
 
+### ✅ CTR PASS: 4 TITLES REWRITTEN, compare.html NOW OWNS ITS QUERY
+
+**Status**: COMPLETE — rebuilt, committed and deployed with `./publish-frontend.ps1`.
+
+Search Console says the site was not short of rankings: 2,007 impressions, 19 clicks, **0.95% CTR at average position 11.6**. Four pages earned the impressions and lost every click at the snippet. Each was retitled against the queries it *already* ranks for (GSC `sc-domain:veelearn.org`, 2026-08-01..11-29) rather than a guess at new demand. Only `<title>`, the meta description, `og:*`, `twitter:*` and the JSON-LD `headline`/`description` changed — no body copy was rewritten on three of them.
+
+| Page | Query it already ranked for | Before | After |
+|---|---|---|---|
+| `blog/best-of-physics-learning-platforms.html` | which self-paced physics platforms are rated highest — 279 imp, pos 6.3 | Best of Physics Learning Platforms: Complete Comparison Guide for 2026 (72 ch, truncated) | Best Self-Paced and Interactive Physics Platforms (2026) |
+| `for-students.html` | veelearn — 160 imp, pos 5.8, 1 click | For Students — Free AI STEM Tutor & Volunteer Hours | Veelearn for Students — Free AI Tutor & Volunteer Hours |
+| `guides/how-to-use-phet-simulations.html` | phet simulations / how to use phet — pos 6–8 | How to Use PhET Simulations: Complete Step-by-Step Guide | How to Use PhET Simulations: 8 Steps + Teacher Tips |
+| `compare.html` | compare learning platforms for stem students — 43 imp, pos 3.9, 0 clicks | Veelearn vs Khan Academy, Brilliant & Aristotle — Compare | Compare Learning Platforms for STEM Students (2026) |
+
+**Why the physics roundup first.** It had roughly 800 impressions and one click in the window, and its title contained neither "self-paced" nor "interactive" — the two phrases driving more than 530 of those impressions. The site's single largest query, "which self-paced physics platforms are rated highest?" (279 imp, pos 6.3), was answered with a title that promised a "complete comparison guide". Its description now names the platforms actually compared (PhET, Khan Academy, Coursera, Veelearn) and the axis (cost and depth), which is what a position-6 result has to earn the click with.
+
+**`for-students.html` was the worst served.** All of its traffic is the brand query `veelearn` — 160 impressions at position 5.8 for one click — and the title opened with "For Students", so a searcher who typed the brand never saw it echoed in the snippet. It now opens with "Veelearn" and the description leads with what a student gets (a lesson for every skill, mastery-tracked practice, 120+ simulations, volunteer hours).
+
+**`compare.html` owns the query in the body, not just the title.** A title alone does not win a comparison query, so the page also got: an `<h1>` containing the phrase (was "Three big platforms. One free AI tutor."), a closing clause in the lede, a new `#how-to-compare` section headed **"How to compare learning platforms for STEM students"** with five decision criteria (is the AI tutor part of the price, lesson vs question bank, what happens after a wrong answer, per-skill mastery, simulations that match the question), and an inbound contextual link from the physics roundup. The anchor text is the same phrase. Before this, the page ranking for that query was the **physics blog post** — the wrong page to own a comparison hub — so the link now points at `compare.html`.
+
+**Snippet limits held.** All four titles are 50–57 characters and all four descriptions are 148–158, so nothing truncates in a desktop or mobile SERP. The physics title says "and" rather than "&amp;": an ampersand written as an HTML entity is not decoded inside JSON-LD, so the schema `headline` would have shipped the literal text "&amp;" — worth remembering for any future `&` in an `<h1>`, because `syncBlogSchema()` reads the H1 as raw text. `npm run build:site` reports **67 posts validated** and **99 sitemap URLs**, `docs/` is byte-identical to `veelearn-frontend/`, and the `Blog` schema headline for the physics roundup followed its new `<h1>` automatically through `syncBlogSchema()`. The hub card's title and excerpt were updated by hand (the build only *inserts* cards for posts it cannot find, so hand-written metadata survives).
+
+**Unmeasured**: the CTR effect only exists after Google re-crawls, which takes weeks. Nothing here changed position — if these pages still get no clicks at position 6 in a month, the answer is the page, not the title.
+
+---
+
+### ✅ SEO SPRINT: 10 NEW POSTS, 31 ORPHANS RECONNECTED, 67/67 IN THE SITEMAP
+
+**Status**: COMPLETE (offline-verified: 67/67 posts listed and sitemapped, 10/10 new posts pass a structural audit, all 22 worked practice answers recomputed by hand; `docs/` byte-identical; **not committed and not deployed**, so `veelearn.org` still serves the old tree until `./publish-frontend.ps1` runs)
+
+**Three-agent run.** A researcher mined Search Console for openings, three writers built every blog it recommended, and a review pass checked completeness. The research plan is `.seo-tmp/seo-plan.json` (14 openings + 10 posts with outline, FAQ and target query). The inventory is owned by `scripts/build-blog.mjs` (`npm run build:site`), which validates every post, regenerates `sitemap.xml`, rewrites the `Blog` schema's `blogPost` list, gives a card to any post on disk the hub lacks, and mirrors `docs/`. **Both it and `tools/build-sitemap.js` are still untracked in git**, so they need a `git add` before a fresh clone can run `npm run build:site` at all. `.seo-tmp/` is gitignored scratch and now holds only the plan and a verifier.
+
+**The starting data** (GSC `sc-domain:veelearn.org`, 2026-11-01..11-29): **2,007 impressions, 19 clicks, 0.95% CTR, average position 11.6**. Sitemap had 88 URLs. The site ranks for hundreds of comparison queries at positions 3–30 and loses the click at the title stage, so the brief was new pages for the queries it already earns impressions for plus the clusters it has no page for at all.
+
+**The 10 posts** (`veelearn-frontend/blog/`, each 3,500–4,000 words of body copy):
+
+| Slug | Target query | Evidence |
+|---|---|---|
+| `online-stem-programs` | online stem programs | 60 imp, pos 29.0 |
+| `free-online-stem-certification` | free online stem certification | 33 imp, pos 21.2 |
+| `online-stem-curriculum` | online stem curriculum | 19 imp, pos 38.5 |
+| `virtual-chemistry-lab` | virtual chemistry lab online | pos 44, no page |
+| `how-to-learn-algebra-as-an-adult` | how to learn algebra as an adult | autocomplete cluster, no page |
+| `physics-lab-simulator` | physics lab simulator | pos 56.7, no page |
+| `how-to-study-with-adhd` | how to study for exams with adhd | autocomplete cluster, no page |
+| `ap-chemistry-help` | ap chemistry help | autocomplete cluster, no page |
+| `physics-practice-problems` | physics practice problems with solutions | autocomplete cluster, no page |
+| `chemistry-practice-problems` | chemistry practice problems | autocomplete cluster, no page |
+
+**Every post** uses `../compare.css` then `../blog-warm.css?v=8` and the exact structure of `sat-math-practice.html`, carries `BlogPosting` + `BreadcrumbList` + `FAQPage` (schema answer text matches the visible `<details>` word-for-word), one `<h1>`, corrected canonical/OG/Twitter, and `datePublished` 2026-12-01. **Four ways to join on every page**: `/student-signup.html`, `/teacher-signup.html`, `/parent-signup.html`, `/school-admin-signup.html`, plus `/index.html?auth=register&from=blog-<slug>-*` (hero, body, band, sticky). Role pages do not read `?from=`, so they are linked bare; only the `index.html` links carry the tag. `from=` values are unique per slug.
+
+**The hub was rebuilt, not appended to.** `blog.html`'s `blogPosts` array listed **26 of the 57** posts then on disk, so 31 were in the sitemap but linked from nowhere — including `best-of-online-education-platforms` (261 impressions) and `what-is-the-quadratic-formula` (113). The array was rebuilt by parsing every file on disk for its `<h1>`, meta description and JSON-LD `datePublished`, keeping the hand-written metadata for the 26 that had it: **67 entries, unique ids and urls, zero dangling**. New posts sort first. Filters still cover everything (education 20, physics 19, math 15, chemistry 13; `uncovered: 0`).
+
+**Sitemap**: 88 → **99 URLs**, 67 of them blog posts, regenerated by `tools/build-sitemap.js` from the files on disk (`lastmod` 2026-12-01, 0 errors).
+
+**Review pass, and what it actually found.** The first pass flagged the worksheet as unpublished; that was **wrong** and is corrected here — `calculus-derivatives-worksheet.html` was already in `blog.html`, `sitemap.xml` and `docs/blog/` before this work (checked against pre-change backups). Three real defects were fixed instead:
+- `virtual-chemistry-lab` and `physics-lab-simulator` rendered `<table class="cmp">` with no `.table-card > .table-scroll` wrapper, unlike every other post. At 390 px the table was 720 px inside a 331 px column, which would scroll the whole page sideways. All three tables now sit in the scroll wrapper; `document.scrollWidth` is 373 at a 390 px viewport, so the table scrolls inside its card and the page does not.
+- The exact target phrase was missing from two pages. `virtual-chemistry-lab`'s lede now opens "This page is a virtual chemistry lab online and free to use", and `how-to-study-with-adhd`'s opens "If you are looking for how to study for exams with ADHD". One sentence each, no other copy changed.
+
+**Checked and clean**: 10/10 files exist, one `<h1>` each, 3 valid JSON-LD blocks, no `<style>` blocks, 4/4 role routes, ≥4 unique `from=` per post, **zero dead relative links**, no duplicate `<h2>`, no heading-level jumps, no table wider than 4 columns, no bare `&`, every class used exists in `compare.css`/`blog-warm.css`/`responsive.css`, and the nav is byte-identical to the reference on all 11 files. **All 22 worked answers were recomputed**: 12 physics (8.0 s/96 m, 4.1 s, 0.71 vs 5.0 m/s, 2.0 m, 5.1 m/35 m, 14.7 m/s, 708 N, 3.6 m/s², 6.0 N, 15 m, 3.92 J/40%, 0.82 m/2.9/3.5 m/s) and 10 chemistry (34.0 g, 43.9 g, 28.0 g, 0.400 M, 37.5 mL, 2.24 L, 13.4 g, 2.70 g, 83.9%, 16.2 g/35.95 g) all correct.
+
+**Honesty held.** `free-online-stem-certification` states in the lede and its FAQ that **Veelearn issues no certificates, completion records or other credential**, and points at portfolios and proctored exams instead. `how-to-study-with-adhd` carries two explicit not-medical-advice statements and takes no position on diagnosis, medication or treatment. The practice sets are original problems written in exam style, not released AP questions.
+
+**An independent audit followed and found two blocking defects, both fixed.** `virtual-chemistry-lab`'s `FAQPage` said "the seven experiments **below**" where the visible answer says "above" (both 483 characters, which is why a length check missed it); the schema now matches. `blog.html`'s `Blog` schema still listed the 4 old posts on a 67-post page; `syncBlogSchema()` in `scripts/build-blog.mjs` now rewrites `blogPost` from the files on disk, so it lists all 67 and cannot drift again. Also fixed: chemistry problem 10 reported 35.9 g H₂O where 1.996 × 18.015 = 35.95 g, with the mass check rewritten to match (35.95 + 65.87 + 16.2 = 118.0 g). The ten new posts moved from `WebPage` to `BlogPosting` with `headline`, `image`, `author` and `mainEntityOfPage`, so they are eligible for article rich results. And `build:site` previously **errored on any post linking to `/student-signup.html`**; it now accepts the four real form-bearing role routes (written root-absolute or `../` relative) and still rejects any other signup-looking target.
+
+**Not done**: not committed, not pushed, not deployed; the new sitemap has not been resubmitted to Search Console; the posts were rendered in the browser at 1280 px and 390 px (`document.scrollWidth` 373 at a 390 px viewport, no page overflow, tables scroll inside their card) but not on physical hardware. The remaining openings from the plan are mostly unactioned. The title rewrites for the position-3-to-9 zero-click pages and `compare.html` owning "compare learning platforms for stem students" were done in the CTR pass above, but the "vee learn login" branded query (90 imp, pos 7.9, 0 clicks) still has no page of its own.
+
+---
+
+### 📧 SPONSOR OUTREACH WAVE 3: 27 NEW EMAILS, NO SET AMOUNT
+
+**Status**: SENT 2026-12-01 from `viratsuper6@gmail.com`; all 27 marked `IMPORTANT` (batch-modify requests accepted for 16 + 7 + 4). **One bounced**: NSBE's `info@nsbe.org` refused forwarding. Re-sent to NSBE's published national partnerships address, and the Lakers contact's auto-reply referred a successor — all three routed replacements are marked `IMPORTANT`. Wave 3 is therefore **30 messages, 29 delivered, 1 bounced**; total outreach is **62 messages** across three waves. The sponsor section was added to both homepage copies (see below).
+
+**New rule from the user, applied to every email**: no dollar figure, no tier, no suggested amount. Each one says: "There is no set amount: whatever a partner can put behind it, large or small, is welcome — we would rather have the right partner than a big number."
+
+**Replies visible in the wave-1/2 sponsor threads (all declines, no funding)**:
+- Pollination Project — `applications@thepollinationproject.org`, Dec 1: Veelearn is not eligible for the Daily Grant.
+- Raspberry Pi Foundation — `partners@raspberrypi.org`, Dec 1: does not align with current goals; it already runs Experience AI with Google DeepMind.
+- micro:bit Foundation — `info@microbit.org`, Dec 1: declined the partnership inquiry (ticket #104639).
+- The 32 wave-1/2 addresses are not re-contacted in wave 3.
+
+**Per-lead record** (all sent 2026-12-01; follow-up Dec 8–10, 2026):
+
+| Organization | Address | Desk / fit note |
+|---|---|---|
+| GE Aerospace Foundation | `philanthropy.inquiries@geaerospace.com` | No unsolicited proposals; asked for the right route |
+| Ford Philanthropy | `info@fordphilanthropy.org` | Education and future-of-work funder |
+| Lam Research | `communityrelations@lamresearch.com` | Transformative learning; community relations inbox |
+| Western Digital | `GlobalGivingandDoing@wdc.com` | Accepts LOIs on a rolling basis; STEM education |
+| 3M | `3Mgives@mmm.com` | Invitation-only; asked for a route |
+| Broadcom Foundation | `info@brcmfdn.org` | Digital and AI literacy; closest mission match |
+| Bayer Fund | `GRANTquestions@bayer.com` | U.S. STEM education; grant-question inbox |
+| SAE Foundation | `foundation@sae.org` | STEM education funder |
+| California Community Foundation | `info@calfund.org` | Los Angeles funder |
+| Annenberg Foundation | `grantsinfo@annenberg.org` | Los Angeles grantmaking |
+| Broad Foundation | `info@broadfoundation.org` | Los Angeles education funder |
+| LA Dodgers Foundation | `development@dodgersfoundation.org` | Education focus; development desk |
+| LA84 Foundation | `info@la84.org` | Youth sports, not STEM; asked about the academic side |
+| Lakers Youth Foundation | `krooney@la-lakers.com` | `sfobbs@la-lakers.com` auto-replied that Sarah Fobbs left and referred Kara Rooney; re-sent; education, health and sports |
+| 826LA | `partnerships@826la.org` | Writing/tutoring partner; asked for a sponsor introduction |
+| Para Los Niños | `info@paralosninos.org` | LA family services; asked for a sponsor introduction |
+| Columbia Memorial Space Center | `info@downeyspacecenter.org` | LA STEM museum; asked for a sponsor introduction |
+| FIRST | `development@firstinspires.org` | Asked for a sponsor/funder introduction |
+| NMSI | `benriquez@nms.org` | Philanthropy business development; asked for a funder introduction |
+| Girls Who Code | `corporatepartnerships@girlswhocode.com` | Asked for a corporate-partner introduction |
+| Technovation | `fundraising@technovation.org` | Asked for a funder introduction |
+| NCWIT | `info@ncwit.org` | Asked for a supporter introduction |
+| SHPE | `partnerships@shpe.org` | `shpenational@shpe.org` auto-replied that the national inbox is unmonitored; re-sent to corporate relations; asked for a corporate-partner introduction |
+| NSBE | `national_partnerships@nsbe.org` | `info@nsbe.org` bounced; re-sent to the published partnerships address; asked for a corporate-partner introduction |
+| AISES | `info@aises.org` | Asked for a Circle of Support introduction |
+| SWE | `hq@swe.org` | Asked for a Corporate Partnership Council introduction |
+| CK-12 | `partners@ck12.org` | Peer free resource; asked for a funder introduction and cross-promotion |
+
+**Effective sponsor batch is 17, not 30**: 11 funders + 3 Los Angeles funders + 3 Los Angeles education partners were asked for money or a sponsor introduction; the other 10 were asked only for funder introductions. Report it that way.
+
+**How the list is split**: 11 funders with real giving budgets (GE, Ford, Lam, Western Digital, 3M, Broadcom Foundation, Bayer Fund, SAE Foundation, California Community Foundation, Annenberg Foundation, Broad Foundation); 3 Los Angeles funders (Dodgers Foundation, LA84, Lakers Youth Foundation); 3 LA education partners asked for a sponsor introduction rather than money (826LA, Para Los Niños, Columbia Memorial Space Center); 10 STEM networks and education platforms asked for a funder or corporate-partner introduction, explicitly not for their own money (FIRST, NMSI, Girls Who Code, Technovation, NCWIT, SHPE, NSBE, AISES, SWE, CK-12).
+
+**Provenance, precisely**: every address was read on the organization's official page, official PDF, or its verified official social page in this session. No address was guessed or pattern-built. Weak spots to remember: the original Lakers contact was a named foundation contact published on its GiveSmart event page; she has left and referred Kara Rooney; LA84's `info@la84.org` and Para Los Niños' `info@paralosninos.org` are published on their official Facebook pages; 3M's `3Mgives@mmm.com` is a matching-gifts/general giving inbox and 3M says it is invitation-only; GE says it does not accept unsolicited proposals, so the email asks for the right route rather than submitting a proposal; Bayer's address is for grant application questions.
+
+**Weak fits, stated honestly in the emails**: LA84 is youth sports, not STEM — its email says so and asks about the academic side. 826LA, Para Los Niños and Columbia are local nonprofits/museums that raise their own funds, so their emails ask for a sponsor introduction and offer a partnership, not a cheque. The 10 STEM-network emails are introduction requests; they are not expected to fund Veelearn themselves.
+
+**Not emailed**: Wells Fargo (`wffound@wellsfargo.com` is application-status only), US Bank, JPMorgan Chase, Capital One and Visa (no published partnership inbox; Visa's `sustainability@visa.com` is for report questions), Micron, KLA, HPE and Seagate (no published giving inbox), Overdeck, Bezos Family, Rose Hills, Wasserman and Riordan (no unsolicited proposals or form only), Dell (`social.impact@dell.com` is an ESG-report contact), Medtronic and Abbott (media contact or no unsolicited).
+
+**Offer unchanged**: logo + link to the sponsor's homepage in a veelearn.org sponsor section for 12 months, plus a short quarterly impact report.
+
+**Sponsor section now exists**: `#sponsors` on `veelearn-frontend/index.html` and the mirrored `docs/index.html` (identical files), directly above the footer. It is visible now with a "Become the first sponsor" card and a `mailto:viratsuper6@gmail.com` link, and uses the warm homepage palette. The card uses the Gmail address, not `viratsuper@veelearn.org`, because a test sent to the domain address had not reached the inbox after ~40 seconds; Porkbun MX forwarding exists but its destination is unverified. Replace the empty card with a sponsor's logo and link when the first yes arrives. The footer's old "All donations are tax-deductible" sentence was changed to "Charitable donations are tax-deductible to the full extent allowed by law" so it no longer contradicts the sponsorship disclaimer. Not deployed — the repo copies are changed only.
+
+**Deliverability**: 27 sends in about six minutes from a free Gmail is a burst on top of the 26 sent two days earlier. Pause cold sends now; move to a branded `@veelearn.org` address with SPF/DKIM for wave 4. Check bounces before any follow-up.
+
+**Bounce and replacements (2026-12-01 23:16–23:24 UTC)**:
+- **NSBE**: `info@nsbe.org` bounced at 23:09 (`Undeliverable: Partnership inquiry…`, postmaster@nsbe.org, now in Spam). Re-sent to `national_partnerships@nsbe.org`, the address published on `nsbe.org/engage-with-us/sponsors` and the convention partner page. Message ID `1a233e49f1e55281`; marked `IMPORTANT`.
+- **Lakers**: `sfobbs@la-lakers.com` auto-replied that Sarah Fobbs is no longer with the Lakers and pointed to Kara Rooney at `krooney@la-lakers.com`. Re-sent to Kara with a one-line reference to the referral. Message ID `1a233e49c04c1966`; marked `IMPORTANT`.
+- **SHPE**: `shpenational@shpe.org` auto-replied that the national inbox is not proactively monitored and named `partnerships@shpe.org` for corporate relations. Re-sent there. Message ID `1a233eca79ae6a73`; marked `IMPORTANT`.
+
+**Auto-replies received**: NCWIT opened a ticket; Girls Who Code logged request 226957 with the Development team; Annenberg sent a receipt auto-reply; SWE opened case 00225431. These are receipts, not declines. SHPE has been routed to its named department. No new funding declines beyond Pollination Project, Raspberry Pi Foundation and micro:bit.
+
+**Corrections to carry into follow-ups (do not resend these emails)**:
+- **LA84 and Para Los Niños provenance**: both addresses are published on the organizations' official Facebook pages, not on their websites. The sent emails say "your site publishes this address"; that sentence is wrong for these two. Do not repeat it in the Dec 8–10 follow-up.
+- **"2026–27 school year"**: December 2026 is mid-year, so a 12-month placement runs into 2027–28. Follow-ups say "the next 12 months".
+- **"Coding" is real**: `veelearn-backend/seed/session_seed.json` has a full `coding` track (`code.vars` through `code.complexity`, with Python/C++/Java practice). Do not drop coding from future emails. The public homepage copy lists only math, physics, chemistry and biology; adding coding to the public course list is a separate improvement, not an outreach correction.
+- **Lakers**: the original `sfobbs@la-lakers.com` was a named individual, not a desk address; she has left and the email has already been re-sent to Kara Rooney.
+- **Reply inventory is partial**: only three declines were visible in the truncated thread query. Check every wave-1/2 thread and all bounces before treating the no-funding replies as complete.
+- **Next wave, after the pause**: 10–15 Los Angeles small businesses (tutoring/enrichment centers, credit unions, local banks, robotics camps) and 3–5 for-profit edtech firms with published partnership inboxes. The current 27 skew large; the user asked for small tiers and local companies too. Do not send them in the same burst.
+
+**Sponsor brief updated**: the artifact "Veelearn Sponsorship Brief 2026–27" (revision 6) no longer quotes $500/$1,500/$5,000 levels. It now has one package — logo + homepage link for 12 months, a quarterly impact report, an optional tagged post and 20-minute demo, and a line on what support pays for — with no amount, no minimum and no tiers. Recognition is the same whatever you give. Revisions 5–6 also removed the promise of a one-page budget and a usage snapshot, and softened the HCB invoice/acknowledgment line to say HCB can confirm those details before a commitment. Use it for the Dec 8–10 follow-up, and send it as text or a PDF rather than the Freebuff `/#artifact=` link, which a sponsor cannot open.
+
+---
+
+### 📧 SPONSOR OUTREACH EXPANDED: 26 MORE EMAILS ACROSS EVERY SPONSOR TYPE
+
+**Status**: SENT 2026-11-30 22:32–22:35 UTC from `viratsuper6@gmail.com`; all 26 re-fetched and verified `IMPORTANT` + `SENT`. With the earlier six, total outreach is **32 emails**. No replies yet. **Not a code change** — no site files touched.
+
+**Per-lead record** (all sent 2026-11-30; follow-up Dec 7–9, 2026; no replies yet):
+
+| Organization | Address | Desk / fit note |
+|---|---|---|
+| Northrop Grumman | `STEMEducation@ngc.com` | STEM education inbox; Foundation grants invite-only |
+| Sony | `SCA.CSR@sony.com` | CSR; education is a stated focus |
+| Cisco | `csr_inquiries@cisco.com` | CSR reporting inbox; asked for the right route |
+| Qualcomm | `Sustainability.ESG@qualcomm.com` | CR inbox; STEM education giving |
+| Intel Foundation | `intel.foundation@intel.com` | PDF-sourced; invites org info, no unsolicited proposals |
+| Applied Materials | `community_affairs@amat.com` | Education funding; asked two eligibility questions |
+| Starbucks | `partnerships@starbucks.com` | Published sponsorship desk; weak STEM fit |
+| Wolfram | `t-sponsorships@wolfram.com` | In-kind technology only — its page says no financial sponsorship |
+| Raspberry Pi Foundation | `partners@raspberrypi.org` | Partnerships; computing education |
+| Carolina Biological | `curriculum@carolina.com` | Curriculum/sales; co-marketing ask |
+| hand2mind | `info@hand2mind.com` | Explicit business-partnerships inbox (kits) |
+| Flinn Scientific | `flinn@flinnsci.com` | General inbox; content partnership ask |
+| micro:bit Foundation | `info@microbit.org` | Published partnerships route |
+| Boddle Learning | `contact@boddlelearning.com` | General inbox; "Title I reach" claim unsupported |
+| TGR Foundation | `giving@tgrfoundation.org` | Donor-facing, not a partner-funding desk |
+| AECOM | `CorporateResponsibility@aecom.com` | Explicit sponsorship/charitable-collaboration route |
+| Mattel Children's Foundation | `foundation@mattel.com` | Media desk; Foundation invite-only; `CSI@mattel.com` is social impact |
+| SoCalGas | `CommunityRelations@socalgas.com` | 2019 PDF; STEM/scholarship giving |
+| Aerospace Corporation | `STEM@aero.org` | Outreach/volunteers, not grants |
+| Zearn | `info@zearn.org` | Nonprofit; co-marketing/partner introduction ask |
+| MIND Education / ST Math | `info@mindeducation.org` | Nonprofit; donor-partner introduction ask |
+| Perfection Learning | `b2b@perfectionlearning.com` | Explicit B2B partnerships/distribution route |
+| Kendall Hunt | `K12info@kendallhunt.com` | General inbox; publishing-partner ask |
+| Toshiba America Foundation | `tai-foundation@toshiba.com` | Teacher-only grant route; asked how a nonprofit fits |
+| Captain Planet Foundation | `info@captainplanetfdn.org` | Environmental/youth-led grants; low fit |
+| Pollination Project | `applications@thepollinationproject.org` | $1k seed grant; eligibility question |
+
+- **Provenance, precisely**: 24 of the 26 addresses were read on the organization's current page or official report in this session. Two exceptions: Intel's `intel.foundation@intel.com` appears in Intel's retiree matching-gift PDF (Intel's own support article invites emailing the Foundation but does not print the address), and SoCalGas's `CommunityRelations@socalgas.com` appears on a 2019 PDF still hosted on socalgas.com. No address was guessed or pattern-built. Mattel, TGR, Captain Planet, Boddle and Wolfram are the weak fits recorded above; the emails asked for routing rather than asserting eligibility, so no correction email is warranted.
+- **"Local" means Los Angeles** because the fiscal sponsor is based in West Hollywood. No user city was provided; if the user is elsewhere, this category is not covered and needs a separate local batch.
+- **Deliverability**: 26 sends in about three minutes from a free Gmail is a burst. Pause further cold sends, and use a branded `@veelearn.org` address with SPF/DKIM for the next wave.
+- **Offer is identical and honest**: a sponsor's logo plus a link to their homepage in a veelearn.org sponsor section for 12 months, and a short quarterly impact report. Future tense, because the section still does not exist. Tax footer unchanged from the first batch; do not weaken the "deductible portion may be limited" line.
+- **Deliberately not emailed**: Google.org, Apple, Amazon, Meta, Salesforce, IBM, Adobe and NVIDIA publish no confirmed sponsorship/CSR email (form-only, reporting-only, or a named staff contact for a restricted programme); Boeing, Lockheed Martin, Chevron, ExxonMobil, State Farm, Disney, Walmart, Target, Home Depot, Coca-Cola and PepsiCo are form-only, invitation-only or explicitly no unsolicited requests; LADWP requires a two-year LA-based 501(c)(3); VEX, Arduino, LEGO and Learning Resources say no to sponsorship; Duolingo, IXL, Brainly, Kahoot, SplashLearn, Prodigy, Numerade and Tutor.com are competitors or sales-only; PASCO, Comcast/NBCUniversal and Makey Makey had no confirmed partnership address. Those form routes still need a human submission — cold email is not the right channel.
+- **Follow-up**: 5–7 business days (Dec 7–9, 2026) with the one-page sponsor brief. Before any yes: build the homepage sponsor section; HCB must confirm the sponsorship invoice and written acknowledgment; recruit the pilot group promised to SparkFun/Vernier/micro:bit.
+
+---
+
+### 📧 SPONSOR OUTREACH: SIX SPONSORSHIP EMAILS SENT
+
+**Status**: SENT 2026-11-30 from `viratsuper6@gmail.com`; all six re-fetched and verified `IMPORTANT` + `SENT`. No replies yet. **Not a code change** — no site files touched.
+
+- **Recipients and message IDs**: Corning `philanthropy@corning.com` (`1a22e7ab852898c7`) · TI `giving@ti.com` (`1a22e7ab7800b34e`) · BNSF Foundation `BNSFFoundation@bnsf.com` (`1a22e7ab6343fc36`) · Westinghouse `WECgiving@westinghouse.com` (`1a22e7ab6c65890b`) · SparkFun `edusales@sparkfun.com` (`1a22e7ab8b3083df`) · Vernier `info@vernier.com` (`1a22e7ab7955dc8e`). Every address was checked on the organization's own page before sending; no guessed addresses.
+- **The offer**: a sponsor's logo and a link to their homepage in a sponsor section on veelearn.org for 12 months, plus a short impact report each quarter. Written in future tense because that section does not exist yet — **build it before anyone says yes**.
+- **Tax wording used**: "Charitable donations are tax-deductible to the full extent allowed by law. Where a sponsorship includes public recognition, the deductible portion may be limited to the amount paid above the fair market value of those benefits, and The Hack Foundation will confirm this in writing." Do not revert to "all donations are tax-deductible" beside a logo package: the recognition makes it a sponsorship, not a pure gift (IRC 513(i)).
+- **Honest caveats kept**: Corning (20-mile site radius), TI (invitation-only, site community), BNSF (rail-line area) and Westinghouse (50-mile site radius) were each told plainly that Veelearn is a national online platform. SparkFun and Vernier were asked for a pilot that must still be recruited.
+- **Follow-up**: 5–7 business days (Dec 7–9, 2026) with the one-page brief the emails offer. Before any yes: HCB must confirm it will issue a sponsorship invoice and written acknowledgment; the homepage sponsor section must be built; a pilot cohort must be recruited for the SparkFun/Vernier ask.
+- **Other researched leads, not emailed** (no published email or eligibility mismatch): nVent Foundation ($5k–$25k, Oct cycle, site radius), Duke Energy Foundation (rolling, ≤$20k), Motorola Solutions Foundation (≤$50k, inquiry by Jan 21 2027), Best Buy Foundation (≤$24,999, Teen Tech Center required), Toshiba America Foundation (schools apply), Scholastic (`corpcomm@scholastic.com` sponsorship desk), Code.org (`giving@code.org`, raises rather than grants), GitHub Education and AMD (both current Hack Club funders; form only / no public sponsorship inbox — use a warm intro, not a cold email), Pitsco (form only, $1,050 educator / $450 team grants), Union Pacific Community Ties (form only, $5k–$30k local grants), NumWorks (`contact@numworks.com`, in-kind calculators, no formal program) and Flinn Scientific (`flinn@flinnsci.com`, in-kind lab supplies, no formal program).
+
+---
+
 ### ✅ AI-CREDITS BANNER AND SERVER WARNING REMOVED, SCHOOL-ONLY REGISTER NOTE
 
 **Status**: COMPLETE + DEPLOYED (static-site change; checked in a local `docs` server at `index.html?auth=register` and on the login panel; `docs/` and `veelearn-frontend/` identical; `./publish-frontend.ps1` rebuilt `docs/` as `7f18893` and force-pushed `gh-pages` to `f03ff4e`; frontend source pushed to master as `d78e257` (this log landed in the follow-up commit); live `veelearn.org` serves the new copy)
