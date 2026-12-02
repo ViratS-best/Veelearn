@@ -1,0 +1,467 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Physics Lab Simulator: 8 Browser Experiments</title>
+  <meta name="description" content="A physics lab simulator lets you run the experiment school cannot afford. Eight experiments with what to change, what to measure, and the graph to expect." />
+  <meta name="robots" content="index, follow" />
+  <link rel="canonical" href="https://veelearn.org/blog/physics-lab-simulator.html" />
+  <link rel="icon" type="image/png" href="/VEELEARN.png" />
+  <meta name="theme-color" content="#6254f5" />
+  <meta property="og:type" content="article" />
+  <meta property="og:url" content="https://veelearn.org/blog/physics-lab-simulator.html" />
+  <meta property="og:title" content="Physics Lab Simulator: 8 Browser Experiments" />
+  <meta property="og:description" content="Eight physics experiments you can run right now on a laptop, each with the variable to change and the graph that means the idea landed." />
+  <meta property="og:image" content="https://veelearn.org/assets/og-image.png" />
+  <meta property="og:site_name" content="Veelearn" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="Physics Lab Simulator: 8 Browser Experiments" />
+  <meta name="twitter:description" content="Projectiles, friction, SHM, circuits, waves and optics — eight experiments with the equation to check your graph against." />
+  <meta name="twitter:image" content="https://veelearn.org/assets/og-image.png" />
+  <link rel="stylesheet" href="../compare.css" />
+  <script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "BlogPosting",
+  "name": "Physics Lab Simulator: 8 Experiments You Can Run in a Browser",
+  "url": "https://veelearn.org/blog/physics-lab-simulator.html",
+  "description": "Eight physics experiments to run in a simulation, each naming the variable to change, the quantity to measure and the graph to expect, plus how to record a simulation like a real experiment.",
+  "isPartOf": {
+    "@type": "WebSite",
+    "name": "Veelearn",
+    "url": "https://veelearn.org/"
+  },
+  "publisher": {
+    "@type": "EducationalOrganization",
+    "name": "Veelearn",
+    "url": "https://veelearn.org/"
+  },
+  "datePublished": "2026-12-01",
+  "dateModified": "2026-12-01",
+  "headline": "Physics Lab Simulator: 8 Experiments You Can Run in a Browser",
+  "image": "https://veelearn.org/assets/og-image.png",
+  "author": {
+    "@type": "Organization",
+    "name": "Veelearn"
+  },
+  "mainEntityOfPage": "https://veelearn.org/blog/physics-lab-simulator.html"
+}
+</script>
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "BreadcrumbList",
+    "itemListElement": [
+      { "@type": "ListItem", "position": 1, "name": "Home", "item": "https://veelearn.org/" },
+      { "@type": "ListItem", "position": 2, "name": "Blog", "item": "https://veelearn.org/blog.html" },
+      { "@type": "ListItem", "position": 3, "name": "Physics Lab Simulator", "item": "https://veelearn.org/blog/physics-lab-simulator.html" }
+    ]
+  }
+  </script>
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "FAQPage",
+    "mainEntity": [
+      {
+        "@type": "Question",
+        "name": "Are physics lab simulators accurate enough for school?",
+        "acceptedAnswer": { "@type": "Answer", "text": "For school-level work, yes, and often more accurate than a school bench. A good simulation solves the equations exactly, so a projectile range matches v squared sin two theta over g to as many digits as it shows. The catch is that accuracy is not the same as realism: the simulation is accurate about the model it implements, which usually ignores air resistance, has ideal pulleys and no measurement noise. That is fine for learning the relationship and wrong for learning experimental error, which needs a real bench." }
+      },
+      {
+        "@type": "Question",
+        "name": "What is the best free physics simulator?",
+        "acceptedAnswer": { "@type": "Answer", "text": "The best free one is whichever covers the experiment you are being taught this week and shows you numbers rather than only an animation. Prioritise three things: a readout you can record, the ability to change one variable while the rest stay fixed, and enough range that you can find where the model breaks. Veelearn's browser simulations sit alongside written lessons and practice on the same skill, which removes the gap between watching an experiment and being able to answer a question about it." }
+      },
+      {
+        "@type": "Question",
+        "name": "Can you do a physics lab entirely online?",
+        "acceptedAnswer": { "@type": "Answer", "text": "You can do the analysis, the prediction and most of the conceptual learning entirely online, and for many courses that is enough. What you cannot do online is practise the physical craft: setting up apparatus, aligning a light beam, judging when a pendulum swing is small enough to count as simple harmonic, or noticing that a wire is warm. If your course requires a laboratory component with supervised hours, a simulation will not satisfy it. Ask the department before you rely on one." }
+      },
+      {
+        "@type": "Question",
+        "name": "Do colleges accept simulated lab reports?",
+        "acceptedAnswer": { "@type": "Answer", "text": "Sometimes, and usually with conditions. Simulations are commonly accepted for pre-lab work, for theory courses with a computational component, and as documented accommodations. They are rarely accepted in place of a required supervised laboratory unit. The reports that get accepted are the ones that name the model, state which variables were controlled, report trial counts, and compare the simulated value with a literature value rather than presenting a perfect number as if it were measured." }
+      },
+      {
+        "@type": "Question",
+        "name": "What physics experiments can I do at home?",
+        "acceptedAnswer": { "@type": "Answer", "text": "Pendulum timing with a phone stopwatch, rolling objects down a book propped on a table, measuring the focal length of a magnifying glass in sunlight, and series and parallel circuits with a battery and torch bulbs are all safe and need almost nothing. The honest limitation is measurement precision: a phone stopwatch and a ruler give you roughly five percent uncertainty, which is enough to see a trend and not enough to distinguish close values. Pair the home version with a simulation to check your method." }
+      },
+      {
+        "@type": "Question",
+        "name": "How is a simulation different from a video?",
+        "acceptedAnswer": { "@type": "Answer", "text": "A video shows you one outcome that somebody else chose. A simulation lets you choose the input and see the consequence, which is the difference between watching a demonstration and doing an experiment. In a video you cannot ask what happens at 37 degrees instead of 45. In a simulation that question takes two seconds, and asking it is the entire learning activity. If a resource only plays, it is a lecture with better graphics." }
+      }
+    ]
+  }
+  </script>
+  <link rel="stylesheet" href="../blog-warm.css?v=8" />
+</head>
+<body class="blog-article">
+  <header class="site-head">
+    <div class="wrap">
+      <a class="brand" href="../index.html">Veelearn</a>
+      <nav class="nav" aria-label="Main">
+        <a href="../index.html">Home</a>
+        <a href="../math.html">Math</a>
+        <a href="../physics.html">Physics</a>
+        <a href="../chemistry.html">Chemistry</a>
+        <a href="../compare.html">Compare</a>
+        <a href="../blog.html">Blog</a>
+      </nav>
+      <span class="head-cta"><a class="btn btn-primary btn-sm" href="/index.html?auth=register&amp;from=blog-physics-lab-simulator-nav">Start learning free</a></span>
+    </div>
+  </header>
+
+  <main>
+    <section class="hero">
+      <div class="wrap">
+        <span class="kicker">Physics · Lab work</span>
+        <h1>A physics lab simulator runs <span class="hl">the experiment your school cannot afford</span></h1>
+        <p class="lede">Eight experiments you can run in a browser in the next hour, each one naming the variable to change, the quantity to measure, and the shape of the graph that means the idea landed. No apparatus list, no booking a lab, no waiting for the light gate to work. What you get instead is the part that actually teaches: changing one thing at a time and watching the relationship appear.</p>
+        <div class="hero-cta">
+          <a class="btn btn-primary btn-lg" href="/index.html?auth=register&amp;from=blog-physics-lab-simulator-hero">Open a physics simulation free</a>
+          <a class="btn btn-ghost btn-lg" href="#experiments">Jump to the eight experiments</a>
+        </div>
+        <ul class="trust">
+          <li>100% free, including the tutor</li>
+          <li>Nonprofit</li>
+          <li>Fiscally sponsored by Hack Club</li>
+        </ul>
+      </div>
+    </section>
+
+    <section class="section">
+      <div class="wrap">
+        <div class="section-head">
+          <h2>The short answer</h2>
+          <p>Three things a simulation gives you that a school lab usually cannot, and one it takes away.</p>
+        </div>
+        <div class="grid-3">
+          <div class="card">
+            <div class="icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20V4"/><path d="M4 20h16"/><path d="M8 15a9 9 0 0 1 8-8"/></svg></div>
+            <h3>Perfect control of one variable</h3>
+            <p>Hold mass constant while sweeping force, and the line through the origin is immediate. On a bench, friction and timing error blur it, which is why the relationship takes a week to see instead of a minute.</p>
+          </div>
+          <div class="card">
+            <div class="icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2v6M12 16v6M2 12h6M16 12h6"/><circle cx="12" cy="12" r="3"/></svg></div>
+            <h3>Ranges a lab cannot reach</h3>
+            <p>Projectiles at 1&nbsp;m/s and 100&nbsp;m/s, circuits at 10,000&nbsp;Ω, pendulums two metres long. A school lab has one set of apparatus; a model has every set.</p>
+          </div>
+          <div class="card">
+            <div class="icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18"/><path d="M7 16l4-6 3 3 4-8"/></svg></div>
+            <h3>Instant iteration</h3>
+            <p>Twenty trials in two minutes. That is what turns a procedure you followed once into a relationship you understand, because the twentieth adjustment is where the pattern becomes obvious.</p>
+          </div>
+        </div>
+        <p style="margin-top:22px;">The thing it takes away is measurement error. A simulator returns the same value every run, to as many digits as it displays, which means it cannot teach you what uncertainty is. You have to add that back deliberately, and the section near the end explains how.</p>
+      </div>
+    </section>
+
+    <section class="section">
+      <div class="wrap">
+        <div class="section-head">
+          <h2>What a simulation can measure that a school lab cannot, and the reverse</h2>
+          <p>Knowing the boundary is what separates using a model from believing one.</p>
+        </div>
+        <p>A simulator can measure the instantaneous velocity of a projectile at the top of its arc, the exact tension in a string during a collision, or the voltage across a resistor to six decimal places. A school lab cannot measure any of those, because the equipment does not exist or the event is too fast. That is why simulations are genuinely superior for learning a relationship: you can see the quantity the equation is about.</p>
+        <p>The reverse is also true and less often admitted. A simulator cannot teach you that a pendulum's period depends on amplitude once the swing gets large, because the model may assume the small-angle approximation. It cannot teach you that a resistor heats up and changes value, that a lens has spherical aberration, or that your hand is not steady. Those are all real effects that a clean model omits, and a student who has only used the model will be surprised by every one of them.</p>
+        <p>The practical rule: use the simulation to learn <em>what</em> the relationship is, and the bench to learn <em>how well</em> it holds. If you only have the simulation, then deliberately look for where it breaks — push the parameters until the clean equation stops describing the result. Finding that edge is the closest a screen gets to experimental error, and it is more instructive than a smooth curve.</p>
+      </div>
+    </section>
+
+    <section class="section" id="experiments">
+      <div class="wrap">
+        <div class="section-head">
+          <h2>Eight experiments, and what each one should show you</h2>
+          <p>Run them in order if you are new. Each names one variable to change, one quantity to measure, and one result to check.</p>
+        </div>
+      </div>
+    </section>
+
+    <section class="section">
+      <div class="wrap">
+        <div class="section-head">
+          <h2>Experiment 1 — projectile motion: change the angle, find the 45-degree maximum</h2>
+          <p>One launch speed, eleven angles, one obvious peak.</p>
+        </div>
+        <p>Fix the launch speed and sweep the angle from 15° to 75° in 5° steps. Measure the horizontal range each time. The range follows R = v² sin(2θ)/g, which peaks when sin(2θ) = 1, that is at 2θ = 90°, so θ = 45°. You should see the maximum there, and — this is the part worth noticing — pairs of angles that add to 90° give the same range. 30° and 60° land in the same place. 15° and 75° do too.</p>
+        <p>That symmetry is not a curiosity. It falls straight out of sin(2θ) = sin(180° − 2θ), and it is the fastest way to check that your data is behaving. If your 30° and 60° ranges differ, you changed something else as well.</p>
+        <p><strong>What to change:</strong> angle, in 5° steps, with speed fixed. <strong>What to record:</strong> range, maximum height, and time of flight. <strong>The result that means it landed:</strong> the peak is at 45°, complementary pairs match within your reading precision, and maximum height keeps rising past 45° even as range falls — because height depends on sin²θ, which peaks at 90°, not 45°. That divergence between the two quantities is the point of the experiment.</p>
+      </div>
+    </section>
+
+    <section class="section">
+      <div class="wrap">
+        <div class="section-head">
+          <h2>Experiment 2 — Newton's second law: hold mass, sweep force, read the slope</h2>
+          <p>The slope of the graph is a physical quantity, and it is not the acceleration.</p>
+        </div>
+        <p>Fix the mass at 1&nbsp;kg and apply forces of 1, 2, 3, 4 and 5&nbsp;N, recording the acceleration each time. Plot acceleration on the vertical axis against force on the horizontal. You get a straight line through the origin with gradient 1/m — so for 1&nbsp;kg, gradient 1&nbsp;m/s² per newton.</p>
+        <p>Now change the mass to 2&nbsp;kg and repeat. The gradient halves. That is a = F/m, and the experiment has shown you both halves of it: proportional to force, inversely proportional to mass. Plotting a against F for several masses gives a family of lines through the origin, and the way the gradient falls as mass rises is the inverse relationship made visible.</p>
+        <p>A second version is worth doing because it is the one exams ask about: plot force against acceleration instead. Now the gradient is the mass, in kilograms, and the intercept should be zero. If your intercept is not zero, something else is applying a force — usually friction, which is the next experiment.</p>
+        <p><strong>What to change:</strong> force, with mass fixed; then mass, with force fixed. <strong>What to record:</strong> acceleration, and the gradient of each line. <strong>The result that means it landed:</strong> you can state the gradient's units and its meaning before you plot, and your measured gradient recovers the mass or its reciprocal to within a few percent.</p>
+      </div>
+    </section>
+
+    <section class="section">
+      <div class="wrap">
+        <div class="section-head">
+          <h2>Experiment 3 — friction: find the coefficient without a force sensor</h2>
+          <p>Tilt the ramp until it slides. The angle is the answer.</p>
+        </div>
+        <p>Put a block on an adjustable incline and raise the angle slowly. At the moment it starts to slide, the component of weight down the slope, mg&nbsp;sin&nbsp;θ, has just overcome the maximum static friction, μ<sub>s</sub>mg&nbsp;cos&nbsp;θ. The mass cancels, and you are left with tan&nbsp;θ = μ<sub>s</sub>. Raise a ramp to 30° and the coefficient is tan&nbsp;30° ≈ 0.58. No force sensor, no spring balance, one protractor.</p>
+        <p>Kinetic friction needs a different method, because once the block is moving the net force down the slope is mg&nbsp;sin&nbsp;θ minus μ<sub>k</sub>mg&nbsp;cos&nbsp;θ, giving an acceleration of g(sin&nbsp;θ − μ<sub>k</sub>&nbsp;cos&nbsp;θ). Measure the acceleration along the slope and rearrange: μ<sub>k</sub> = tan&nbsp;θ − a/(g&nbsp;cos&nbsp;θ). You should find μ<sub>k</sub> slightly less than μ<sub>s</sub>, which is why a block is harder to start than to keep moving.</p>
+        <p>Then change the surface. Repeat on a second material and compare. This is where a simulator earns its place: swapping surfaces takes a click instead of finding three different boards of the same length.</p>
+        <p><strong>What to change:</strong> surface material; then the angle above the critical value. <strong>What to record:</strong> critical angle and acceleration. <strong>The result that means it landed:</strong> μ<sub>s</sub> from the angle matches μ<sub>s</sub> from the force balance, and μ<sub>k</sub> &lt; μ<sub>s</sub> for every surface you try.</p>
+      </div>
+    </section>
+
+    <section class="section">
+      <div class="wrap">
+        <div class="section-head">
+          <h2>Experiment 4 — simple harmonic motion: period versus length, and the square-root you should see</h2>
+          <p>The pendulum is the cleanest experiment in school physics, and the one most often recorded wrongly.</p>
+        </div>
+        <p>Time twenty swings of a pendulum at five lengths, from 0.2&nbsp;m to 1.0&nbsp;m, and divide to get the period. Time twenty rather than one because your reaction time is roughly 0.2&nbsp;s and twenty swings divides that error by twenty. That single decision is worth more than any equation here.</p>
+        <p>Plot period against length and you get a curve. Plot period squared against length and you get a straight line through the origin with gradient 4π²/g. Set the gradient equal to that and solve for g. If you get 9.8&nbsp;m/s², you have done the experiment correctly, and more importantly you have confirmed that T = 2π√(L/g) is not an arbitrary formula but a relationship your data chose.</p>
+        <p>Two things to check while you are there. Change the mass and the period should not move at all — the mass cancels. Change the amplitude to a large angle and the period should start to increase slightly, which the simple formula does not predict; that is the small-angle approximation failing, and noticing it is better than being told about it.</p>
+        <p><strong>What to change:</strong> length, then mass, then amplitude. <strong>What to record:</strong> twenty-swing time, period, period squared. <strong>The result that means it landed:</strong> your T² against L graph is straight, your derived g is within about five percent of 9.81, mass has no effect, and a 45° amplitude visibly departs from the prediction.</p>
+      </div>
+    </section>
+
+    <section class="section">
+      <div class="wrap">
+        <div class="section-head">
+          <h2>Experiment 5 — conservation of energy on a ramp, including where it goes missing</h2>
+          <p>The interesting result is the shortfall, not the match.</p>
+        </div>
+        <p>Release a cart from a measured height on a frictionless ramp and measure its speed at the bottom. Gravitational potential energy mgh should equal kinetic energy ½mv², so v = √(2gh). The mass cancels again, which is worth pausing on: a heavy cart and a light cart arrive at the same speed. Let a 1&nbsp;kg cart fall 0.5&nbsp;m and the predicted speed is √(2 × 9.81 × 0.5) ≈ 3.13&nbsp;m/s.</p>
+        <p>Now turn friction on and repeat. The speed at the bottom is lower, and the difference is energy that left the system as heat. Calculate it: mgh − ½mv² gives the joules lost, and dividing by the distance travelled gives an average friction force. That calculation is the whole reason the experiment exists, because it turns "some energy was lost" into a number with units.</p>
+        <p>Then go looking for the other places energy hides. A rolling ball has rotational kinetic energy as well as linear, so its speed at the bottom is lower than the sliding prediction even without friction. Air resistance removes a little more. And if your measured height was taken to the centre of the cart rather than its base, you have a systematic error that no amount of repeating will fix.</p>
+        <p><strong>What to change:</strong> ramp height, then friction coefficient. <strong>What to record:</strong> speed at the bottom, and the energy difference. <strong>The result that means it landed:</strong> the frictionless case matches √(2gh) closely, the frictional case is short by an amount that scales with the coefficient, and you can name at least two reasons a real ball would still be slower.</p>
+      </div>
+    </section>
+
+    <section class="section">
+      <div class="wrap">
+        <div class="section-head">
+          <h2>Experiment 6 — circuits: Ohm's law, then two resistors in series and parallel</h2>
+          <p>One resistor is a formula. Two resistors is a way of thinking.</p>
+        </div>
+        <p>Start with a single resistor. Sweep the voltage from 1&nbsp;V to 6&nbsp;V and record the current. Plot current against voltage: a straight line through the origin with gradient 1/R. For a 10&nbsp;Ω resistor, 6&nbsp;V gives 0.6&nbsp;A. That is Ohm's law, and the gradient is conductance, measured in siemens.</p>
+        <p>Now put two 10&nbsp;Ω resistors in series. The current is the same through both, the voltages add, and the total resistance is 20&nbsp;Ω, so the current at 6&nbsp;V halves to 0.3&nbsp;A. Then put the same two in parallel. The voltage across each is the same, the currents add, and the total resistance is 5&nbsp;Ω, so the current at 6&nbsp;V doubles to 1.2&nbsp;A.</p>
+        <div class="table-card">
+          <div class="table-scroll">
+            <table class="cmp">
+            <thead>
+            <tr>
+            <th scope="col">Configuration</th>
+            <th scope="col" class="us">Total resistance</th>
+            <th scope="col">Current at 6&nbsp;V (two 10&nbsp;Ω)</th>
+            </tr>
+            </thead>
+            <tbody>
+            <tr>
+            <td>One resistor</td>
+            <td class="us">10&nbsp;Ω</td>
+            <td>0.6&nbsp;A</td>
+            </tr>
+            <tr>
+            <td>Series</td>
+            <td class="us">R₁ + R₂ = 20&nbsp;Ω</td>
+            <td>0.3&nbsp;A</td>
+            </tr>
+            <tr>
+            <td>Parallel</td>
+            <td class="us">(1/R₁ + 1/R₂)⁻¹ = 5&nbsp;Ω</td>
+            <td>1.2&nbsp;A</td>
+            </tr>
+            </tbody>
+            </table>
+          </div>
+        </div>
+        <p><strong>What to change:</strong> voltage, then configuration, then one resistor's value. <strong>What to record:</strong> current, and the voltage across each resistor. <strong>The result that means it landed:</strong> you predicted the series and parallel currents before measuring, and you can explain why parallel resistance is always lower than the smallest individual resistor.</p>
+      </div>
+    </section>
+
+    <section class="section">
+      <div class="wrap">
+        <div class="section-head">
+          <h2>Experiment 7 — waves: change frequency, watch wavelength and speed disagree</h2>
+          <p>This is the experiment that corrects the most common misconception in the topic.</p>
+        </div>
+        <p>Set a wave on a string or in a ripple tank and change the frequency while watching the wavelength. As frequency doubles, the wavelength halves. The product, f × λ, stays constant — and that constant is the wave speed. Now change the medium, or the tension in the string, and the speed changes; the frequency stays whatever the source is doing, so the wavelength adjusts again.</p>
+        <p>The misconception is that changing the frequency changes the speed. It does not. The source sets the frequency; the medium sets the speed; the wavelength is whatever makes v = fλ true. Students who believe frequency controls speed cannot explain why light changes direction when it enters glass — and that is the next experiment.</p>
+        <p><strong>What to change:</strong> frequency, with the medium fixed; then the medium, with frequency fixed. <strong>What to record:</strong> wavelength and the product fλ. <strong>The result that means it landed:</strong> fλ is constant in one medium, changes when the medium changes, and you can state which quantity the source controls and which the medium controls.</p>
+      </div>
+    </section>
+
+    <section class="section">
+      <div class="wrap">
+        <div class="section-head">
+          <h2>Experiment 8 — optics: refraction and the critical angle</h2>
+          <p>Two numbers explain a fibre optic cable and a mirage.</p>
+        </div>
+        <p>Send a ray from air into water and measure the angle of incidence and the angle of refraction. Snell's law says n₁ sin&nbsp;θ₁ = n₂ sin&nbsp;θ₂, so with n = 1.00 for air and n ≈ 1.33 for water, a 30° incident ray refracts to about 22°. Increase the angle and the refracted ray bends further from the normal, but always less than the incident ray, because it is entering the denser medium.</p>
+        <p>Now reverse the direction: go from water into air. As the incident angle rises, the refracted angle rises faster, and at a particular angle it reaches 90° and skims along the surface. Beyond that, nothing refracts at all and the ray reflects entirely. That is total internal reflection, and the critical angle satisfies sin&nbsp;θ<sub>c</sub> = n₂/n₁. For water into air, θ<sub>c</sub> = arcsin(1/1.33) ≈ 48.8°. For glass into air with n = 1.50, it is about 41.8°.</p>
+        <p>This is exactly the mechanism inside an optical fibre: light travelling along the core hits the boundary at an angle greater than the critical angle and reflects instead of escaping, which is why a signal can travel kilometres around a bend. It also explains why water looks shallower than it is, and why a hot road appears to have a puddle on it.</p>
+        <p><strong>What to change:</strong> incident angle, then the pair of media. <strong>What to record:</strong> incident and refracted angles, and where total internal reflection begins. <strong>The result that means it landed:</strong> your measured critical angle matches arcsin(n₂/n₁) to within a couple of degrees, and you can explain why the effect cannot happen going from air into water.</p>
+      </div>
+    </section>
+
+    <section class="section">
+      <div class="wrap">
+        <div class="section-head">
+          <h2>How to record a simulation like a real experiment</h2>
+          <p>Uncertainty, trial count, and an honest list of what you could not control.</p>
+        </div>
+        <p><strong>Report the readout precision as your uncertainty.</strong> If the simulator gives speed to two decimal places, your uncertainty is ±0.005&nbsp;m/s, not zero. That is a real limit and it belongs in the report, even though the model itself is exact.</p>
+        <p><strong>State your trial count.</strong> For a deterministic model you will get identical values every run, and the honest sentence is: "three trials, identical to the displayed precision, because the model contains no random error." That is a correct observation about the tool, and it is far better than inventing a spread.</p>
+        <p><strong>List what you could not control.</strong> Air resistance, apparatus flex, temperature, your own reaction time — none of these exist in the model, and a report that says so is more credible than one that pretends the simulation was a bench. It also tells the reader exactly which conclusions are safe.</p>
+        <p><strong>Compare to a literature value and explain the gap.</strong> A simulated g of 9.81 matching 9.81 proves the model works and nothing else. A simulated g of 9.75 from a coarse length measurement is more interesting, because the gap is your method.</p>
+        <p class="callout"><strong>The sentence to avoid:</strong> "the results were accurate, proving the theory correct." A simulation agreeing with the equation it was built from is not evidence. Say what you learned about the relationship instead.</p>
+      </div>
+    </section>
+
+    <section class="section">
+      <div class="wrap">
+        <div class="section-head">
+          <h2>The five mistakes that make simulated results look perfect and teach nothing</h2>
+          <p>Every one of these produces a beautiful graph and an empty head.</p>
+        </div>
+        <p><strong>1. Changing two variables at once.</strong> Sweeping angle and speed together gives a curve you cannot attribute to either. If a result surprises you, the first question is always which variable actually moved.</p>
+        <p><strong>2. Trusting a single run.</strong> One data point is an anecdote. Even in a deterministic model, repeating at a slightly different value tells you whether the relationship is smooth or whether you landed on a special case.</p>
+        <p><strong>3. Watching the animation instead of reading the numbers.</strong> The picture is the least precise part of the output. Record the readout, plot it, and let the graph tell you what happened — the animation is there to build intuition, not to be the data.</p>
+        <p><strong>4. Ignoring the model's assumptions.</strong> No air resistance, ideal pulleys, massless strings, small angles, perfect components. Each assumption has a range where it holds and a range where it fails, and knowing which is which is the difference between using a model and being fooled by one.</p>
+        <p><strong>5. Reporting the simulation's answer as an experimental result.</strong> A perfect match to a formula is a check on the software, not a discovery. The valuable report says what relationship you confirmed, where it broke, and what a real bench would add.</p>
+        <p>Run the eight experiments above with those five in mind and you will have something a worksheet cannot give you: eight relationships you have seen respond to your own hand, and a clear sense of where each one stops being true. That is what a lab is for. The screen is just a very fast lab with no cleanup.</p>
+      </div>
+    </section>
+
+    <section class="section">
+      <div class="wrap">
+        <div class="section-head">
+          <h2>Where to run these, and what to do next</h2>
+          <p>Pick the experiment that matches this week's topic, not the one that looks most fun.</p>
+        </div>
+        <p>Veelearn's <a href="../physics.html">physics courses</a> put the simulation next to the written lesson and the practice cards for the same skill, so the experiment, the explanation and the questions are not in three separate tabs. The <a href="../simulators.html">simulations hub</a> is the fastest way to open one, the <a href="../simulator-marketplace.html">simulator marketplace</a> lists what is available, and the guide to <a href="best-of-stem-simulations.html">the best STEM simulations</a> compares how different platforms handle the same physics. If you are new to PhET-style tools, <a href="../guides/how-to-use-phet-simulations.html">how to use PhET simulations</a> covers the interface conventions that most browser simulators share.</p>
+        <p>For the theory behind experiment 2, <a href="what-is-newtons-second-law.html">what Newton's second law actually says</a> walks through the force–mass–acceleration relationship and the mistakes that come from misreading it. Read it after the experiment, not before: the graph will make the explanation obvious, and the explanation will make the graph worth remembering.</p>
+      </div>
+    </section>
+
+    <section class="section">
+      <div class="wrap">
+        <div class="section-head">
+          <h2>Four ways to join Veelearn</h2>
+          <p>Free for everyone. Pick the route that fits, or start with a plain account and add a role later.</p>
+        </div>
+        <div class="grid-3">
+          <div class="card">
+            <h3>🎓 Student</h3>
+            <p>Run the simulations, read the lesson behind each one, and practise with hints that name the next move rather than the answer.</p>
+            <p><a class="btn btn-primary btn-sm" href="../student-signup.html">Join as a student</a></p>
+          </div>
+          <div class="card">
+            <h3>👨‍🏫 Teacher</h3>
+            <p>Set a class the experiment before the lab session, so they arrive knowing what the result should look like.</p>
+            <p><a class="btn btn-primary btn-sm" href="../teacher-signup.html">Join as a teacher</a></p>
+          </div>
+          <div class="card">
+            <h3>👨‍👩‍👧 Parent</h3>
+            <p>See what your child has actually mastered, and use the same free material to help without a subscription.</p>
+            <p><a class="btn btn-primary btn-sm" href="../parent-signup.html">Join as a parent</a></p>
+          </div>
+        </div>
+        <div class="grid-3" style="margin-top:18px;">
+          <div class="card">
+            <h3>🏫 School admin</h3>
+            <p>Provision teacher and student accounts across a department, with no per-seat cost and no licence to renew.</p>
+            <p><a class="btn btn-primary btn-sm" href="../school-admin-signup.html">Join as a school</a></p>
+          </div>
+          <div class="card">
+            <h3>Just start</h3>
+            <p>Create a plain account, open a simulation, and decide later whether you want a student, teacher or parent role.</p>
+            <p><a class="btn btn-ghost btn-sm" href="/index.html?auth=register&amp;from=blog-physics-lab-simulator-join">Create a free account</a></p>
+          </div>
+          <div class="card">
+            <h3>Browse first</h3>
+            <p>Look through the physics courses and open a simulation without an account. Nothing is paywalled.</p>
+            <p><a class="btn btn-ghost btn-sm" href="../physics.html">Browse physics</a></p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="cta-band">
+      <div class="wrap">
+        <h2>Eight experiments. One browser. No apparatus list.</h2>
+        <p>Every lesson, practice card and simulation on Veelearn is 100% free, including the tutor — because Veelearn is a nonprofit. Start with the topic you are being taught this week.</p>
+        <div class="hero-cta">
+          <a class="btn btn-light btn-lg" href="/index.html?auth=register&amp;from=blog-physics-lab-simulator-band">Start learning free</a>
+          <a class="btn btn-ghost btn-lg" href="../school-admin-signup.html" style="background:rgba(255,255,255,.12);color:#fff;border-color:rgba(255,255,255,.55);">Set up my school</a>
+        </div>
+        <p class="donate">Veelearn is fiscally sponsored by Hack Club, and every lesson, practice card and simulation stays free for every learner.</p>
+      </div>
+    </section>
+
+    <section class="section faq">
+      <div class="wrap">
+        <div class="section-head">
+          <h2>Physics lab simulator questions, answered</h2>
+        </div>
+        <details>
+          <summary>Are physics lab simulators accurate enough for school?</summary>
+          <p>For school-level work, yes, and often more accurate than a school bench. A good simulation solves the equations exactly, so a projectile range matches v squared sin two theta over g to as many digits as it shows. The catch is that accuracy is not the same as realism: the simulation is accurate about the model it implements, which usually ignores air resistance, has ideal pulleys and no measurement noise. That is fine for learning the relationship and wrong for learning experimental error, which needs a real bench.</p>
+        </details>
+        <details>
+          <summary>What is the best free physics simulator?</summary>
+          <p>The best free one is whichever covers the experiment you are being taught this week and shows you numbers rather than only an animation. Prioritise three things: a readout you can record, the ability to change one variable while the rest stay fixed, and enough range that you can find where the model breaks. Veelearn's browser simulations sit alongside written lessons and practice on the same skill, which removes the gap between watching an experiment and being able to answer a question about it.</p>
+        </details>
+        <details>
+          <summary>Can you do a physics lab entirely online?</summary>
+          <p>You can do the analysis, the prediction and most of the conceptual learning entirely online, and for many courses that is enough. What you cannot do online is practise the physical craft: setting up apparatus, aligning a light beam, judging when a pendulum swing is small enough to count as simple harmonic, or noticing that a wire is warm. If your course requires a laboratory component with supervised hours, a simulation will not satisfy it. Ask the department before you rely on one.</p>
+        </details>
+        <details>
+          <summary>Do colleges accept simulated lab reports?</summary>
+          <p>Sometimes, and usually with conditions. Simulations are commonly accepted for pre-lab work, for theory courses with a computational component, and as documented accommodations. They are rarely accepted in place of a required supervised laboratory unit. The reports that get accepted are the ones that name the model, state which variables were controlled, report trial counts, and compare the simulated value with a literature value rather than presenting a perfect number as if it were measured.</p>
+        </details>
+        <details>
+          <summary>What physics experiments can I do at home?</summary>
+          <p>Pendulum timing with a phone stopwatch, rolling objects down a book propped on a table, measuring the focal length of a magnifying glass in sunlight, and series and parallel circuits with a battery and torch bulbs are all safe and need almost nothing. The honest limitation is measurement precision: a phone stopwatch and a ruler give you roughly five percent uncertainty, which is enough to see a trend and not enough to distinguish close values. Pair the home version with a simulation to check your method.</p>
+        </details>
+        <details>
+          <summary>How is a simulation different from a video?</summary>
+          <p>A video shows you one outcome that somebody else chose. A simulation lets you choose the input and see the consequence, which is the difference between watching a demonstration and doing an experiment. In a video you cannot ask what happens at 37 degrees instead of 45. In a simulation that question takes two seconds, and asking it is the entire learning activity. If a resource only plays, it is a lecture with better graphics.</p>
+        </details>
+        <div class="hero-cta" style="margin-top:24px;">
+          <a class="btn btn-primary btn-lg" href="/index.html?auth=register&amp;from=blog-physics-lab-simulator-faq">Start a free account</a>
+          <a class="btn btn-ghost btn-lg" href="../physics.html">Browse the physics courses</a>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-foot">
+    <div class="wrap">
+      <p><strong>Veelearn is a nonprofit.</strong> Learning is 100% free, and it always will be. Veelearn is a fiscally sponsored project of The Hack Foundation, a 501(c)(3) nonprofit (EIN 81-2908499). Donations are tax-deductible to the full extent of the law.</p>
+      <p>Want to help keep it free? Volunteer by <a href="earn-volunteer-hours-creating-courses.html">creating a course</a>, or share Veelearn with a teacher you know.</p>
+      <ul class="foot-links">
+        <li><a href="../index.html">Home</a></li>
+        <li><a href="../blog.html">Blog</a></li>
+        <li><a href="../physics.html">Physics</a></li>
+        <li><a href="../compare.html">Compare</a></li>
+        <li><a href="../blog/what-is-newtons-second-law.html">Newton's second law</a></li>
+        <li><a href="../blog/best-of-stem-simulations.html">Best STEM simulations</a></li>
+        <li><a href="/index.html?auth=register&amp;from=blog-physics-lab-simulator-foot">Sign up</a></li>
+      </ul>
+    </div>
+  </footer>
+
+  <div class="mobile-cta">
+    <a class="btn btn-primary" href="/index.html?auth=register&amp;from=blog-physics-lab-simulator-sticky">Start learning free</a>
+  </div>
+</body>
+</html>
