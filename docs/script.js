@@ -1252,8 +1252,9 @@ function initializeApp() {
     // helpers but have no SPA sections to switch to, so they skip the check.
     if (document.getElementById("landing-page")) {
         fetchUserProfile();
-        if (new URLSearchParams(window.location.search).get("auth") === "register") {
-            showAuthSection("register");
+        const authParam = new URLSearchParams(window.location.search).get("auth");
+        if (authParam === "register" || authParam === "login") {
+            showAuthSection(authParam);
         }
     }
 }
