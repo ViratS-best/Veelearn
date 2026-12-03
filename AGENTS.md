@@ -4,6 +4,35 @@
 
 ---
 
+### 🚀 DAILY SEO RUN: 6 NEW POSTS (74 TOTAL, 106 URLS), BRAND AND SNIPPET FIXES
+
+**Status**: SHIPPED — 74 posts, 106 sitemap URLs, `build:site` green (75 legacy warnings, not blocking), gh-pages `1685f7a`, source `db3c918`. All six URLs live-verified 200 with the right `<title>` and canonical. Sitemap resubmitted `2026-12-03T00:54:43Z`; Google still showed the previous 100-URL download as the current one (`isPending: true`) at the time of writing.
+
+**Today's data** (GSC `sc-domain:veelearn.org`, 2026-11-01..12-01): homepage 562 imp / 7 clicks / pos 4.97; physics roundup 475 / 4 / 6.68; best-free 469 / 3 / 16.17; high-quality-free 217 / 0 / 31.16; best-of-online 142 / 0 / 14.32; PhET 139 / 1 / 7.88; interactive-vs-video 54 / 2 / 3.76. Brand: `vee learn` 335 imp / 2 clicks at pos 5.17 and `vee learn login` 60 / 0 at pos 7.98 (91 / 0 over six months).
+
+**The six posts** (all in `veelearn-frontend/blog/`, `compare.css` then `blog-warm.css?v=8`, `BlogPosting` + `BreadcrumbList` + `FAQPage`, all four role signup routes, 6-8 unique `from=` tokens):
+
+| Slug | Target query | Evidence |
+|---|---|---|
+| `vee-learn-login` | vee learn login | 92 imp, pos 7.9, 0 clicks over 6 months; no page answered it |
+| `physics-formula-sheet` | physics formula sheet | No page; physics is the biggest cluster (2,498 imp roundup, 1,118 PhET) |
+| `free-body-diagrams` | how to draw a free-body diagram | Force variants sit at pos 46-100 because the Newton explainer is 291 words |
+| `interactive-chemistry-websites` | interactive chemistry websites | 12 imp, pos 28.3, served only by the chemistry hub |
+| `algebra-formula-sheet` | algebra formula sheet | No page; formula lookups already earn impressions at pos 8.7-12 |
+| `how-to-study-when-sick` | how to study for exams when sick | Live autocomplete candidate; nearest page match was AP chemistry help |
+
+**No duplicates**: 74 unique titles. Closest pair is `algebra-formula-sheet` vs `calculus-derivatives-cheat-sheet` at 67% title-token overlap (the build gate fails at 80%); the two formula sheets are 50%. `.seo-tmp/check-post.mjs` (gitignored) enforces title <=65, description 120-160, one H1, FAQ schema matching the visible answer, the four signup routes, dead links, external anchors and title overlap for all six at once, so the parallel writers never had to race on `blog.html`.
+
+**Agent #3 caught a real factual error.** `physics-formula-sheet` claimed AP Physics 1 does not assess fluids. It does: fluids is Unit 8 (10-15% of the multiple-choice section) since the 2024-25 redesign, and the reference booklet's equation section is headed **Mechanics and Fluids**. Thermodynamics is the AP Physics 2 unit. Four body/section passages and both FAQ copies were corrected; the first fix ("the sheet is titled Mechanics and Fluids") was itself imprecise and audit 1 caught it, so the wording now says the booklet *has an equation section headed* Mechanics and Fluids.
+
+**Snippet fixes shipped with the posts**: the homepage title now carries both spellings ("Veelearn (Vee Learn) - Free AI STEM Tutor & Practice", 52 chars) for the 382-impression brand block; `best-of-online-education-platforms` lost its 70-char truncated "Best of ... Complete Comparison Guide" title and its `compare.html` anchor became the exact query - it was the page Google showed at position 1.69 for `compare learning platforms for stem students`, ahead of `compare.html` itself; `interactive-learning-vs-video-lectures` now mirrors its query in the title, description and H1 (99 imp at pos 3.6 with 0 clicks); the Newton description was cut from 163 to 146 chars so it stops truncating; the physics roundup gained a direct-answer verdict and its first comparison table plus a 14->4 min badge; four more read-time badges were corrected (15->3, 10->2, 9->2, 8->2).
+
+**`?auth=login` now works** (`script.js`, homepage bumped to `?v=40`). It calls the existing `showAuthSection("login")`; `?auth=register` and the no-param landing page are unchanged. The login article links it in the card, the section, the table, the steps and the FAQ, with the FAQ schema kept byte-identical.
+
+**Still open, honestly**: no manual Request Indexing (UI-only, and the earlier decision to skip it stands). The site's thinnest ranking pages are still thin - Newton explainer 291 words at position 71, interactive-vs-video 294, best-of-online 376, best-free 349, high-quality 365 - and that is a content job, not a snippet job. `.seo-tmp/seo-plan-2026-12-03.json` no longer matches the chemistry post (four planned H2s were replaced by the eight-tool structure the tool list implies).
+
+---
+
 ### 📡 SITEMAP RESUBMITTED CLEAN (99 URLS); STALE LASTMOD FIXED; REQUEST INDEXING SKIPPED
 
 **Status**: Google has processed the resubmitted sitemap with **99 submitted, 0 errors, 0 warnings, `isPending: false`** (last downloaded `2026-12-02T03:24:03Z`). The four retitled pages are live; the promise fixes and copy repairs shipped in gh-pages `3572c06` (source `b5fefcf`). Manual Request Indexing was **not** performed — see the Request Indexing paragraph.

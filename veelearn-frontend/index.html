@@ -8,10 +8,10 @@
     content="Free AI STEM tutor for K-12 and college: a written lesson for every skill, then guided practice that tracks mastery. Maths, physics, chemistry, biology." />
   <link rel="icon" type="image/png" href="/VEELEARN.png" loading="lazy">
   <link rel="shortcut icon" href="/VEELEARN.png" loading="lazy">
-  <title>Veelearn — Free AI STEM Tutor, Lessons & Practice</title>
+  <title>Veelearn (Vee Learn) — Free AI STEM Tutor &amp; Practice</title>
   <!-- Resource Hints for Performance -->
   <link rel="preload" href="styles.css?v=11" as="style">
-  <link rel="preload" href="script.js?v=39" as="script">
+  <link rel="preload" href="script.js?v=40" as="script">
   <!-- Heavy marketing pages are loaded on demand (no prefetch storm) -->
   <link rel="stylesheet" href="styles.css?v=11" />
   <link rel="stylesheet" href="styles-redesign.css?v=3" />
@@ -41,7 +41,7 @@
   <!-- Open Graph / Facebook -->
   <meta property="og:type" content="website" />
   <meta property="og:url" content="https://veelearn.org/" />
-  <meta property="og:title" content="Veelearn — Free AI STEM Tutor, Lessons & Practice" />
+  <meta property="og:title" content="Veelearn (Vee Learn) — Free AI STEM Tutor &amp; Practice" />
   <meta property="og:description" content="A lesson for every skill, then practice until it's mastered — free for K-12 and college students." />
   <meta property="og:image" content="https://veelearn.org/assets/og-image.png" />
   <meta property="og:site_name" content="Veelearn" />
@@ -207,6 +207,22 @@
   <link rel="stylesheet" href="responsive.css?v=1" />
   <link rel="stylesheet" href="how-it-works-v2.css?v=1" />
   <link rel="stylesheet" href="home-hub.css?v=13" />
+  <style>
+    /* Sponsorship section — promised in sponsor outreach, kept static and simple. */
+    .vl-sponsor { position: relative; z-index: 1; padding: 56px 20px 60px; border-top: 1px solid #f1dfcf; }
+    .vl-sponsor-inner { width: min(980px, 100%); margin: 0 auto; text-align: center; }
+    .vl-sponsor-eyebrow { margin: 0 0 8px; font-size: 12px; font-weight: 800; letter-spacing: .16em; text-transform: uppercase; color: #c2410c !important; }
+    .vl-sponsor h2 { margin: 0 0 12px; padding: 0; border: 0 !important; font-size: clamp(1.5rem, 3.4vw, 2.15rem); line-height: 1.2; color: #2a170e !important; }
+    .vl-sponsor-lede { max-width: 620px; margin: 0 auto 26px; font-size: 1rem; line-height: 1.65; color: #6b5a4e !important; }
+    .vl-sponsor-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 14px; max-width: 640px; margin: 0 auto; }
+    .vl-sponsor-card { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; min-height: 132px; padding: 22px; border: 1.5px dashed #e2c8b2; border-radius: 16px; background: #fff; text-decoration: none; transition: transform .15s ease, box-shadow .15s ease, border-color .15s ease; }
+    .vl-sponsor-card:hover, .vl-sponsor-card:focus-visible { transform: translateY(-2px); border-color: #ea580c; box-shadow: 0 12px 28px rgba(154, 52, 18, .10); }
+    .vl-sponsor-plus { font-size: 26px; font-weight: 700; line-height: 1; color: #ea580c !important; }
+    .vl-sponsor-label { font-size: 1rem; font-weight: 800; color: #2a170e !important; }
+    .vl-sponsor-note { font-size: .82rem; color: #7c6656 !important; }
+    .vl-sponsor-tax { max-width: 760px; margin: 24px auto 0; font-size: 12px; line-height: 1.55; color: #7c6656 !important; }
+    @media (max-width: 560px) { .vl-sponsor { padding: 42px 16px 48px; } }
+  </style>
 </head>
 
 <body class="hub-home">
@@ -996,9 +1012,25 @@
     </section>
   </main>
 
+  <section class="vl-sponsor" id="sponsors" aria-labelledby="vl-sponsor-title">
+    <div class="vl-sponsor-inner">
+      <p class="vl-sponsor-eyebrow">Sponsorship</p>
+      <h2 id="vl-sponsor-title">Free tutoring, open to partners.</h2>
+      <p class="vl-sponsor-lede">Sponsors can keep Veelearn free for every student. A logo and a link to your site would appear here for 12 months, with a short impact report every quarter.</p>
+      <div class="vl-sponsor-grid">
+        <a class="vl-sponsor-card" href="mailto:viratsuper6@gmail.com?subject=Sponsorship%20inquiry%20for%20Veelearn">
+          <span class="vl-sponsor-plus" aria-hidden="true">+</span>
+          <span class="vl-sponsor-label">Become the first sponsor</span>
+          <span class="vl-sponsor-note">Any amount. Every bit keeps tutoring free.</span>
+        </a>
+      </div>
+      <p class="vl-sponsor-tax">Veelearn is a fiscally sponsored project of The Hack Foundation, a 501(c)(3) nonprofit. Charitable donations are tax-deductible to the full extent allowed by law; where a sponsorship includes public recognition, the deductible portion may be limited to the value of those benefits, and The Hack Foundation will confirm this in writing.</p>
+    </div>
+  </section>
+
   <footer>
     <p>&copy; Veelearn is a fiscally sponsored project of The Hack Foundation, a 501(c)(3) nonprofit. EIN: 81-2908499.
-      All donations are tax-deductible to the full extent of the law.</p>
+      Charitable donations are tax-deductible to the full extent allowed by law.</p>
     <nav aria-label="Compare Veelearn" style="margin-top:10px; display:flex; flex-wrap:wrap; gap:8px 18px; font-size:0.9em;">
       <a href="compare.html">Compare</a>
       <a href="compare-khan-academy.html">Veelearn vs Khan Academy</a>
@@ -1355,7 +1387,7 @@
     </div>
   </div>
 
-  <script src="script.js?v=39" defer></script>
+  <script src="script.js?v=40" defer></script>
   <script src="session-panels.js?v=3" defer></script>
   <script src="course-editor-ux.js?v=1" defer></script>
   <script>
