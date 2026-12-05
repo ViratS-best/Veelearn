@@ -8,19 +8,19 @@
   </url>
   <url>
     <loc>https://veelearn.org/math.html</loc>
-    <lastmod>2026-11-30</lastmod>
+    <lastmod>2026-12-05</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.9</priority>
   </url>
   <url>
     <loc>https://veelearn.org/physics.html</loc>
-    <lastmod>2026-11-30</lastmod>
+    <lastmod>2026-12-05</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.9</priority>
   </url>
   <url>
     <loc>https://veelearn.org/chemistry.html</loc>
-    <lastmod>2026-12-03</lastmod>
+    <lastmod>2026-12-05</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.9</priority>
   </url>
@@ -38,7 +38,7 @@
   </url>
   <url>
     <loc>https://veelearn.org/blog.html</loc>
-    <lastmod>2026-12-03</lastmod>
+    <lastmod>2026-12-05</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.9</priority>
   </url>
@@ -170,7 +170,7 @@
   </url>
   <url>
     <loc>https://veelearn.org/blog/best-free-online-stem-courses-2026.html</loc>
-    <lastmod>2026-07-27</lastmod>
+    <lastmod>2026-12-05</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.6</priority>
   </url>
@@ -205,6 +205,12 @@
     <priority>0.6</priority>
   </url>
   <url>
+    <loc>https://veelearn.org/blog/biology-learning-resources.html</loc>
+    <lastmod>2026-12-05</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.6</priority>
+  </url>
+  <url>
     <loc>https://veelearn.org/blog/calculus-derivatives-cheat-sheet.html</loc>
     <lastmod>2026-11-30</lastmod>
     <changefreq>monthly</changefreq>
@@ -219,6 +225,12 @@
   <url>
     <loc>https://veelearn.org/blog/chemistry-practice-problems.html</loc>
     <lastmod>2026-12-01</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.6</priority>
+  </url>
+  <url>
+    <loc>https://veelearn.org/blog/chemistry-reference-sheet.html</loc>
+    <lastmod>2026-12-05</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.6</priority>
   </url>
@@ -243,6 +255,12 @@
   <url>
     <loc>https://veelearn.org/blog/high-quality-free-stem-courses.html</loc>
     <lastmod>2026-07-27</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.6</priority>
+  </url>
+  <url>
+    <loc>https://veelearn.org/blog/homeschool-stem-curriculum.html</loc>
+    <lastmod>2026-12-05</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.6</priority>
   </url>
@@ -289,6 +307,12 @@
     <priority>0.6</priority>
   </url>
   <url>
+    <loc>https://veelearn.org/blog/how-to-learn-astronomy.html</loc>
+    <lastmod>2026-12-05</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.6</priority>
+  </url>
+  <url>
     <loc>https://veelearn.org/blog/how-to-solve-algebra-equations.html</loc>
     <lastmod>2026-07-27</lastmod>
     <changefreq>monthly</changefreq>
@@ -327,6 +351,12 @@
   <url>
     <loc>https://veelearn.org/blog/interactive-learning-vs-video-lectures.html</loc>
     <lastmod>2026-12-03</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.6</priority>
+  </url>
+  <url>
+    <loc>https://veelearn.org/blog/online-physics-tutoring.html</loc>
+    <lastmod>2026-12-05</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.6</priority>
   </url>
@@ -385,6 +415,12 @@
     <priority>0.6</priority>
   </url>
   <url>
+    <loc>https://veelearn.org/blog/virtual-math-manipulatives.html</loc>
+    <lastmod>2026-12-05</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.6</priority>
+  </url>
+  <url>
     <loc>https://veelearn.org/blog/volunteer-hours-for-college-applications.html</loc>
     <lastmod>2026-07-27</lastmod>
     <changefreq>monthly</changefreq>
@@ -422,7 +458,7 @@
   </url>
   <url>
     <loc>https://veelearn.org/blog/what-is-dna.html</loc>
-    <lastmod>2026-07-27</lastmod>
+    <lastmod>2026-12-05</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.6</priority>
   </url>
@@ -476,7 +512,7 @@
   </url>
   <url>
     <loc>https://veelearn.org/blog/what-is-newtons-second-law.html</loc>
-    <lastmod>2026-12-03</lastmod>
+    <lastmod>2026-12-05</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.6</priority>
   </url>
@@ -548,7 +584,7 @@
   </url>
   <url>
     <loc>https://veelearn.org/blog/what-is-the-quadratic-formula.html</loc>
-    <lastmod>2026-07-27</lastmod>
+    <lastmod>2026-12-05</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.6</priority>
   </url>
