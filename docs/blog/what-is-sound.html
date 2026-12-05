@@ -37,7 +37,7 @@
     "author": {"@type": "Organization", "name": "Veelearn"},
     "publisher": {"@type": "Organization", "name": "Veelearn", "logo": "https://veelearn.org/VEELEARN.png"},
     "datePublished": "2026-04-12",
-    "dateModified": "2026-07-27",
+    "dateModified": "2026-12-05",
     "keywords": "what is sound, sound waves, frequency and pitch, amplitude loudness, physics of sound, STEM acoustics",
     "articleSection": "Physics"
   }
@@ -50,6 +50,39 @@
       {"@type": "ListItem", "position": 1, "name": "Home", "item": "https://veelearn.org/index.html"},
       {"@type": "ListItem", "position": 2, "name": "Blog", "item": "https://veelearn.org/blog.html"},
       {"@type": "ListItem", "position": 3, "name": "What Is Sound?", "item": "https://veelearn.org/blog/what-is-sound.html"}
+    ]
+  }
+  </script>
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "FAQPage",
+    "mainEntity": [
+      {
+        "@type": "Question",
+        "name": "Does sound travel in space?",
+        "acceptedAnswer": {"@type": "Answer", "text": "No, not as a mechanical wave. Sound needs particles to push against, and space is close to a perfect vacuum, with only a few atoms per cubic metre. A spacecraft's own hull can carry vibrations, and radio waves travel through space, but an explosion in empty space would not produce a sound you could hear."}
+      },
+      {
+        "@type": "Question",
+        "name": "Why does sound travel faster in water than in air?",
+        "acceptedAnswer": {"@type": "Answer", "text": "Sound speed depends on how quickly a medium pushes back when it is compressed. Water is much stiffer than air and its particles are closer together, so the disturbance passes along faster: about 1,480 metres per second in water against 343 in air at 20 degrees Celsius."}
+      },
+      {
+        "@type": "Question",
+        "name": "What is the difference between pitch and loudness?",
+        "acceptedAnswer": {"@type": "Answer", "text": "Pitch is how high or low a sound seems, and it follows frequency: more oscillations per second means a higher pitch. Loudness is how strong the sound seems, and it follows amplitude and sound intensity. The two are separate: a quiet high note and a loud low note differ in both properties."}
+      },
+      {
+        "@type": "Question",
+        "name": "What does 0 decibels mean?",
+        "acceptedAnswer": {"@type": "Answer", "text": "Zero decibels is a reference point, not silence. It is defined as the sound pressure level of the quietest sound a healthy young ear can just detect, about 20 micropascals. Negative decibel values are possible because the scale is logarithmic, and they describe sounds quieter than that reference."}
+      },
+      {
+        "@type": "Question",
+        "name": "Why do I hear beats when two notes play together?",
+        "acceptedAnswer": {"@type": "Answer", "text": "Beats come from interference between two frequencies that are close but not identical. The waves drift in and out of phase, adding to make a louder sound and cancelling to make a quieter one. The beat frequency equals the difference between the two frequencies, so a 440 Hz and 444 Hz tone beat four times a second."}
+      }
     ]
   }
   </script>
@@ -79,49 +112,138 @@
       </div>
       <h1 style="font-size: 36px; margin-bottom: 20px; line-height: 1.3;">What Is Sound?</h1>
       <div style="color: #6b7280; margin-bottom: 30px; font-size: 14px;">
-        <span>July 27, 2026</span> • <span>8 min read</span> • <span>Physics</span>
+        <span>Updated December 5, 2026</span> • <span>7 min read</span> • <span>Physics</span>
       </div>
       <p style="font-size: 18px; line-height: 1.8; margin-bottom: 30px;">
         Sound is a mechanical wave: vibrating matter creates compressions and rarefactions that travel through a medium such as air, water, or solids. Without a medium, there is no classic sound (which is why space is silent). This article focuses on one main idea — sound is vibration traveling as a wave.
       </p>
+
       <h2 style="font-size: 28px; margin: 40px 0 20px 0;">How Sound Waves Travel</h2>
       <p style="line-height: 1.8; margin-bottom: 20px;">
-        When a speaker cone or vocal cord moves, it pushes nearby air molecules, creating regions of higher and lower pressure. Those pressure variations propagate outward as a longitudinal wave. The wave carries energy; the air itself mostly oscillates in place rather than traveling with the sound.
+        When a speaker cone or vocal cord moves, it pushes nearby air molecules, creating regions of higher and lower pressure. Those pressure variations propagate outward as a longitudinal wave: the particles oscillate back and forth along the same direction the wave travels, rather than up and down like a wave on a string. A region where particles are squeezed together is a compression; a region where they are spread apart is a rarefaction.
+      </p>
+      <p style="line-height: 1.8; margin-bottom: 20px;">
+        The wave carries energy, not matter. The air itself mostly oscillates in place rather than traveling with the sound. That is why a speaker can fill a room without blowing the air out of it, and why a floating candle in front of a speaker flickers with the pressure changes instead of being pushed across the table.
+      </p>
+      <p style="line-height: 1.8; margin-bottom: 20px;">
+        A medium is required because the wave is a chain of pushes between particles. Remove the particles and there is nothing to push. Sound therefore travels through gases, liquids and solids, but not through a vacuum, and it travels at different speeds depending on the medium.
       </p>
 
       <h2 style="font-size: 28px; margin: 40px 0 20px 0;">Frequency, Pitch, Amplitude, and Loudness</h2>
       <ul style="line-height: 1.8; margin-bottom: 20px; padding-left: 25px;">
-        <li><strong>Frequency (Hz)</strong> — How many oscillations per second; higher frequency usually means higher pitch.</li>
+        <li><strong>Frequency (Hz)</strong> — How many oscillations per second; higher frequency usually means higher pitch. Human hearing spans roughly 20 Hz to 20,000 Hz, and that upper limit falls with age.</li>
         <li><strong>Amplitude</strong> — Related to pressure variation size; larger amplitude generally means louder sound.</li>
         <li><strong>Speed</strong> — Depends on the medium — faster in water and solids than in air under typical conditions.</li>
-        <li><strong>Wavelength</strong> — Connected to speed and frequency by v = fλ.</li>
+        <li><strong>Wavelength</strong> — Connected to speed and frequency by v = fλ, where v is speed, f is frequency and λ is wavelength.</li>
       </ul>
+      <p style="line-height: 1.8; margin-bottom: 20px;">
+        Pitch is a perception, not a physical quantity, but it tracks frequency closely for pure tones. Loudness is also a perception: doubling the physical intensity does not double how loud a sound seems. That mismatch is why the decibel scale is logarithmic rather than linear. Sounds below 20 Hz are called infrasound and sounds above 20,000 Hz are ultrasound; both exist physically even though we cannot hear them.
+      </p>
+
+      <h2 style="font-size: 28px; margin: 40px 0 20px 0;">The Decibel Scale</h2>
+      <p style="line-height: 1.8; margin-bottom: 20px;">
+        The decibel exists because the ear responds to an enormous range of intensities. Zero decibels is defined as a reference pressure of 20 micropascals, roughly the quietest sound a healthy young ear can detect. It is not silence: negative values describe sounds quieter than the reference. An increase of 10 decibels means ten times the sound intensity, and roughly twice the perceived loudness. That is why 80 decibels is not twice as intense as 40; it is ten thousand times as intense.
+      </p>
+      <p style="line-height: 1.8; margin-bottom: 20px;">
+        The same arithmetic explains why hearing protection matters. Prolonged exposure at or above about 85 decibels is widely treated as the level at which risk begins for an eight-hour day, and the safe exposure time falls sharply as the level rises. A single very loud event can do damage that accumulates over years.
+      </p>
+
+      <h2 style="font-size: 28px; margin: 40px 0 20px 0;">Speed of Sound in Different Media</h2>
+      <p style="line-height: 1.8; margin-bottom: 20px;">
+        Sound travels at about 343 metres per second in air at 20 degrees Celsius, roughly 1,480 metres per second in water, and around 5,000 metres per second in steel. The pattern is not about density alone: it depends on how stiff the medium is and how the particles are arranged. Steel is much stiffer than air, so a push passes along far faster even though its atoms are packed tightly.
+      </p>
+      <p style="line-height: 1.8; margin-bottom: 20px;">
+        In air, speed rises with temperature by roughly 0.6 metres per second for each degree Celsius, which is why a cold day sounds slightly different from a hot one. Humidity has a smaller effect. In water, temperature, salinity and pressure all change the speed, which is one reason sonar requires careful calibration.
+      </p>
+
+      <h2 style="font-size: 28px; margin: 40px 0 20px 0;">Reflection, Echo and Reverberation</h2>
+      <p style="line-height: 1.8; margin-bottom: 20px;">
+        When a sound wave meets a boundary, part of its energy reflects. A distinct reflection that arrives after a noticeable delay is an echo; the delay is the extra distance divided by the speed of sound. In a room, many reflections arrive close together and blend into reverberation. A hard, empty room reflects strongly and sounds live; curtains, carpets and soft furniture absorb high frequencies and shorten the reverberation time.
+      </p>
+      <p style="line-height: 1.8; margin-bottom: 20px;">
+        Echo sounding uses the same principle deliberately. A pulse is sent out, and the time until its reflection returns gives the distance to the sea floor or to an object. Bats and dolphins use biological versions of the same method, and medical ultrasound uses much higher frequencies to image tissue.
+      </p>
+
+      <h2 style="font-size: 28px; margin: 40px 0 20px 0;">Refraction and Diffraction</h2>
+      <p style="line-height: 1.8; margin-bottom: 20px;">
+        Sound bends when its speed changes. Because speed depends on temperature, a temperature gradient acts like a lens. On a still evening, cooler air near the ground can bend sound downward, which is why distant conversations sometimes carry farther at night. On a hot day the opposite gradient can bend sound upward, making distant sources harder to hear.
+      </p>
+      <p style="line-height: 1.8; margin-bottom: 20px;">
+        Diffraction is the spreading of sound around obstacles and through openings. Longer wavelengths diffract more, which is why a low bass note passes through a doorway or around a corner better than a high cymbal. It also explains why you can hear a conversation through an open window without seeing the speakers.
+      </p>
+
+      <h2 style="font-size: 28px; margin: 40px 0 20px 0;">Interference and Beats</h2>
+      <p style="line-height: 1.8; margin-bottom: 20px;">
+        When two sound waves meet, their pressures add. If a compression meets a compression, the result is louder; if a compression meets a rarefaction, they partly cancel. This is interference, and it is why two speakers can create a quiet spot in a room. With two tones of slightly different frequency, the interference drifts in and out of step and you hear a slow pulsing called beats. The beat frequency is the difference between the two frequencies: 440 Hz and 444 Hz produce four beats per second.
+      </p>
+
+      <h2 style="font-size: 28px; margin: 40px 0 20px 0;">The Doppler Effect</h2>
+      <p style="line-height: 1.8; margin-bottom: 20px;">
+        A source moving toward you compresses the waves ahead of it, so you hear a higher frequency; as it passes and moves away, the waves stretch and the pitch drops. That is the familiar drop in pitch of a passing siren or race car. The same effect applies to light, where a shift toward the red end means the source is moving away. Police radar and weather radar use the Doppler shift of reflected radio waves to measure speed.
+      </p>
+
+      <h2 style="font-size: 28px; margin: 40px 0 20px 0;">Resonance</h2>
+      <p style="line-height: 1.8; margin-bottom: 20px;">
+        Every object has natural frequencies at which it vibrates most easily. Drive it at one of those frequencies and the amplitude builds: that is resonance. A swing pushed in time with its natural rhythm goes higher, a glass can be made to ring at its resonant frequency, and a room can boom at a particular note. Musical instruments are designed around resonance, using strings, air columns and soundboards to reinforce specific frequencies.
+      </p>
+
+      <h2 style="font-size: 28px; margin: 40px 0 20px 0;">How the Ear Hears</h2>
+      <p style="line-height: 1.8; margin-bottom: 20px;">
+        The outer ear funnels pressure waves into the ear canal, where they strike the eardrum. Three small bones in the middle ear — the malleus, incus and stapes — amplify the vibration and pass it to the cochlea, a fluid-filled spiral. Inside, hair cells along the basilar membrane respond to different frequencies: high frequencies near the entrance, low frequencies farther along. The cells convert motion into electrical signals, and the auditory nerve carries those signals to the brain.
+      </p>
+      <p style="line-height: 1.8; margin-bottom: 20px;">
+        Damage to hair cells is permanent in humans, which is why loud noise is cumulative and why hearing protection is worth the trouble. The brain does further processing: it localises sound using the tiny difference in arrival time between the two ears and the way the outer ear shapes the spectrum.
+      </p>
 
       <h2 style="font-size: 28px; margin: 40px 0 20px 0;">Hearing and Perception</h2>
       <p style="line-height: 1.8; margin-bottom: 20px;">
-        Human hearing roughly spans 20 Hz to 20,000 Hz, with sensitivity peaking in the speech range. The ear converts mechanical vibrations into neural signals. Perceived loudness is not a simple linear scale — that is why decibels (a logarithmic measure) are used for sound intensity level.
+        Human hearing roughly spans 20 Hz to 20,000 Hz, with sensitivity peaking in the speech range between about 2,000 and 5,000 Hz. The ear converts mechanical vibrations into neural signals. Perceived loudness is not a simple linear scale — that is why decibels are used for sound intensity level. Perception also depends on frequency: a 50 Hz tone and a 5,000 Hz tone at the same measured level do not sound equally loud.
       </p>
 
       <h2 style="font-size: 28px; margin: 40px 0 20px 0;">Everyday Applications</h2>
       <p style="line-height: 1.8; margin-bottom: 20px;">
-        Music, ultrasound imaging, noise control, architectural acoustics, and sonar all apply wave principles. Understanding frequency and interference also helps explain beats, resonance, and why rooms can amplify certain notes.
+        Music, ultrasound imaging, noise control, architectural acoustics, and sonar all apply wave principles. Understanding frequency and interference also helps explain beats, resonance, and why rooms can amplify certain notes. Noise-cancelling headphones use a microphone to sample the incoming sound and play an inverted copy, so destructive interference reduces the low-frequency hum. The same idea, at a much larger scale, is used to quiet ventilation ducts and engine exhausts.
       </p>
 
       <div style="background: #f8fafc; border: 1px solid #e5e7eb; border-radius: 12px; padding: 24px; margin: 24px 0;">
         <p style="margin: 0; line-height: 1.8;">Main takeaway: Sound is a mechanical wave of vibrating matter. Frequency links to pitch; amplitude links to loudness; a medium is required.</p>
       </div>
 
+      <h2 style="font-size: 28px; margin: 40px 0 20px 0;">Frequently Asked Questions</h2>
+      <details style="margin-bottom: 16px; padding: 16px; border: 1px solid #e5e7eb; border-radius: 10px;">
+        <summary style="font-weight: 600; cursor: pointer;">Does sound travel in space?</summary>
+        <p style="line-height: 1.8; margin: 12px 0 0;">No, not as a mechanical wave. Sound needs particles to push against, and space is close to a perfect vacuum, with only a few atoms per cubic metre. A spacecraft's own hull can carry vibrations, and radio waves travel through space, but an explosion in empty space would not produce a sound you could hear.</p>
+      </details>
+      <details style="margin-bottom: 16px; padding: 16px; border: 1px solid #e5e7eb; border-radius: 10px;">
+        <summary style="font-weight: 600; cursor: pointer;">Why does sound travel faster in water than in air?</summary>
+        <p style="line-height: 1.8; margin: 12px 0 0;">Sound speed depends on how quickly a medium pushes back when it is compressed. Water is much stiffer than air and its particles are closer together, so the disturbance passes along faster: about 1,480 metres per second in water against 343 in air at 20 degrees Celsius.</p>
+      </details>
+      <details style="margin-bottom: 16px; padding: 16px; border: 1px solid #e5e7eb; border-radius: 10px;">
+        <summary style="font-weight: 600; cursor: pointer;">What is the difference between pitch and loudness?</summary>
+        <p style="line-height: 1.8; margin: 12px 0 0;">Pitch is how high or low a sound seems, and it follows frequency: more oscillations per second means a higher pitch. Loudness is how strong the sound seems, and it follows amplitude and sound intensity. The two are separate: a quiet high note and a loud low note differ in both properties.</p>
+      </details>
+      <details style="margin-bottom: 16px; padding: 16px; border: 1px solid #e5e7eb; border-radius: 10px;">
+        <summary style="font-weight: 600; cursor: pointer;">What does 0 decibels mean?</summary>
+        <p style="line-height: 1.8; margin: 12px 0 0;">Zero decibels is a reference point, not silence. It is defined as the sound pressure level of the quietest sound a healthy young ear can just detect, about 20 micropascals. Negative decibel values are possible because the scale is logarithmic, and they describe sounds quieter than that reference.</p>
+      </details>
+      <details style="margin-bottom: 16px; padding: 16px; border: 1px solid #e5e7eb; border-radius: 10px;">
+        <summary style="font-weight: 600; cursor: pointer;">Why do I hear beats when two notes play together?</summary>
+        <p style="line-height: 1.8; margin: 12px 0 0;">Beats come from interference between two frequencies that are close but not identical. The waves drift in and out of phase, adding to make a louder sound and cancelling to make a quieter one. The beat frequency equals the difference between the two frequencies, so a 440 Hz and 444 Hz tone beat four times a second.</p>
+      </details>
 
       <div style="background: linear-gradient(135deg, rgba(102, 126, 234, 0.1), rgba(6, 182, 212, 0.1)); border: 1px solid #e5e7eb; border-radius: 12px; padding: 30px; margin: 40px 0;">
         <h3 style="margin: 0 0 15px 0;">Ready to learn by doing?</h3>
         <p style="color: #6b7280; margin: 0 0 20px 0;">Join Veelearn for free interactive STEM courses, simulations, and AI-assisted learning — and earn volunteer hours by creating educational content.</p>
-        <a href="../index.html" style="display: inline-block; padding: 12px 24px; background: #667eea; color: white !important; text-decoration: none; border-radius: 8px; font-weight: 600;">Join Veelearn</a>
+        <a href="/index.html?auth=register&amp;from=blog-sound-cta" style="display: inline-block; padding: 12px 24px; background: #667eea; color: white !important; text-decoration: none; border-radius: 8px; font-weight: 600;">Start free</a>
+        <a href="what-is-waves.html" style="display: inline-block; padding: 12px 24px; margin-left: 8px; color: #4c1d95; text-decoration: none; border-radius: 8px; font-weight: 600;">Wave properties next</a>
+        <p style="color: #6b7280; margin: 18px 0 0; font-size: 14px;">Joining as a <a href="/student-signup.html" style="color: #667eea;">student</a>, <a href="/teacher-signup.html" style="color: #667eea;">teacher</a>, <a href="/parent-signup.html" style="color: #667eea;">parent</a> or <a href="/school-admin-signup.html" style="color: #667eea;">school admin</a>? Each route takes about a minute.</p>
       </div>
       <div style="margin-top: 50px; padding-top: 30px; border-top: 1px solid #e5e7eb;">
         <h3 style="margin-bottom: 20px;">Related Articles</h3>
         <ul style="line-height: 2; padding-left: 25px;">
           <li><a href="what-is-waves.html" style="color: #667eea;">What Are Waves?</a></li>
           <li><a href="what-is-light.html" style="color: #667eea;">What Is Light?</a></li>
+          <li><a href="what-is-kinetic-energy.html" style="color: #667eea;">What Is Kinetic Energy?</a></li>
           <li><a href="how-to-calculate-physics-problems.html" style="color: #667eea;">How to Calculate Physics Problems</a></li>
         </ul>
       </div>
@@ -133,14 +255,14 @@
     <h2 style="margin:0 0 10px;color:#fff;font-size:clamp(1.5rem,3vw,2.1rem);line-height:1.15;">Sign up to start learning now!</h2>
     <p style="margin:0 auto 20px;max-width:640px;color:#ddd6fe;font-size:1rem;line-height:1.6;">Veelearn is a nonprofit, so every AI lesson, practice card and simulation is 100% free — and it stays that way. Fiscally sponsored by Hack Club.</p>
     <p style="margin:0 0 18px;">
-      <a href="/index.html?auth=register&from=site-cta" style="display:inline-block;padding:14px 26px;margin:4px;border-radius:999px;background:#fff;color:#4c1d95;font-weight:800;text-decoration:none;">Sign up to start learning now!</a>
-      <a href="/teacher-signup.html?from=site-cta" style="display:inline-block;padding:14px 26px;margin:4px;border-radius:999px;border:1px solid rgba(255,255,255,.4);color:#fff;font-weight:700;text-decoration:none;">I'm a teacher</a>
+      <a href="/index.html?auth=register&amp;from=blog-sound-band" style="display:inline-block;padding:14px 26px;margin:4px;border-radius:999px;background:#fff;color:#4c1d95;font-weight:800;text-decoration:none;">Sign up to start learning now!</a>
+      <a href="/teacher-signup.html?from=blog-sound-band" style="display:inline-block;padding:14px 26px;margin:4px;border-radius:999px;border:1px solid rgba(255,255,255,.4);color:#fff;font-weight:700;text-decoration:none;">I'm a teacher</a>
     </p>
     <p style="margin:0;font-size:.88rem;color:#c4b5fd;">Keep it free for everyone: <a href="https://hcb.hackclub.com/veelearn" style="color:#fff;text-decoration:underline;">donate here</a> · <a href="/compare.html" style="color:#fff;text-decoration:underline;">compare Veelearn</a></p>
   </section>
   <!-- /VEELEARN-SIGNUP-CTA -->
 <footer>
-    <p>&copy; 2026 Veelearn. A Hack Foundation Project.</p>
+    <p>&#169; 2026 Veelearn. A Hack Foundation Project.</p>
   </footer>
   <script src="../script.js"></script>
   <script src="../mobile-responsive.js?v=2" defer></script>
