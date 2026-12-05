@@ -97,7 +97,8 @@ function analyse(file) {
 
 function categoryFor(post) {
   const text = `${post.title} ${post.slug} ${post.description}`.toLowerCase();
-  if (/physics|newton|kinetic|wave|light|electric|magnet|thermodynam|quantum|sound|energy/.test(text)) return 'physics';
+  if (/homeschool|curriculum|teacher|classroom|parent/.test(text)) return 'education';
+  if (/physics|newton|kinetic|wave|light|electric|magnet|thermodynam|quantum|sound|energy|astronomy|astro|planet|star|galaxy|universe|cosmo/.test(text)) return 'physics';
   if (/chemistry|chem|periodic|mole|balanc|stoichiometr|organic|biochem|dna|photosynthesis|cell biol/.test(text)) return 'chemistry';
   if (/math|algebra|calculus|geometry|trigonometry|statistic|probability|equation|quadratic|pythagorean|linear|fraction|decimal/.test(text)) return 'math';
   return 'education';
