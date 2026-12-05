@@ -35,7 +35,7 @@
     "author": {"@type": "Organization", "name": "Veelearn"},
     "publisher": {"@type": "Organization", "name": "Veelearn", "logo": "https://veelearn.org/VEELEARN.png"},
     "datePublished": "2026-04-12",
-    "dateModified": "2026-07-27"
+    "dateModified": "2026-12-05"
   }
   </script>
   <script type="application/ld+json">
@@ -46,6 +46,54 @@
       {"@type": "ListItem", "position": 1, "name": "Home", "item": "https://veelearn.org/index.html"},
       {"@type": "ListItem", "position": 2, "name": "Blog", "item": "https://veelearn.org/blog.html"},
       {"@type": "ListItem", "position": 3, "name": "What is Photosynthesis", "item": "https://veelearn.org/blog/what-is-photosynthesis.html"}
+    ]
+  }
+  </script>
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "FAQPage",
+    "mainEntity": [
+      {
+        "@type": "Question",
+        "name": "Do plants photosynthesise at night?",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "No. The light-dependent reactions need light to excite electrons, so they stop when it is dark. The Calvin cycle does not use light directly, but it depends on the ATP and NADPH those reactions make, so it also stops once the supply runs out. Plants respire all the time, day and night, which is a separate process."
+        }
+      },
+      {
+        "@type": "Question",
+        "name": "Where does the oxygen released by photosynthesis come from?",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "It comes from water, not carbon dioxide. In the light-dependent reactions, an enzyme complex splits water molecules to replace the electrons that light has excited away from photosystem II. That splitting releases oxygen as a by-product. Isotope-labelling experiments, which traced oxygen-18 from water into the oxygen gas, confirmed this."
+        }
+      },
+      {
+        "@type": "Question",
+        "name": "Is photosynthesis the reverse of respiration?",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "Only in the overall equation. Photosynthesis stores energy in glucose and releases oxygen; aerobic respiration uses glucose and oxygen and releases carbon dioxide and water. But the two pathways use different enzymes, different intermediates and different locations, and photosynthesis is driven by light rather than by a proton gradient alone. Treat the reversed equation as a summary, not a mechanism."
+        }
+      },
+      {
+        "@type": "Question",
+        "name": "Why are leaves green?",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "Chlorophyll absorbs light most strongly in the blue-violet and red parts of the spectrum and absorbs green light poorly. The green wavelengths are reflected and scattered, so that is the colour that reaches your eye. Accessory pigments such as carotenoids absorb other wavelengths and help protect the leaf from excess light, which is why leaves can look yellow or red when chlorophyll breaks down."
+        }
+      },
+      {
+        "@type": "Question",
+        "name": "What is the difference between the light-dependent and light-independent reactions?",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "The light-dependent reactions happen in the thylakoid membranes, use light and water, and produce ATP, NADPH and oxygen. The light-independent reactions, or Calvin cycle, happen in the stroma, use ATP and NADPH to fix carbon dioxide into sugar, and do not use light directly. The second stage depends on the first for its energy and reducing power."
+        }
+      }
     ]
   }
   </script>
@@ -79,34 +127,215 @@
       <h1 style="font-size: 36px; margin-bottom: 20px; line-height: 1.3;">What is Photosynthesis?</h1>
       
       <div style="color: var(--text-muted); margin-bottom: 30px; font-size: 14px;">
-        <span>April 12, 2026</span> • <span>12 min read</span> • <span>Biology</span>
+        <span>April 12, 2026</span> • <span>9 min read</span> • <span>Biology</span>
       </div>
 
-      <p style="font-size: 18px; line-height: 1.8; margin-bottom: 30px;">
-        Photosynthesis is the process by which plants convert light energy into chemical energy stored in glucose. This fundamental process produces oxygen and forms the base of most food chains on Earth.
+      <p style="font-size: 18px; line-height: 1.8; margin-bottom: 24px;">
+        Photosynthesis is the process by which plants, algae and some bacteria convert light energy into chemical energy stored in glucose. It produces the oxygen in the atmosphere and forms the base of most food chains on Earth. The summary equation is easy to memorise; understanding why each part happens is what exam questions actually test.
       </p>
 
-      <h2 style="font-size: 28px; margin: 40px 0 20px 0;">The Photosynthesis Equation</h2>
+      <p style="line-height: 1.8; margin-bottom: 30px;">
+        This guide walks through the balanced equation, the structure of the chloroplast, both stages of the process, the factors that limit the rate, and the mistakes that cost the most marks. It assumes no chemistry beyond the idea that atoms are rearranged, not created or destroyed.
+      </p>
+
+      <h2 style="font-size: 28px; margin: 40px 0 20px 0;">The balanced equation</h2>
       
       <div style="background: var(--bg-card); border: 1px solid var(--border); border-radius: 12px; padding: 30px; text-align: center; margin: 30px 0; font-size: 20px; font-family: monospace;">
-        6CO₂ + 6H₂O + Light Energy → C₆H₁₂O₆ + 6O₂
+        6CO₂ + 6H₂O + light energy → C₆H₁₂O₆ + 6O₂
       </div>
 
-      <h2 style="font-size: 28px; margin: 40px 0 20px 0;">Two Stages of Photosynthesis</h2>
+      <p style="line-height: 1.8; margin-bottom: 16px;">
+        Six carbon dioxide molecules and six water molecules are rearranged into one glucose molecule and six oxygen molecules. Count the atoms and the equation balances: six carbons and eighteen oxygens on each side, and twelve hydrogens on each side. Light energy is written above the arrow because it is the energy input that drives the reaction, not a substance with atoms to count.
+      </p>
 
-      <h3 style="font-size: 24px; margin: 30px 0 15px 0;">Light-Dependent Reactions</h3>
-      <p style="line-height: 1.8; margin-bottom: 20px;">Occur in thylakoid membranes. Chlorophyll absorbs light, splits water molecules, and produces ATP and NADPH while releasing oxygen.</p>
+      <p style="line-height: 1.8; margin-bottom: 16px;">
+        The equation hides two details that examiners like. First, the oxygen released is not the oxygen from carbon dioxide; it comes from water. Second, the reaction is not a single step but two linked stages that happen in different parts of the chloroplast and pass energy to each other as ATP and NADPH.
+      </p>
 
-      <h3 style="font-size: 24px; margin: 30px 0 15px 0;">Light-Independent Reactions (Calvin Cycle)</h3>
-      <p style="line-height: 1.8; margin-bottom: 20px;">Occur in stroma. Use ATP and NADPH from light reactions to convert CO₂ into glucose through carbon fixation.</p>
+      <p style="line-height: 1.8; margin-bottom: 16px;">
+        The glucose is not only food. It is a building block: plants convert it into cellulose for cell walls, starch for storage, and the carbon skeletons of amino acids and other molecules. That is why photosynthesis is better described as the entry point for carbon into living systems than as a simple food-making reaction.
+      </p>
 
-            <div style="background: linear-gradient(135deg, rgba(102, 126, 234, 0.1), rgba(6, 182, 212, 0.1)); border: 1px solid #e5e7eb; border-radius: 12px; padding: 30px; margin: 40px 0;">
-        <h3 style="margin: 0 0 15px 0;">Ready to learn by doing?</h3>
-        <p style="color: #6b7280; margin: 0 0 20px 0;">Join Veelearn for free interactive STEM courses, simulations, and AI-assisted learning — and earn volunteer hours by creating educational content.</p>
-        <a href="../index.html" style="display: inline-block; padding: 12px 24px; background: #667eea; color: white !important; text-decoration: none; border-radius: 8px; font-weight: 600;">Join Veelearn</a>
+      <div style="background: linear-gradient(135deg, rgba(102, 126, 234, 0.1), rgba(6, 182, 212, 0.1)); border: 1px solid #e5e7eb; border-radius: 12px; padding: 26px; margin: 30px 0;">
+        <p style="margin: 0 0 14px; color: #4b5563;">Want to test yourself on the light reactions and the Calvin cycle?</p>
+        <a href="/index.html?auth=register&amp;from=blog-photosynthesis-body" style="display: inline-block; padding: 12px 24px; background: #667eea; color: white !important; text-decoration: none; border-radius: 8px; font-weight: 600;">Practise free on Veelearn</a>
       </div>
 
-</article>
+      <h2 style="font-size: 28px; margin: 40px 0 20px 0;">Inside the chloroplast</h2>
+
+      <p style="line-height: 1.8; margin-bottom: 16px;">
+        A chloroplast has a double membrane and a fluid interior called the stroma. Inside the stroma sits a third membrane system folded into flattened sacs called thylakoids. Where thylakoids stack, the stacks are called grana. The space inside a thylakoid is the lumen, and the space between the thylakoid membrane and the inner chloroplast membrane is the stroma.
+      </p>
+
+      <p style="line-height: 1.8; margin-bottom: 16px;">
+        That geography matters because the two stages happen in different places. The light-dependent reactions are embedded in the thylakoid membrane. The Calvin cycle runs in the stroma. The membrane is not a passive container: it holds the photosystems, the electron transport chain and the ATP synthase, and it separates the lumen from the stroma so that a proton gradient can build up across it.
+      </p>
+
+      <p style="line-height: 1.8; margin-bottom: 16px;">
+        Chloroplasts also contain their own small circular DNA and ribosomes, which is evidence for the endosymbiotic theory: they are descended from free-living photosynthetic bacteria that were engulfed by an ancestral plant cell. This is a common exam question and a useful reminder that the organelle is not just a bag of enzymes.
+      </p>
+
+      <h2 style="font-size: 28px; margin: 40px 0 20px 0;">Why leaves are green</h2>
+
+      <p style="line-height: 1.8; margin-bottom: 16px;">
+        The main pigment is chlorophyll, with chlorophyll a and chlorophyll b absorbing slightly different wavelengths. Both absorb strongly in the blue-violet region around 430 to 450 nanometres and in the red region around 640 to 680 nanometres. They absorb green light around 500 to 550 nanometres poorly.
+      </p>
+
+      <p style="line-height: 1.8; margin-bottom: 16px;">
+        Light that is not absorbed is reflected or transmitted, so the light leaving the leaf is enriched in green. That is the colour you see. Carotenoids absorb in the blue-green region and pass some of that energy to chlorophyll; they also dissipate excess energy and protect the leaf from damage. In autumn, chlorophyll breaks down first, which unmasks the carotenoids and makes leaves look yellow or orange.
+      </p>
+
+      <h2 style="font-size: 28px; margin: 40px 0 20px 0;">Stage 1: the light-dependent reactions</h2>
+
+      <p style="line-height: 1.8; margin-bottom: 16px;">
+        These reactions begin when a pigment molecule in photosystem II absorbs a photon. The energy excites an electron to a higher energy level, and the electron is passed along a chain of carriers in the thylakoid membrane. The photosystem is now short of an electron, and it replaces it by splitting water: two water molecules are broken into four protons, four electrons and one oxygen molecule. The oxygen is released as a gas.
+      </p>
+
+      <p style="line-height: 1.8; margin-bottom: 16px;">
+        As electrons move down the transport chain, they release energy, and part of that energy is used to pump protons from the stroma into the thylakoid lumen. The resulting proton gradient is a store of potential energy. Protons flow back out through ATP synthase, and the enzyme uses that flow to join ADP and inorganic phosphate into ATP. This is chemiosmosis, the same principle that drives ATP production in mitochondria.
+      </p>
+
+      <p style="line-height: 1.8; margin-bottom: 16px;">
+        The electron ends up at photosystem I, where a second photon excites it again. It is then passed to a carrier and used to reduce NADP⁺ to NADPH. The overall products of the stage are ATP, NADPH and oxygen. ATP and NADPH are the energy currency and reducing power that the next stage needs; oxygen is a by-product that happens to be essential for aerobic life.
+      </p>
+
+      <h2 style="font-size: 28px; margin: 40px 0 20px 0;">Stage 2: the Calvin cycle</h2>
+
+      <p style="line-height: 1.8; margin-bottom: 16px;">
+        The Calvin cycle takes place in the stroma and does not use light directly, which is why it was once called the dark reaction. That name is misleading: the cycle usually runs during the day because it depends on the ATP and NADPH made by the light reactions, and it stops when that supply runs out.
+      </p>
+
+      <p style="line-height: 1.8; margin-bottom: 16px;">
+        The cycle has three phases. In carbon fixation, the enzyme RuBisCO attaches carbon dioxide to a five-carbon sugar called RuBP, producing two three-carbon molecules of 3-phosphoglycerate. In reduction, ATP and NADPH convert those molecules into glyceraldehyde-3-phosphate, a three-carbon sugar. In regeneration, more ATP is used to rebuild RuBP so the cycle can continue.
+      </p>
+
+      <p style="line-height: 1.8; margin-bottom: 16px;">
+        Most of the glyceraldehyde-3-phosphate is recycled to regenerate RuBP; a small fraction is exported to make glucose and other sugars. Each turn of the cycle fixes one carbon dioxide molecule, so six turns are needed for one glucose. That costs eighteen ATP and twelve NADPH, which is why the light reactions must keep running.
+      </p>
+
+      <p style="line-height: 1.8; margin-bottom: 16px;">
+        RuBisCO is thought to be the most abundant enzyme on Earth, and it is also slow. It can bind oxygen instead of carbon dioxide, a wasteful side reaction called photorespiration that consumes energy and releases carbon dioxide. Photorespiration becomes more likely when it is hot and dry, because stomata close to save water and the carbon dioxide concentration inside the leaf falls.
+      </p>
+
+      <h2 style="font-size: 28px; margin: 40px 0 20px 0;">What limits the rate</h2>
+
+      <p style="line-height: 1.8; margin-bottom: 16px;">
+        The rate of photosynthesis is set by the factor in shortest supply, which is the law of limiting factors. Three are commonly tested. Light intensity: as light increases, the rate rises and then plateaus when another factor becomes limiting. Carbon dioxide concentration: the same shape, because RuBisCO can only fix so much carbon per second. Temperature: the reactions are enzyme-catalysed, so the rate rises to an optimum and then falls as enzymes denature.
+      </p>
+
+      <p style="line-height: 1.8; margin-bottom: 16px;">
+        Water is an input, but it usually limits photosynthesis indirectly. When water is scarce, the plant closes its stomata to reduce transpiration, and that also cuts the supply of carbon dioxide. The leaf may then have plenty of light and still photosynthesise slowly, which is why drought reduces crop yield even on sunny days.
+      </p>
+
+      <h2 style="font-size: 28px; margin: 40px 0 20px 0;">C3, C4 and CAM plants</h2>
+
+      <p style="line-height: 1.8; margin-bottom: 16px;">
+        Most plants fix carbon dioxide directly with RuBisCO and are called C3 plants, because the first stable product has three carbons. In hot, dry conditions they lose water and photorespire. Two alternative strategies reduce that loss.
+      </p>
+
+      <div class="table-card">
+        <div class="table-scroll" style="overflow-x: auto;">
+          <table class="cmp">
+            <thead>
+              <tr>
+                <th>Type</th>
+                <th>Examples</th>
+                <th>How carbon is fixed</th>
+                <th>Trade-off</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>C3</td>
+                <td>Wheat, rice, soy</td>
+                <td>RuBisCO fixes CO₂ directly in the mesophyll</td>
+                <td>Efficient in cool, moist conditions; photorespiration rises in heat</td>
+              </tr>
+              <tr>
+                <td>C4</td>
+                <td>Maize, sugarcane, sorghum</td>
+                <td>CO₂ is first fixed into a four-carbon acid in the mesophyll, then released to RuBisCO in the bundle sheath</td>
+                <td>Better in heat and high light; costs extra ATP per carbon fixed</td>
+              </tr>
+              <tr>
+                <td>CAM</td>
+                <td>Cacti, pineapple, agave</td>
+                <td>Stomata open at night; CO₂ is stored as organic acids and used by the Calvin cycle by day</td>
+                <td>Survives drought; slow growth because carbon gain is limited</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <h2 style="font-size: 28px; margin: 40px 0 20px 0;">Six common mistakes</h2>
+
+      <p style="line-height: 1.8; margin-bottom: 14px;">
+        <strong>1. Saying the oxygen comes from carbon dioxide.</strong> It comes from water, which is split to replace the electrons lost by photosystem II. Carbon dioxide supplies carbon, not the oxygen gas.
+      </p>
+
+      <p style="line-height: 1.8; margin-bottom: 14px;">
+        <strong>2. Saying plants only respire at night.</strong> Plants respire all the time. During the day, photosynthesis usually outpaces respiration, so the plant takes in more carbon dioxide than it releases, but both processes are running.
+      </p>
+
+      <p style="line-height: 1.8; margin-bottom: 14px;">
+        <strong>3. Saying the Calvin cycle only happens in the dark.</strong> It does not need light directly, but it needs ATP and NADPH from the light reactions, so it normally runs in daylight. Calling it the dark reaction causes the error.
+      </p>
+
+      <p style="line-height: 1.8; margin-bottom: 14px;">
+        <strong>4. Treating photosynthesis as respiration in reverse.</strong> The overall equations are reverses of each other, but the pathways use different enzymes, intermediates and locations. Similar summary, different mechanism.
+      </p>
+
+      <p style="line-height: 1.8; margin-bottom: 14px;">
+        <strong>5. Assuming more light always means more photosynthesis.</strong> The rate plateaus when another factor is limiting, and very high light can damage the photosystems, a phenomenon called photoinhibition.
+      </p>
+
+      <p style="line-height: 1.8; margin-bottom: 16px;">
+        <strong>6. Saying a plant's mass comes from the soil.</strong> Most of the dry mass comes from carbon dioxide in the air, fixed into organic molecules. Soil supplies water and minerals, not the bulk of the carbon.
+      </p>
+
+      <h2 style="font-size: 28px; margin: 40px 0 20px 0;">Why it matters</h2>
+
+      <p style="line-height: 1.8; margin-bottom: 16px;">
+        Photosynthesis is the bridge between the sun's energy and the biosphere. It supplies the oxygen that aerobic respiration depends on, the organic carbon that feeds almost every food chain, and the fossil fuels that industrial society has burned in reverse. It also regulates atmospheric carbon dioxide, which is why deforestation and ocean acidification are not separate issues from climate change.
+      </p>
+
+      <p style="line-height: 1.8; margin-bottom: 16px;">
+        For a student, the topic is a model of how biology, chemistry and physics meet: light behaves as a wave and a particle, electrons move between molecules, enzymes lower activation energy, and membranes store energy as a gradient. If you can explain the two stages without notes and predict what happens when one input is removed, you understand the topic rather than memorising it.
+      </p>
+
+      <h2 style="font-size: 28px; margin: 40px 0 20px 0;">Frequently asked questions</h2>
+
+      <details style="margin-bottom: 16px; padding: 16px; border: 1px solid #e5e7eb; border-radius: 10px;">
+        <summary style="font-weight: 700; cursor: pointer;">Do plants photosynthesise at night?</summary>
+        <p style="line-height: 1.8; margin: 12px 0 0;">No. The light-dependent reactions need light to excite electrons, so they stop when it is dark. The Calvin cycle does not use light directly, but it depends on the ATP and NADPH those reactions make, so it also stops once the supply runs out. Plants respire all the time, day and night, which is a separate process.</p>
+      </details>
+
+      <details style="margin-bottom: 16px; padding: 16px; border: 1px solid #e5e7eb; border-radius: 10px;">
+        <summary style="font-weight: 700; cursor: pointer;">Where does the oxygen released by photosynthesis come from?</summary>
+        <p style="line-height: 1.8; margin: 12px 0 0;">It comes from water, not carbon dioxide. In the light-dependent reactions, an enzyme complex splits water molecules to replace the electrons that light has excited away from photosystem II. That splitting releases oxygen as a by-product. Isotope-labelling experiments, which traced oxygen-18 from water into the oxygen gas, confirmed this.</p>
+      </details>
+
+      <details style="margin-bottom: 16px; padding: 16px; border: 1px solid #e5e7eb; border-radius: 10px;">
+        <summary style="font-weight: 700; cursor: pointer;">Is photosynthesis the reverse of respiration?</summary>
+        <p style="line-height: 1.8; margin: 12px 0 0;">Only in the overall equation. Photosynthesis stores energy in glucose and releases oxygen; aerobic respiration uses glucose and oxygen and releases carbon dioxide and water. But the two pathways use different enzymes, different intermediates and different locations, and photosynthesis is driven by light rather than by a proton gradient alone. Treat the reversed equation as a summary, not a mechanism.</p>
+      </details>
+
+      <details style="margin-bottom: 16px; padding: 16px; border: 1px solid #e5e7eb; border-radius: 10px;">
+        <summary style="font-weight: 700; cursor: pointer;">Why are leaves green?</summary>
+        <p style="line-height: 1.8; margin: 12px 0 0;">Chlorophyll absorbs light most strongly in the blue-violet and red parts of the spectrum and absorbs green light poorly. The green wavelengths are reflected and scattered, so that is the colour that reaches your eye. Accessory pigments such as carotenoids absorb other wavelengths and help protect the leaf from excess light, which is why leaves can look yellow or red when chlorophyll breaks down.</p>
+      </details>
+
+      <details style="margin-bottom: 16px; padding: 16px; border: 1px solid #e5e7eb; border-radius: 10px;">
+        <summary style="font-weight: 700; cursor: pointer;">What is the difference between the light-dependent and light-independent reactions?</summary>
+        <p style="line-height: 1.8; margin: 12px 0 0;">The light-dependent reactions happen in the thylakoid membranes, use light and water, and produce ATP, NADPH and oxygen. The light-independent reactions, or Calvin cycle, happen in the stroma, use ATP and NADPH to fix carbon dioxide into sugar, and do not use light directly. The second stage depends on the first for its energy and reducing power.</p>
+      </details>
+
+      <p style="line-height: 1.8; margin: 30px 0 0;">
+        Ready to check whether you can explain both stages without notes? <a href="/index.html?auth=register&amp;from=blog-photosynthesis-faq" style="color: #667eea; font-weight: 600;">Open a free photosynthesis practice set on Veelearn</a> and work through the questions one at a time.
+      </p>
+
+    </article>
   </main>
 
   
@@ -115,7 +344,7 @@
     <h2 style="margin:0 0 10px;color:#fff;font-size:clamp(1.5rem,3vw,2.1rem);line-height:1.15;">Sign up to start learning now!</h2>
     <p style="margin:0 auto 20px;max-width:640px;color:#ddd6fe;font-size:1rem;line-height:1.6;">Veelearn is a nonprofit, so every AI lesson, practice card and simulation is 100% free — and it stays that way. Fiscally sponsored by Hack Club.</p>
     <p style="margin:0 0 18px;">
-      <a href="/index.html?auth=register&from=site-cta" style="display:inline-block;padding:14px 26px;margin:4px;border-radius:999px;background:#fff;color:#4c1d95;font-weight:800;text-decoration:none;">Sign up to start learning now!</a>
+      <a href="/index.html?auth=register&amp;from=site-cta" style="display:inline-block;padding:14px 26px;margin:4px;border-radius:999px;background:#fff;color:#4c1d95;font-weight:800;text-decoration:none;">Sign up to start learning now!</a>
       <a href="/teacher-signup.html?from=site-cta" style="display:inline-block;padding:14px 26px;margin:4px;border-radius:999px;border:1px solid rgba(255,255,255,.4);color:#fff;font-weight:700;text-decoration:none;">I'm a teacher</a>
     </p>
     <p style="margin:0;font-size:.88rem;color:#c4b5fd;">Keep it free for everyone: <a href="https://hcb.hackclub.com/veelearn" style="color:#fff;text-decoration:underline;">donate here</a> · <a href="/compare.html" style="color:#fff;text-decoration:underline;">compare Veelearn</a></p>
