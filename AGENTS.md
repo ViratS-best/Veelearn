@@ -4,6 +4,35 @@
 
 ---
 
+### 🚀 DAILY SEO RUN 2: 6 NEW POSTS (80 TOTAL, 112 URLS), 9 THIN PAGES REBUILT
+
+**Status**: SHIPPED 2026-12-05 — `build:site` green (80 posts validated, 112 URLs, 51 legacy warnings, down from 67), `docs/` byte-identical, master `4fe82d9`, gh-pages force-pushed after each commit. Sitemap resubmitted; the live file serves 112 URLs, 35 of them dated 2026-12-05.
+
+**Data** (GSC `sc-domain:veelearn.org`, 2026-11-04..12-04): 2,240 impressions, 18 clicks, 0.80% CTR, average position 11.95. Homepage 560/8/pos 5.22; best-free 459/3/14.98; physics roundup 528/3/6.82; high-quality 202/0/30.0; best-of-online 139/0/13.39; PhET guide 128/0/8.02. Brand: `vee learn` 324/3/5.23, `veelearn` 46/4/2.15, `vee learn login` 65/0/7.97.
+
+**The six posts** (all in `veelearn-frontend/blog/`, `compare.css` then `blog-warm.css?v=8`, three JSON-LD blocks, four role routes, 6-7 unique `from=` tokens):
+
+| Slug | Target | Evidence |
+|---|---|---|
+| `online-physics-tutoring` | online physics tutor | pos 7; tutoring-query family at pos 5-7; no tutoring page existed |
+| `chemistry-reference-sheet` | chemistry reference sheet | periodic-table queries pos 45-56; no chemistry lookup sheet |
+| `how-to-learn-astronomy` | how to learn astronomy | astronomy explainer 16 imp at pos 12.4, the best-positioned science page |
+| `virtual-math-manipulatives` | virtual math manipulatives | math visualization pos 43, virtual protractor pos 61-70; protractor simulator had no inbound link |
+| `biology-learning-resources` | biology learning resources | DNA 8 imp at pos 76.6, ecology 3 at 65.7; no biology hub while physics/chemistry/math each had one |
+| `homeschool-stem-curriculum` | homeschool stem curriculum | online stem curriculum 13 imp at 37.2; parent-signup 10 imp at 8.9; zero of 74 posts mentioned homeschooling |
+
+**Nine pages expanded, not just six written**: best-free 289→1,751 words; Newton second law 260→1,787; quadratic formula 219→1,423; DNA 188→1,346; chemistry roundup 217→1,875; photosynthesis 133→2,000; astronomy 330→1,933; sound 320→1,818; high-quality-free 305→1,612 and refocused from a competing course list into **How to Judge a Free STEM Course: 6 Checks**. The best-free roundup's five checks became a pointer to it, so the two no longer compete. All nine carry today's `dateModified`.
+
+**Snippet pass**: every one of the 80 posts now has a title at or under 65 characters and a description between 120 and 160 — 16 titles and 13 descriptions rewritten. The sitemap dates 35 URLs 2026-12-05. Read-time badges and two misfiled hub categories (astronomy → physics, homeschool → education) were corrected; `categoryFor()` now routes both.
+
+**Correction, recorded honestly**: an earlier note in this run called the Newton meta descriptions "apostrophe-broken". They were not — a double-quoted HTML attribute may legally contain apostrophes, and Google parsed them fine. The validator's regex was wrong; `.seo-tmp/check-post.mjs` and `inspect-meta.mjs` now parse `content="..."` first. Only `what-is-newtons-first-law` had a real defect (a ~178-character description), and it was shortened.
+
+**Audits**: three `freebuff-auditor` passes. Every material finding was fixed: stale `dateModified` on edited pages, the 16 remaining snippet overflows, two ~200-word stubs rebuilt, the duplicate checklist removed, the scorecard's 6-9 band defined, and the online-platforms roundup taken from 488 to 1,813 words with a ten-platform table.
+
+**Not done**: `best-of-stem-simulations` (247 words, zero impressions) untouched; about 30 legacy explainers remain under 700 body words; `blog.html` still hand-maintains card metadata and only inserts missing cards; all 80 posts still duplicate their nav/footer shell. Manual Request Indexing remains UI-only and was not attempted.
+
+---
+
 ### 🚀 DAILY SEO RUN: 6 NEW POSTS (74 TOTAL, 106 URLS), BRAND AND SNIPPET FIXES
 
 **Status**: SHIPPED — 74 posts, 106 sitemap URLs, `build:site` green (75 legacy warnings, not blocking), gh-pages `aedbd88`. All six URLs live-verified 200 with the right `<title>` and canonical. Sitemap resubmitted `2026-12-03T00:54:43Z`; Google still showed the previous 100-URL download as the current one (`isPending: true`) at the time of writing.
