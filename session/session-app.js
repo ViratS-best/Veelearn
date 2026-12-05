@@ -1,0 +1,2271 @@
+/**
+ * Session page controller.
+ *
+ * One question on screen at a time, graded on the server. The page never decides
+ * whether an answer is right — it renders whatever the engine returns, so a
+ * modified client cannot award itself XP or a mastery dot.
+ */
+(function () {
+  const API_BASE_URL = (() => {
+    const host = window.location.hostname;
+    if (host.includes('veelearn.org')) return 'https://api.veelearn.org';
+    if (host.includes('github.io')) return 'https://veelearn.onrender.com';
+    if (host === 'localhost' || host === '127.0.0.1') return 'http://localhost:3000';
+    return window.location.origin;
+  })();
+
+  // The session is an httpOnly cookie, so there is no token to read here. Ask the
+  // API who we are; only a request it rejects sends the visitor back to sign in.
+  const token = null;
+  (async () => {
+    try {
+      const me = await fetch(`${API_BASE_URL}/api/users/me`, { credentials: 'include' });
+      if (me.status === 401 || me.status === 403) window.location.href = 'index.html';
+    } catch (_) { /* offline: leave the page alone */ }
+  })();
+
+  const params = new URLSearchParams(window.location.search);
+  const storedMinutes = parseInt((() => { try { return localStorage.getItem('learnerSessionMinutes') || ''; } catch (_) { return ''; } })(), 10);
+  const requestedMinutes = Math.min(90, Math.max(5, parseInt(params.get('minutes') || '', 10) || storedMinutes || 15));
+  const requestedTrack = params.get('track') || '';
+  const requestedMode = params.get('mode') || '';
+  const requestedCourse = params.get('course') || '';
+  const requestedSession = params.get('session') || '';
+
+  const esc = (window.SessionMap && window.SessionMap.esc) || String;
+  const dotsHtml = (window.SessionMap && window.SessionMap.dotsHtml) || (() => '');
+  const trackName = (window.SessionMap && window.SessionMap.trackName) || ((t) => t || 'Practice');
+
+  const el = (id) => document.getElementById(id);
+
+  // MathJax arrives async; every render asks it to typeset the live nodes so a
+  // stem like $(x-r)^2$ never shows as raw dollars.
+  let mathPending = false;
+
+  function mathReady() {
+    const mj = window.MathJax;
+    return !!(mj && mj.startup && typeof mj.typesetPromise === 'function');
+  }
+
+  /**
+   * MathJax is loaded async, so the first renders happen before it exists. Rather
+   * than dropping those calls (which is why LaTeX only appeared after answering,
+   * when a later render happened to land), remember that a typeset is owed and
+   * run it the moment the typesetter is up.
+   */
+  let typesetTimer = null;
+
+  /**
+   * MathJax rejects a typeset call made while it is still working on the previous
+   * one (which is exactly what happens when a streamed lesson is being typeset as
+   * the first question appears). Coalesce the calls, and retry if it was busy —
+   * otherwise the stem kept its raw dollars until some later render.
+   */
+  function typesetContent() {
+    if (!mathReady()) {
+      mathPending = true;
+      const wait = () => {
+        if (mathReady()) {
+          if (mathPending) {
+            mathPending = false;
+            typesetContent();
+          }
+          return;
+        }
+        setTimeout(wait, 120);
+      };
+      setTimeout(wait, 120);
+      return;
+    }
+    clearTimeout(typesetTimer);
+    typesetTimer = setTimeout(() => runTypeset(0), 60);
+  }
+
+  function runTypeset(attempt) {
+    const nodes = ['sx-stem', 'sx-options', 'sx-feedback', 'sx-hintbox', 'sx-intro-text', 'sx-ask-log']
+      .map((id) => document.getElementById(id))
+      .filter(Boolean);
+    if (!nodes.length) return;
+    Promise.resolve(window.MathJax.startup.promise)
+      .then(() => window.MathJax.typesetPromise(nodes))
+      .catch(() => {
+        if (attempt < 6) setTimeout(() => runTypeset(attempt + 1), 220);
+      });
+  }
+
+  const state = {
+    id: null,
+    session: null,
+    item: null,
+    question: null,
+    hints: 0,
+    qStart: 0,
+    deadline: 0,
+    timer: null,
+    busy: false,
+    solved: false,
+    ending: false,
+    ended: false,
+    introSeen: new Set(),
+    map: null,
+    coach: null,
+    visualReady: false
+  };
+
+  const TIER_LABEL = { 1: 'recall', 2: 'apply', 3: 'stretch', 4: 'challenge' };
+
+  // ------------------------------------------------------------------ helpers
+  async function api(path, body, timeout = 40000) {
+    // A request that never settles used to leave `busy` true forever, which reads
+    // as "the buttons stopped working". Every call now has a deadline.
+    const controller = typeof AbortController === 'function' ? new AbortController() : null;
+    const timer = controller ? setTimeout(() => controller.abort(), timeout) : null;
+    let res;
+    try {
+      res = await fetch(`${API_BASE_URL}${path}`, {
+        method: body ? 'POST' : 'GET',
+        headers: Object.assign(
+          token ? { Authorization: `Bearer ${token}` } : {},
+          body ? { 'Content-Type': 'application/json' } : {}
+        ),
+        credentials: 'include',
+        body: body ? JSON.stringify(body) : undefined,
+        signal: controller ? controller.signal : undefined
+      });
+    } catch (err) {
+      throw new Error(
+        err && err.name === 'AbortError' ? 'That took too long. Try again.' : 'Network error. Try again.'
+      );
+    } finally {
+      if (timer) clearTimeout(timer);
+    }
+
+    if (res.status === 401 || res.status === 403) {
+      localStorage.removeItem('token');
+      window.location.href = 'index.html';
+      throw new Error('Please sign in again');
+    }
+
+    const payload = await res.json().catch(() => ({}));
+    if (!res.ok || payload.success === false) {
+      throw new Error(payload.message || `Something went wrong (${res.status})`);
+    }
+    return payload.data;
+  }
+
+  function showError(message) {
+    const box = el('sx-error');
+    if (!box) return;
+    box.textContent = message || 'Something went wrong. Try again.';
+    box.hidden = false;
+  }
+
+  function hideError() {
+    const box = el('sx-error');
+    if (box) {
+      box.hidden = true;
+      box.textContent = '';
+    }
+  }
+
+  function hideCards() {
+    if (window.Board && Board.isOpen()) Board.close();
+    ['sx-intro', 'sx-question-card', 'sx-summary'].forEach((id) => {
+      const node = el(id);
+      if (node) node.hidden = true;
+    });
+  }
+
+  // -------------------------------------------------------------------- timer
+  function formatClock(ms) {
+    const total = Math.max(0, Math.round(ms / 1000));
+    const m = Math.floor(total / 60);
+    const s = total % 60;
+    return `${m}:${String(s).padStart(2, '0')}`;
+  }
+
+  function stopTimer() {
+    if (state.timer) {
+      clearInterval(state.timer);
+      state.timer = null;
+    }
+  }
+
+  function paintTimer() {
+    const left = Math.max(0, state.deadline - Date.now());
+    const node = el('sx-timer');
+    if (node) {
+      node.textContent = formatClock(left);
+      node.classList.toggle('is-low', left < 60000);
+    }
+    if (left <= 0) {
+      stopTimer();
+      finish('time');
+    }
+  }
+
+  function startTimer(remainingMs) {
+    stopTimer();
+    state.deadline = Date.now() + Math.max(0, Number(remainingMs) || 0);
+    paintTimer();
+    state.timer = setInterval(paintTimer, 1000);
+  }
+
+  // -------------------------------------------------------------------- focus
+  /**
+   * The rail lists one skill per row, grouped by the unit it belongs to. Each
+   * row's single circle is that skill (not a four-dot mastery strip): the count
+   * matches the skills in the unit, hovering names the skill and its level, and
+   * a completed skill's circle fills in as the plan advances.
+   */
+  function renderFocus(focus, activeId) {
+    const list = el('sx-focus');
+    if (!list) return;
+    const groups = [];
+    (focus || []).forEach((f) => {
+      const key = f.unitLabel || (f.unitIndex ? `Unit ${f.unitIndex}` : 'This session');
+      let group = groups.find((g) => g.key === key);
+      if (!group) {
+        group = { key, items: [] };
+        groups.push(group);
+      }
+      group.items.push(f);
+    });
+
+    list.innerHTML = groups
+      .map((group) => {
+        const done = group.items.filter((f) => f.status === 'done').length;
+        const rows = group.items
+          .map((f) => {
+            const isActive = Number(f.id) === Number(activeId);
+            const level = Math.max(0, Math.min(4, Number(f.level) || 0));
+            // A unit that closed below the gate is not "done": it is not solid yet,
+            // and the rail says so instead of showing a tick at 2 of 4.
+            const gate = Math.max(1, Math.min(4, Number(f.gate) || 3));
+            const weak = f.status === 'done' && level < gate;
+            const mark = weak ? '!' : f.status === 'done' ? '✓' : f.status === 'deferred' ? '–' : isActive ? '●' : '○';
+            const cls = ['sx-focus-item'];
+            if (weak) cls.push('is-weak');
+            else if (f.status === 'done') cls.push('is-done');
+            else if (f.status === 'deferred') cls.push('is-deferred');
+            else if (isActive) cls.push('is-active');
+            const state = weak
+                ? 'not solid yet'
+                : f.status === 'done'
+                  ? 'done'
+                  : isActive
+                    ? 'current skill'
+                    : 'not started';
+            const tip = `${f.name} — ${state}, mastery ${level} of 4${weak ? `, needs ${gate}` : ''}`;
+            return `<li class="${cls.join(' ')}" title="${esc(tip)}">
+          <span class="sx-focus-mark" title="${esc(f.name)}" aria-hidden="true">${mark}</span>
+          <span class="sx-focus-name">${esc(f.name)}</span>
+          ${f.isReview ? '<span class="sx-badge">review</span>' : ''}
+          <span class="sx-focus-level" title="Mastery ${level} of 4">${level}/4${weak ? `<span class="sx-focus-gate">→${gate}</span>` : ''}</span>
+        </li>`;
+          })
+          .join('');
+        return `<li class="sx-focus-unit">
+          <p class="sx-unit-name"><span>${esc(group.key)}</span><span class="sx-unit-count">${done}/${group.items.length}</span></p>
+          <ul class="sx-unit-skills">${rows}</ul>
+        </li>`;
+      })
+      .join('');
+  }
+
+  // -------------------------------------------------------------------- cards
+  /**
+   * A lesson written now, for this unit, streamed as the model types it. The
+   * static `item.intro` is only the seed: the learner watches it being written
+   * instead of being handed the finished paragraph after a spinner.
+   *
+   * A vague unit can make the tutor think out loud ("The user wants me to…").
+   * That is not a lesson: planning lines are dropped here, and every remaining
+   * section is kept — a lesson with worked examples has many paragraphs, so
+   * keeping only the last one (the old behaviour) threw the teaching away.
+   */
+  const PLANNING_TELL =
+    /(the user wants|the user is asking|the user asked|the learner wants|i need to teach|i should teach|i should interpret|given the ambiguity|the safest approach is|that actually makes sense|the most sensible interpretation|as an ai|these instructions|this prompt|word count|let me (?:think|plan|write|draft|work out))/i;
+  const PLANNING_LEAD =
+    /^(the user|the learner|i need to|i should|i'll|i will now|let me|we need to|okay,?\s+(?:so|let)|hmm\b|wait\b|given the ambiguity|the most sensible|plan:|draft:|outline of the lesson|thinking:)/i;
+  // The brief's own sentences, quoted back by the model instead of taught.
+  const BRIEF_ECHO =
+    /(named in one line|two to four short paragraphs|state the example in its own sentence|slightly harder example worked the same way|the mistake learners usually make here|teach from the unit material|never use one of this unit|draw a picture with a small github-style|finish every sentence, every step|shape it exactly like this|the outline material covers|structure plan:|the final task gives)/i;
+
+  function cleanLesson(text, opts) {
+    let raw = String(text || '').trim();
+    if (!raw) return '';
+    raw = raw
+      .replace(/<(?:thinking|thought|reasoning|scratchpad)>[\s\S]*?<\/(?:thinking|thought|reasoning|scratchpad)>/gi, ' ')
+      .replace(/^\s*(?:thinking|planning|reasoning|analysis|scratchpad)\s*:[^\n]*(?:\n(?!\s*\n)[^\n]*)*/i, ' ')
+      .trim();
+    if (!raw) return '';
+
+    const kept = [];
+    let dropping = false;
+    raw.split(/\r?\n/).forEach((line) => {
+      const trimmed = line.trim();
+      if (!trimmed) {
+        dropping = false;
+        kept.push('');
+        return;
+      }
+      // A section heading always belongs to the lesson.
+      if (/^#{1,4}\s/.test(trimmed)) {
+        dropping = false;
+        kept.push(trimmed);
+        return;
+      }
+      if (dropping) return;
+      const meta =
+        PLANNING_TELL.test(trimmed) ||
+        BRIEF_ECHO.test(trimmed) ||
+        (PLANNING_LEAD.test(trimmed) && /\b(i|me|we|the user|the learner)\b/i.test(trimmed.slice(0, 40)));
+      if (meta) {
+        dropping = true;
+        return;
+      }
+      kept.push(trimmed);
+    });
+
+    let out = kept
+      .join('\n')
+      .replace(/\n{3,}/g, '\n\n')
+      .trim();
+    // The lesson starts at its first heading; everything before one is the model
+    // quoting the brief or planning, which must never be typed onto the card.
+    const heading = out.search(/^#{2,3}\s+\S/m);
+    if (heading > 0) out = out.slice(heading).trim();
+    else if (heading < 0 && opts && opts.requireHeading) return '';
+    return out.length >= 40 ? out : '';
+  }
+
+  /** **bold** only; everything else stays text so MathJax still sees $...$. */
+  function renderInline(node, text) {
+    String(text || '')
+      .split(/\*\*([^*]{1,160})\*\*/g)
+      .forEach((part, i) => {
+        if (!part) return;
+        if (i % 2 === 1) {
+          const strong = document.createElement('strong');
+          strong.textContent = part;
+          node.appendChild(strong);
+        } else {
+          node.appendChild(document.createTextNode(part));
+        }
+      });
+  }
+
+  /**
+   * The learning section: the model writes "## The idea", worked examples with
+   * numbered steps and a "Watch out" block. Render those as real headings, lists
+   * and tables so a long lesson reads like a lesson instead of one wall of text.
+   */
+  function renderLesson(box, text) {
+    if (!box) return null;
+    const raw = String(text || '').trim();
+    box.textContent = '';
+    if (!raw) return null;
+
+    let firstTable = null;
+
+    // A fenced block is a picture/diagram the model drew in text: keep it as
+    // preformatted text instead of letting the backticks spill into a paragraph.
+    const segments = [];
+    const fence = /```[a-zA-Z]*\r?\n([\s\S]*?)```/g;
+    let cursor = 0;
+    let match;
+    while ((match = fence.exec(raw)) !== null) {
+      if (match.index > cursor) segments.push({ text: raw.slice(cursor, match.index) });
+      segments.push({ code: match[1].replace(/\s+$/, '') });
+      cursor = match.index + match[0].length;
+    }
+    if (cursor < raw.length) segments.push({ text: raw.slice(cursor) });
+
+    const blocks = [];
+    segments.forEach((segment) => {
+      if (segment.code != null) {
+        blocks.push({ code: segment.code });
+        return;
+      }
+      segment.text
+        .split(/\n{2,}/)
+        .map((block) => block.trim())
+        .filter(Boolean)
+        .forEach((block) => blocks.push({ text: block }));
+    });
+
+    blocks.forEach((entry) => {
+      if (entry.code != null) {
+        const pre = document.createElement('pre');
+        pre.className = 'sx-lesson-pre';
+        pre.textContent = entry.code;
+        box.appendChild(pre);
+        return;
+      }
+      const block = entry.text;
+      {
+        const lines = block
+          .split('\n')
+          .map((l) => l.trim())
+          .filter(Boolean);
+        if (!lines.length) return;
+
+        const head = lines[0].match(/^#{1,4}\s+(.*)$/);
+        if (head) {
+          const h = document.createElement('h3');
+          h.className = 'sx-lesson-h';
+          h.textContent = head[1].replace(/[:.]+$/, '');
+          box.appendChild(h);
+          lines.shift();
+          if (!lines.length) return;
+        }
+
+        if (lines.every((l) => /^[-*•]\s+/.test(l))) {
+          const ul = document.createElement('ul');
+          ul.className = 'sx-lesson-list';
+          lines.forEach((l) => {
+            const li = document.createElement('li');
+            renderInline(li, l.replace(/^[-*•]\s+/, ''));
+            ul.appendChild(li);
+          });
+          box.appendChild(ul);
+          return;
+        }
+
+        if (lines.every((l) => /^\d+[.)]\s+/.test(l))) {
+          const ol = document.createElement('ol');
+          ol.className = 'sx-lesson-list sx-lesson-steps';
+          lines.forEach((l) => {
+            const li = document.createElement('li');
+            renderInline(li, l.replace(/^\d+[.)]\s+/, ''));
+            ol.appendChild(li);
+          });
+          box.appendChild(ol);
+          return;
+        }
+
+        if (lines.some((l) => /^\|/.test(l))) {
+          const holder = document.createElement('div');
+          holder.className = 'sx-lesson-table';
+          const table = renderTables(holder, lines.join('\n'));
+          if (table) {
+            box.appendChild(holder);
+            if (!firstTable) firstTable = table;
+            return;
+          }
+        }
+
+        const p = document.createElement('p');
+        p.className = 'sx-lesson-p';
+        renderInline(p, lines.join(' '));
+        box.appendChild(p);
+      }
+    });
+
+    return firstTable || box.querySelector('.sx-table');
+  }
+
+  function paintSentences(box, text) {
+    const raw = String(text || '');
+    const parts = raw.match(/[^.!?\n]*[.!?]+[\s]*|\n+|.+$/g) || [];
+    box.textContent = '';
+    const spans = [];
+    parts.forEach((part) => {
+      if (!part) return;
+      const span = document.createElement('span');
+      span.className = 'sx-sent';
+      span.textContent = part;
+      box.appendChild(span);
+      spans.push(span);
+    });
+    return spans;
+  }
+
+  let lastPointAt = 0;
+  let lastPointed = null;
+
+  /** Keep Vee beside the sentence it is currently writing, not the whole block. */
+  function pointAtSentence(spans, box) {
+    if (!state.visualReady || !window.Mascot) return;
+    const target = (spans && spans.length ? spans[spans.length - 1] : box) || null;
+    if (!target) return;
+    if (!target || target === lastPointed) return;
+    if (Date.now() - lastPointAt < 600) return;
+    lastPointAt = Date.now();
+    lastPointed = target;
+    Mascot.mood('talking');
+    Promise.resolve(Mascot.pointAt(target)).catch(() => {});
+  }
+
+  /**
+   * Once the lesson is on screen, underline the parts worth remembering.
+   * MathJax rewrites the paragraph, so the anchor is the block and the phrase is
+   * matched against the text actually rendered — a span would already be gone.
+   */
+  function underlineKeyParts(box, text) {
+    if (!state.visualReady || !window.Annotate || !box) return;
+    const shown = String(box.innerText || box.textContent || '').replace(/\s+/g, ' ');
+    const src = String(text || shown).replace(/\s+/g, ' ');
+    const sentences = (src.match(/[^.!?]*[.!?]+/g) || [src]).map((s) => s.trim()).filter((s) => s.length > 24);
+    if (!sentences.length) return;
+    const math = sentences.find((s) => /\$[^$]+\$/.test(s));
+    const rule = sentences.find((s) => /\b(because|means|remember|rule|key|notice|so)\b/i.test(s));
+    const picks = [math || rule || sentences[0]].filter(Boolean);
+    picks.forEach((sentence, i) => {
+      const clean = sentence.replace(/\$[^$]*\$/g, ' ').replace(/\s+/g, ' ').trim();
+      const words = clean.split(' ').filter(Boolean);
+      // Start on something worth underlining, not on "It" or "So".
+      const lead = /^(it|this|that|they|so|and|but|then)$/i.test(words[0] || '') ? 1 : 0;
+      const body = words.slice(lead);
+      let phrase = '';
+      for (let n = Math.min(7, body.length); n >= 3; n -= 1) {
+        const slice = body.slice(0, n);
+        // Do not end a passage on a preposition or a joining word.
+        if (/^(from|of|to|in|for|with|and|or|but|so|the|a|an)$/i.test(slice[slice.length - 1] || '')) continue;
+        const cand = slice.join(' ').replace(/[,;:]$/, '');
+        if (cand.length >= 8 && shown.includes(cand)) {
+          phrase = cand;
+          break;
+        }
+      }
+      if (!phrase) return;
+      setTimeout(() => {
+        if (!box.getClientRects().length) return;
+        ink(() => Annotate.underline({ anchor: box, text: phrase, ms: 420 }));
+        if (i === 0 && window.Mascot) Promise.resolve(Mascot.pointAt(box)).catch(() => {});
+      }, 260 + i * 340);
+    });
+  }
+
+  async function streamTeach(container, { silent, fresh } = {}) {
+    if (!state.id) return '';
+    const box = container || el('sx-intro-text');
+    if (!box) return '';
+    box.textContent = '';
+    box.classList.add('is-streaming');
+    const status = el('sx-teach-status');
+    // Nothing is on the card until the first heading arrives, so say what is
+    // happening rather than leaving an empty box with a cursor in it.
+    if (status) status.hidden = false;
+    lastPointed = null;
+
+    let text = '';
+    let typesetAt = 0;
+    let lastPaint = 0;
+    try {
+      const res = await fetch(`${API_BASE_URL}/api/session/${state.id}/teach`, {
+        method: 'POST',
+        headers: Object.assign({ 'Content-Type': 'application/json' }, token ? { Authorization: `Bearer ${token}` } : {}),
+        credentials: 'include',
+        // A fresh lesson is a different explanation, not the same text replayed.
+        body: JSON.stringify(fresh ? { fresh: true } : {})
+      });
+      if (!res.ok || !res.body) throw new Error('teach unavailable');
+
+      const reader = res.body.getReader();
+      const decoder = new TextDecoder();
+      let buffer = '';
+      for (;;) {
+        const { value, done } = await reader.read();
+        if (done) break;
+        buffer += decoder.decode(value, { stream: true });
+        const frames = buffer.split('\n\n');
+        buffer = frames.pop() || '';
+        for (const frame of frames) {
+          const lines = frame.split('\n');
+          const event = (lines.find((l) => l.startsWith('event:')) || '').slice(6).trim();
+          const dataLine = lines.find((l) => l.startsWith('data:'));
+          if (!dataLine) continue;
+          let data = {};
+          try {
+            data = JSON.parse(dataLine.slice(5).trim());
+          } catch (_) {
+            continue;
+          }
+          if (event === 'delta' && data.t) {
+            // One chunk at a time: this is the model's own token, not a replay.
+            text += data.t;
+            if (Date.now() - lastPaint > 90) {
+              lastPaint = Date.now();
+              // Headings are markers, not words: while the lesson is being typed
+              // they would appear as "##". They become real headings at the end.
+              const live = cleanLesson(text, { requireHeading: true }).replace(/^#{1,4}\s+/gm, '');
+              if (live && status) status.hidden = true;
+              pointAtSentence(paintSentences(box, live), box);
+            }
+            if (Date.now() - typesetAt > 700) {
+              typesetAt = Date.now();
+              typesetContent();
+            }
+          } else if (event === 'done' && data.text) {
+            text = data.text;
+            pointAtSentence(paintSentences(box, cleanLesson(text)), box);
+          }
+        }
+      }
+    } catch (_) {
+      text = box.textContent || '';
+    }
+    text = cleanLesson(text) || String(text || '');
+    if (!String(text).trim() && state.item && state.item.intro) {
+      text = state.item.intro;
+      paintSentences(box, text);
+    }
+
+    box.classList.remove('is-streaming');
+    if (status) status.hidden = true;
+    // The finished lesson is laid out in sections: idea, worked examples, watch out.
+    const table = renderLesson(box, text);
+    typesetContent();
+    if (!box.getClientRects().length) return text;
+    if (table && state.visualReady && window.Mascot) {
+      Promise.resolve(Mascot.pointAt(table)).catch(() => {});
+    } else {
+      underlineKeyParts(box, text);
+    }
+    return text;
+  }
+
+  function showIntro(sessionState) {
+    const item = sessionState.item;
+    hideCards();
+    el('sx-loading').hidden = true;
+    el('sx-intro').hidden = false;
+    el('sx-intro-kicker').textContent = item.isReview ? 'Review' : 'Learning';
+    el('sx-intro-skill').textContent = item.name;
+    el('sx-intro-text').textContent = item.intro || '';
+    el('sx-intro-start').textContent = 'Start practice';
+    if (state.visualReady && window.Mascot) {
+      Mascot.mood('talking');
+      Promise.resolve(Mascot.pointAt('#sx-intro-text')).catch(() => {});
+    }
+
+    const teachBtn = el('sx-intro-teach');
+    let taught = false;
+    const teach = async () => {
+      if (teachBtn) {
+        teachBtn.disabled = true;
+        teachBtn.textContent = 'Writing…';
+      }
+      // The first arrival writes the lesson; every press after that asks for a
+      // different explanation of the same idea.
+      await streamTeach(el('sx-intro-text'), { fresh: taught });
+      taught = true;
+      if (teachBtn) {
+        teachBtn.disabled = false;
+        teachBtn.textContent = 'Explain it again';
+      }
+      // The practice button stays under the lesson, however long it ran.
+      const start = el('sx-intro-start');
+      if (start) {
+        start.disabled = false;
+        start.textContent = 'Start practice';
+      }
+    };
+    if (teachBtn) teachBtn.onclick = teach;
+    // Teach on arrival: the first thing a learner sees is Vee explaining, and the
+    // text is being written while they read it.
+    teach();
+    // Meanwhile the unit's first question is being written server-side. Fetch it
+    // in the background so "Let's go" usually has it already.
+    if (!sessionState.question) {
+      api(`/api/session/${state.id}`)
+        .then((next) => {
+          if (next && next.question) state.prefetched = next;
+        })
+        .catch(() => {});
+    }
+
+    const btn = el('sx-intro-start');
+    btn.disabled = false;
+    btn.textContent = 'Start practice';
+    btn.onclick = () => {
+      state.introSeen.add(Number(item.id));
+      state.item = item;
+      if (sessionState.question) {
+        showQuestion(sessionState.question, item);
+        return;
+      }
+      // No card yet: the server writes one on demand, so wait for it instead of
+      // bouncing between intro and a refresh that never resolves.
+      if (state.prefetched && state.prefetched.question) {
+        applyState(state.prefetched);
+        state.prefetched = null;
+        return;
+      }
+      showWriting();
+      loadCard();
+    };
+    return taught;
+  }
+
+  /** The "Vee is writing this one" state while a question is generated. */
+  function showWriting() {
+    hideCards();
+    el('sx-loading').hidden = false;
+    el('sx-loading').textContent = 'Vee is writing this question…';
+  }
+
+  /** Fetch the session until it has a card for the current item (on-demand AI). */
+  async function loadCard(tries = 0) {
+    try {
+      const sessionState = await api(`/api/session/${state.id}`);
+      if (sessionState.question) {
+        applyState(sessionState);
+        return;
+      }
+      if (sessionState.summary || sessionState.session.status === 'completed') {
+        applyState(sessionState);
+        return;
+      }
+      if (tries < 14) {
+        setTimeout(() => loadCard(tries + 1), 2000);
+        return;
+      }
+      showError('That unit has no questions yet. Try another session.');
+    } catch (err) {
+      showError(err.message);
+    }
+  }
+
+  function renderOptions(options) {
+    const box = el('sx-options');
+    box.innerHTML = '';
+    (options || []).forEach((opt) => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'sx-option';
+      btn.dataset.key = opt.k;
+      btn.dataset.annotate = `opt-${opt.k}`;
+      btn.innerHTML = `<span class="sx-option-key">${esc(opt.k)}</span><span class="sx-option-text">${esc(opt.t)}</span>`;
+      btn.addEventListener('click', () => submit(opt.k));
+      box.appendChild(btn);
+    });
+    typesetContent();
+  }
+
+  function setOptionsEnabled(enabled) {
+    el('sx-options')
+      .querySelectorAll('button')
+      .forEach((b) => {
+        b.disabled = !enabled;
+      });
+  }
+
+  function renderFigure(question) {
+    const box = el('sx-figure');
+    if (!box) return;
+    box.innerHTML = '';
+    box.hidden = true;
+    const v = question && question.visual;
+    if (!v || typeof v !== 'object') return;
+
+    const src = v.image || v.image_url || v.url || v.src;
+    if (typeof src === 'string' && src) {
+      const img = document.createElement('img');
+      img.src = src;
+      img.alt = String(v.alt || v.caption || 'Question diagram');
+      img.loading = 'lazy';
+      box.appendChild(img);
+    } else if (typeof v.svg === 'string' && v.svg.trim().toLowerCase().startsWith('<svg')) {
+      // Bank diagrams are authored SVGs, so they can go in as-is; scripts are not.
+      box.innerHTML = String(v.svg).replace(/<script[\s\S]*?<\/script>/gi, '');
+    }
+
+    const caption = v.caption || v.alt || v.description || v.label;
+    if (caption) {
+      const p = document.createElement('p');
+      p.className = 'sx-figure-cap';
+      p.textContent = String(caption);
+      box.appendChild(p);
+    }
+    box.hidden = box.childElementCount === 0;
+  }
+
+  /**
+   * The source chip on the card.
+   *
+   * Only a third-party question is credited: an OpenBookQA or GSM8K item shows
+   * "OpenBookQA · Apache-2.0" (tap or hover for the full author/licence line); a
+   * question Veelearn wrote shows nothing at all. Called from showQuestion, so a
+   * fresh card and a resumed one render identically.
+   */
+  function renderProvenance(question) {
+    const chip = el('sx-q-src');
+    const credit = el('sx-q-src-credit');
+    if (!chip) return;
+    const prov = window.QBankProvenance;
+    const third = prov ? prov.isThirdParty(question) : Boolean(question && question.source && question.source !== 'authored');
+    if (!third) {
+      chip.hidden = true;
+      chip.textContent = '';
+      chip.removeAttribute('title');
+      if (credit) {
+        credit.hidden = true;
+        credit.textContent = '';
+      }
+      return;
+    }
+    const label = prov ? prov.label(question) : String(question.source || 'Third-party');
+    const detail = prov ? prov.detail(question) : String(question.attribution || '');
+    chip.hidden = false;
+    chip.textContent = label;
+    if (detail) chip.title = detail;
+    else chip.removeAttribute('title');
+    if (credit) {
+      credit.hidden = true;
+      credit.textContent = detail || label;
+    }
+  }
+
+  function writeStem(stem) {
+    const host = el('sx-stem');
+    const clues = [];
+    host.replaceChildren();
+    let pending = '';
+    function append(text) {
+      if (!text) return;
+      const node = document.createElement('span');
+      node.className = 'sx-vee-clue';
+      node.textContent = text;
+      host.appendChild(node);
+      clues.push({ node, text: text.trim() });
+    }
+    for (const part of String(stem || '').split(/(?<=[.!?])(?=\s+[A-Z$])|(?<=\n)/)) {
+      pending += part;
+      // Keep an entire typeset expression in the same span.
+      if ((pending.match(/\$/g) || []).length % 2) continue;
+      append(pending);
+      pending = '';
+    }
+    append(pending);
+    return clues;
+  }
+
+  function pointToCard(question) {
+    if (state.question !== question || state.coach.step || state.busy || el('sx-question-card').hidden) return;
+    const figure = el('sx-figure');
+    ink(() => Mascot.pointAt(figure.hidden ? el('sx-stem') : figure));
+  }
+
+  function showQuestion(question, item) {
+    if (window.Annotate) Annotate.clear();
+    if (state.visualReady && window.Mascot) {
+      Mascot.hideBubble();
+      Mascot.mood('idle');
+      Mascot.park();
+    }
+    state.question = question;
+    state.item = item;
+    state.hints = 0;
+    state.solved = false;
+    state.busy = false;
+    state.qStart = Date.now();
+
+    hideCards();
+    el('sx-loading').hidden = true;
+    el('sx-question-card').hidden = false;
+
+    el('sx-q-skill').textContent = item.name;
+    el('sx-q-tier').textContent = `tier ${question.tier} · ${TIER_LABEL[question.tier] || 'practice'}`;
+    state.coach = {
+      clues: writeStem(question.stem),
+      balance: !question.visual?.preset && /\b(?:add|subtract)\b[^.!?]{0,45}\bboth sides\b|\b(?:balance|sides)\b[^.!?]{0,30}\b(?:equal|balanced)\b|\bsolve\b[^.!?]*\bx\s*[+-][^=]+=/i.test(question.stem),
+      step: '',
+      hint: '',
+      why: '',
+      ask: '',
+      revision: 0
+    };
+    state.lastAttempts = 0;
+    state.lastChosen = '';
+    el('sx-coach').hidden = true;
+    el('sx-coach-sketch').replaceChildren();
+    el('sx-coach-status').hidden = true;
+    renderProvenance(question);
+    renderFigure(question);
+    const card = el('sx-question-card');
+    if (card) {
+      card.classList.remove('is-in');
+      void card.offsetWidth;
+      card.classList.add('is-in');
+    }
+    typesetContent();
+
+    // Let the card settle before Vee moves to its stem or diagram.
+    if (state.visualReady) setTimeout(() => pointToCard(question), 320);
+
+    renderOptions(question.options);
+    setOptionsEnabled(true);
+
+    const feedback = el('sx-feedback');
+    feedback.hidden = true;
+    feedback.innerHTML = '';
+
+    const askLog = el('sx-ask-log');
+    if (askLog) {
+      askLog.innerHTML = '';
+      askLog.hidden = true;
+    }
+
+    const hintBtn = el('sx-hint-btn');
+    hintBtn.hidden = false;
+    hintBtn.disabled = false;
+    hintBtn.textContent = 'Need a hint';
+    el('sx-skip-btn').hidden = false;
+
+    renderFocus(state.session ? state.session.focus : [], item.id);
+  }
+
+  // ------------------------------------------------------------------ grading
+  async function submit(key) {
+    if (state.busy || state.solved || !state.item || !state.question) return;
+    state.busy = true;
+    setOptionsEnabled(false);
+    hideError();
+
+    const box = el('sx-options');
+    const picked = box.querySelector(`[data-key="${CSS.escape(String(key))}"]`);
+    if (picked) {
+      picked.classList.add('is-picked');
+      ink(() => Mascot.pointAt(picked, { mood: 'thinking' }));
+    }
+
+    try {
+      const result = await api(`/api/session/${state.id}/answer`, {
+        itemId: state.item.id,
+        questionId: state.question.id,
+        answer: key,
+        ms: Date.now() - state.qStart,
+        hints: state.hints
+      });
+      state.hints = 0;
+      state.solved = true;
+      renderFeedback(result, key);
+    } catch (err) {
+      if (picked) picked.classList.remove('is-picked');
+      showError(err.message);
+    } finally {
+      // Released whatever happened: a stuck request must never leave the card dead.
+      if (!state.solved) {
+        state.busy = false;
+        setOptionsEnabled(true);
+      }
+    }
+  }
+
+  function markOptions(correctKey, chosenKey) {
+    el('sx-options')
+      .querySelectorAll('.sx-option')
+      .forEach((btn) => {
+        const k = btn.dataset.key;
+        btn.disabled = true;
+        if (k === correctKey) btn.classList.add('is-right');
+        else if (k === chosenKey) btn.classList.add('is-wrong');
+      });
+  }
+
+  function renderFeedback(result, chosenKey) {
+    const good = !!result.correct;
+    const itemName = (result.item && result.item.name) || (state.item && state.item.name) || 'this skill';
+
+    state.lastAttempts = result.cardAttempts || (result.solution ? 2 : 1);
+    state.lastChosen = chosenKey;
+    if (window.Annotate) Annotate.clear();
+    if (window.Mascot) Mascot.hideBubble();
+
+    // Leave the learner's own choice visible while Vee coaches a retry.
+    if (good) {
+      const card = el('sx-options').querySelector(`[data-key="${CSS.escape(String(chosenKey))}"]`);
+      if (card) card.classList.add('is-right');
+    } else {
+      const card = el('sx-options').querySelector(`[data-key="${CSS.escape(String(chosenKey))}"]`);
+      if (card) card.classList.add('is-wrong');
+    }
+
+    const parts = [
+      `<p class="sx-verdict ${good ? 'is-good' : 'is-bad'}" data-annotate="verdict">${good ? 'Correct.' : 'Not quite.'}</p>`
+    ];
+
+    if (good) {
+      const dots = (result.mastery && result.mastery.dots) || [];
+      const filled = dots.filter(Boolean).length;
+      const count = result.item ? `${result.item.correctCount} of ${result.item.needed} correct` : 'Counted';
+      parts.push(
+        result.mastery && result.mastery.levelUp
+          ? `<p class="sx-line">Level up — ${esc(itemName)} now has ${filled} of 4 dots. ${count} for this focus item.</p>`
+          : `<p class="sx-line">${count} for this focus item. ${filled} of 4 dots in ${esc(itemName)}.</p>`
+      );
+    } else {
+      if (result.selected) {
+        parts.push(`<p class="sx-line">You chose ${esc(chosenKey)} — ${esc(result.selected)}.</p>`);
+      }
+      if (result.solution) {
+        const steps = result.solution.steps || [];
+        parts.push(`<details class="sx-solution" data-annotate="solution">
+          <summary>${steps.length ? 'Show the full method' : 'Show the answer'}</summary>
+          ${steps.length ? `<ol>${steps.map((s) => `<li>${esc(s)}</li>`).join('')}</ol>` : ''}
+          <p class="sx-line" data-annotate="solution-answer">Answer: <strong>${esc(result.solution.answer)}</strong></p>
+        </details>`);
+      }
+    }
+
+    if (!good) {
+      parts.push('<button type="button" class="sx-ghost" id="sx-explain-btn">Explain it another way</button>');
+    }
+
+    if (result.reward && (result.reward.xp || result.reward.gems)) {
+      parts.push(`<p class="sx-reward-line">+${result.reward.xp} XP · +${result.reward.gems} gems</p>`);
+    }
+
+    const label = good
+      ? result.next === 'advance'
+        ? 'Continue'
+        : 'Next question'
+      : result.next === 'retry'
+        ? 'Try again'
+        : 'Continue';
+
+    parts.push(`<button type="button" class="sx-btn sx-primary sx-continue" id="sx-continue">${label}</button>`);
+
+    const feedback = el('sx-feedback');
+    feedback.innerHTML = parts.join('');
+    feedback.hidden = false;
+    typesetContent();
+    const solution = feedback.querySelector('details');
+    if (solution) solution.addEventListener('toggle', () => {
+      if (!solution.isConnected) return;
+      if (solution.open) markOptions(result.solution.answer, chosenKey);
+      else el('sx-options').querySelector('.sx-option.is-right')?.classList.remove('is-right');
+    });
+
+    const explainBtn = el('sx-explain-btn');
+    if (explainBtn) explainBtn.addEventListener('click', explainAgain);
+
+    react(good, result, chosenKey);
+
+    el('sx-hint-btn').hidden = true;
+    el('sx-skip-btn').hidden = true;
+
+    if (result.totals) el('sx-xp').textContent = `${result.totals.xp} XP`;
+
+    if (result.item) {
+      state.item = Object.assign({}, state.item, {
+        correctCount: result.item.correctCount,
+        attempts: result.item.attempts,
+        needed: result.item.needed
+      });
+    }
+
+    if (state.session) {
+      const doneId = result.item && result.item.done ? Number(result.item.id) : null;
+      const focus = (state.session.focus || []).map((f) => {
+        // Match the row first: a review card's question belongs to a different
+        // skill id, so a skillId-only match left the rail stuck at the old level.
+        const byRow = doneId && Number(f.id) === doneId;
+        const bySkill = Number(f.skillId) === Number(result.item && result.item.skillId);
+        if (!byRow && !bySkill) return f;
+        const next = Object.assign({}, f, { level: result.mastery ? result.mastery.levelAfter : f.level });
+        if (byRow) next.status = 'done';
+        return next;
+      });
+      state.session.focus = focus;
+      renderFocus(focus, state.item && state.item.id);
+    }
+
+    // A finished focus item gets the small celebration; confetti is for the goal.
+    if (result.item && result.item.done && window.Celebrate) {
+      Celebrate.item(el('sx-focus').querySelector('.is-done'), {
+        xp: result.reward ? result.reward.xp : 0,
+        level: result.mastery ? result.mastery.levelAfter : undefined
+      });
+    }
+
+    el('sx-continue').addEventListener('click', () => advance(result));
+  }
+
+  function advance(result) {
+    if (result.next === 'retry') {
+      // Same card, second attempt: clear the explanation and let them answer.
+      state.solved = false;
+      state.busy = false;
+      const feedback = el('sx-feedback');
+      feedback.hidden = true;
+      feedback.innerHTML = '';
+      el('sx-options')
+        .querySelectorAll('.sx-option')
+        .forEach((btn) => {
+          btn.disabled = false;
+          btn.classList.remove('is-picked', 'is-wrong', 'is-right');
+        });
+      el('sx-hint-btn').hidden = false;
+      el('sx-skip-btn').hidden = false;
+      state.qStart = Date.now();
+      if (state.coach && !el('sx-coach').hidden) showCoach('plan');
+      el('sx-options').querySelector('button')?.focus();
+      return;
+    }
+
+    if ((result.next === 'more' || result.next === 'variant') && result.question) {
+      showQuestion(result.question, state.item);
+      return;
+    }
+
+    refresh();
+  }
+
+  // -------------------------------------------------------------------- state
+  function applyState(sessionState) {
+    if (!sessionState || !sessionState.session) {
+      showError('That session could not be loaded.');
+      return;
+    }
+
+    hideError();
+    // A session picked back up is running again, so an earlier ending no longer
+    // blocks the page from grading answers or ending it a second time.
+    const live = sessionState.session.status !== 'completed';
+    state.ended = !live;
+    state.ending = false;
+    const endBtn = el('sx-end-btn');
+    if (endBtn) endBtn.hidden = !live;
+    state.id = sessionState.session.id;
+    state.session = sessionState;
+    state.map = sessionState.map;
+
+    el('sx-app').setAttribute('aria-busy', 'false');
+    el('sx-loading').hidden = true;
+    el('sx-goal-label').textContent = sessionState.session.goal || 'Practice session';
+    el('sx-track').textContent = trackName(sessionState.session.track);
+    el('sx-xp').textContent = `${sessionState.session.xpAwarded || 0} XP`;
+
+    if (state.map) window.SessionMap && window.SessionMap.render(el('sx-map'), state.map, sessionState.session.track);
+
+    const summary = sessionState.summary;
+    if (sessionState.session.status === 'completed' || summary) {
+      renderFocus(sessionState.focus, null);
+      showSummary(summary, sessionState.session);
+      return;
+    }
+
+    if (!sessionState.item) {
+      finish('goal');
+      return;
+    }
+
+    renderFocus(sessionState.focus, sessionState.item.id);
+    startTimer(sessionState.session.remainingMs);
+
+    // A review is a test, not a lesson: it opens straight on its card, so nobody
+    // has to sit through a teach stream (or press through one) to start it.
+    const fresh =
+        !sessionState.item.isReview &&
+        Number(sessionState.item.attempts) === 0 &&
+        !state.introSeen.has(Number(sessionState.item.id));
+    // A new skill always opens on its learning section: the lesson is written from
+    // the outline, so it does not depend on a stored intro paragraph existing.
+    if (fresh) showIntro(sessionState);
+    else if (sessionState.question) showQuestion(sessionState.question, sessionState.item);
+    else refresh();
+  }
+
+  async function refresh() {
+    try {
+      const sessionState = await api(`/api/session/${state.id}`);
+      applyState(sessionState);
+    } catch (err) {
+      showError(err.message);
+    }
+  }
+
+  // ------------------------------------------------------------------- hint
+  async function askHint() {
+    if (!state.question || state.solved || state.busy) return;
+    const question = state.question;
+    const btn = el('sx-hint-btn');
+    if (btn.disabled || btn.hidden) return;
+    btn.disabled = true;
+    try {
+      const out = await api(`/api/session/${state.id}/hint`, { questionId: question.id });
+      if (state.question !== question || el('sx-question-card').hidden) return;
+      state.hints = Number(out.level) || state.hints + 1;
+      btn.textContent = out.exhausted ? 'That is all the hints' : 'Another hint';
+      btn.disabled = !!out.exhausted;
+      if (state.solved) return;
+      state.coach.hint = out.hint || '';
+      showCoach('plan', { reveal: true });
+    } catch (err) {
+      if (state.question === question && !el('sx-question-card').hidden) {
+        btn.disabled = false;
+        showError(err.message);
+      }
+    }
+  }
+
+  // ------------------------------------------------------------------- skip
+  async function skip() {
+    if (!state.item) return;
+    hideError();
+    el('sx-skip-btn').disabled = true;
+    try {
+      const out = await api(`/api/session/${state.id}/skip`, { itemId: state.item.id });
+      if (out.state) applyState(out.state);
+      else refresh();
+    } catch (err) {
+      showError(err.message);
+    } finally {
+      el('sx-skip-btn').disabled = false;
+    }
+  }
+
+  // -------------------------------------------------------------------- end
+  function showSummary(summary, session) {
+    stopTimer();
+    hideCards();
+    el('sx-loading').hidden = true;
+    el('sx-summary').hidden = false;
+    el('sx-end-btn').hidden = true;
+
+    const text = (summary && summary.text) || 'Session saved. Everything you did today counts.';
+    el('sx-summary-text').textContent = text;
+    el('sx-summary-next').textContent = (summary && summary.nextStep) || '';
+
+    if (summary && summary.aiLine) showAiLine(summary.aiLine);
+
+    const earned = state.lastEndReward || { xp: 0, gems: 0 };
+    const xp = Number(earned.xp || 0) + Number((session && session.xpAwarded) || 0);
+    const gems = Number(earned.gems || 0) + Number((session && session.gemsAwarded) || 0);
+    el('sx-summary-rewards').innerHTML =
+      xp || gems
+        ? `${xp ? `<span>+${xp} XP</span>` : ''}${gems ? `<span>+${gems} gems</span>` : ''}`
+        : '';
+
+    const heading = el('sx-summary-title');
+    if (heading) heading.textContent = session && session.status === 'completed' ? 'Session saved.' : 'Nice work.';
+  }
+
+  /** The model's end-of-session line, asked for after the ending is already on screen. */
+  function showAiLine(text) {
+    const stale = document.querySelector('.sx-ai-line');
+    if (stale) stale.remove();
+    if (!text) return;
+    const line = document.createElement('p');
+    line.className = 'sx-line sx-ai-line';
+    line.textContent = text;
+    el('sx-summary-text').insertAdjacentElement('afterend', line);
+  }
+
+  async function requestSummaryLine() {
+    if (!state.id) return;
+    try {
+      const out = await api(`/api/session/${state.id}/summary`, {});
+      if (out && out.line && !out.fallback) showAiLine(out.line);
+    } catch (_) {
+      /* the stored summary stands */
+    }
+  }
+
+  /**
+   * "Continue learning" after a session has ended: reopen the same session with
+   * another stretch on the clock, instead of dropping the learner into a brand
+   * new plan. The plan, the cards and the correct/wrong history all stay.
+   */
+  async function keepLearning(minutes) {
+    if (!state.id) return;
+    const btn = el('sx-summary-continue');
+    if (btn) {
+      btn.disabled = true;
+      btn.textContent = 'Adding time…';
+    }
+    try {
+      const out = await api(`/api/session/${state.id}/resume`, { minutes: minutes || 10 });
+      applyState(out);
+    } catch (err) {
+      showError(err.message);
+    } finally {
+      if (btn) {
+        btn.disabled = false;
+        btn.textContent = `Continue learning (+${minutes || 10} min)`;
+      }
+    }
+  }
+
+  async function finish(reason) {
+    if (state.ended || state.ending || !state.id) return;
+    state.ending = true;
+    stopTimer();
+    try {
+      const out = await api(`/api/session/${state.id}/end`, { reason });
+      state.ended = true;
+      state.lastEndReward = (out && out.reward) || { xp: 0, gems: 0 };
+      if (out && out.state) {
+        state.session = out.state;
+        window.SessionMap && window.SessionMap.render(el('sx-map'), out.state.map, out.state.session.track);
+        renderFocus(out.state.focus, null);
+      }
+      showSummary({ text: out.summary, nextStep: out.nextStep, aiLine: out.aiLine }, out.state && out.state.session);
+      requestSummaryLine();
+
+      if (window.Celebrate && out.done > 0) {
+        const session = (out.state && out.state.session) || {};
+        const reward = out.reward || {};
+        Celebrate.goal({
+          xp: Number(session.xpAwarded || reward.xp || 0),
+          gems: Number(session.gemsAwarded || reward.gems || 0),
+          onChoose: (choice) => {
+            // Keep going reopens this session with ten more minutes, so the learner
+            // resumes the plan they were on rather than starting again from the
+            // course's first unit.
+            if (choice === 'keep') window.location.href = `session.html?session=${state.id}&minutes=10`;
+          }
+        });
+      }
+    } catch (err) {
+      state.ending = false;
+      showError(err.message);
+    }
+  }
+
+
+  // ------------------------------------------------------------ visual teaching
+  /** Run an annotation without ever letting it break the session. */
+  function ink(fn) {
+    try {
+      const p = fn();
+      if (p && typeof p.catch === 'function') p.catch(() => {});
+    } catch (_) {
+      /* cosmetic only */
+    }
+  }
+
+  /**
+   * P3: the model chooses the script. The server validates every step against the
+   * primitive whitelist and always answers with something playable — when it
+   * cannot (no key, 429, bad JSON) it returns the deterministic template and the
+   * page plays that instead. Ink is cosmetic either way: never let it break a turn.
+   */
+  async function requestAI(kind, extra) {
+    if (!state.id || !state.question) return null;
+    try {
+      const out = await api(`/api/session/${state.id}/ai`, Object.assign({
+        kind,
+        questionId: state.question.id,
+        attempts: state.lastAttempts,
+        correct: false
+      }, extra || {}));
+      if (!out || out.ok === false || !Array.isArray(out.script)) return null;
+      return out;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /** Play a validated script, saying the line first so the ink lands on speech. */
+  function playAI(payload) {
+    if (!window.Annotate || !Array.isArray(payload.script)) return false;
+    // A board step is not an annotation: open the drawing, then play the ink
+    // around it. The validator only lets a whitelisted preset through.
+    const boardStep = payload.script.find((s) => s && s.do === 'board');
+    if (boardStep && window.Board) showCoach('sketch', { preset: boardStep });
+    const coach = state.coach;
+    const revision = coach.revision;
+    const steps = [];
+    if (payload.say) steps.push({ at: 0, do: 'say', text: payload.say });
+    let lastAt = 0;
+    for (const step of payload.script) {
+      if (!step || step.do === 'board') continue;
+      steps.push(step);
+      lastAt = Math.max(lastAt, Number(step.at) || 0);
+    }
+    if (payload.ask && payload.ask.text) steps.push({ at: lastAt + 500, do: 'say', text: payload.ask.text });
+    if (window.Mascot && payload.mood) Mascot.mood(payload.mood);
+    ink(() => Annotate.play(steps, {
+      tail: 500,
+      isCurrent: () => state.coach === coach && coach.revision === revision && !el('sx-feedback').hidden
+    }));
+    return true;
+  }
+
+  function react(good, result, chosenKey) {
+    const option = el('sx-options').querySelector(`[data-key="${CSS.escape(String(chosenKey))}"]`);
+    const verdict = el('sx-feedback').querySelector('[data-annotate="verdict"]');
+    if (good) {
+      hideCoach();
+      ink(() => Mascot.pointAt(verdict, { mood: 'cheer', near: verdict }));
+      ink(() => Annotate.stamp({ anchor: option, mark: 'v', ms: 300 }));
+      verdict.scrollIntoView({ block: 'nearest' });
+      if (result.mastery && result.mastery.levelUp && window.Celebrate) {
+        const filled = (result.mastery.dots || []).filter(Boolean).length;
+        Celebrate.levelUp({ text: `${filled} of 4 dots · ${state.item ? state.item.name : ''}` });
+      }
+      return;
+    }
+
+    state.coach.why = result.why || '';
+    state.coach.hint = result.hint || state.coach.hint;
+    showCoach('reread', { reveal: true });
+    // Prepare the drawing while the learner rereads. They choose when to open it.
+    if (window.Board) loadCoachSketch(state.coach);
+  }
+
+  /** "Explain it another way" — one more AI turn, capped on the server. */
+  async function explainAgain() {
+    if (!state.question) return;
+    const btn = el('sx-explain-btn');
+    const coach = state.coach;
+    if (!coach || !btn) return;
+    btn.disabled = true;
+    btn.textContent = 'Thinking…';
+    const payload = await requestAI('explain_again', {
+      distractor: state.lastChosen || '',
+      attempts: state.lastAttempts || 1
+    });
+    if (state.coach !== coach || !btn.isConnected || el('sx-question-card').hidden) return;
+    btn.disabled = false;
+    btn.textContent = 'Explain it another way';
+    if (!payload || payload.fallback) {
+      showCoach('plan', { reveal: true });
+      return;
+    }
+    if (payload.say) coach.hint = payload.say;
+    showCoach('plan', { reveal: true });
+    if (window.Annotate) Annotate.clear();
+    playAI(payload);
+  }
+
+  /** Does the learner's question ask Vee to show something rather than say it? */
+  function wantsDrawing(question) {
+    return /(^|\s)(draw|sketch|plot|graph|diagram|simulate|simulation|visuali[sz]e|number line|picture)\b/i.test(
+      String(question || '')
+    );
+  }
+
+  const SKETCH_PROMPT = 'Build a small experiment that isolates one move the learner can try. Give them a control to change and something to observe.';
+
+  function loadCoachSketch(coach) {
+    if (coach.balance && !coach.ask) return null;
+    if (!coach.sketch) {
+      const questionId = state.question.id;
+      coach.sketch = api(`/api/session/${state.id}/board`, {
+        questionId,
+        ask: coach.ask || SKETCH_PROMPT
+      }, 100000).then((out) => out && out.scene).catch(() => null);
+    }
+    return coach.sketch;
+  }
+
+  function clearClue(coach) {
+    coach.clues.forEach(({ node }) => node.classList.remove('is-vee-clue'));
+  }
+
+  function hideCoach() {
+    const coach = state.coach;
+    clearClue(coach);
+    coach.step = '';
+    coach.revision += 1;
+    el('sx-coach').hidden = true;
+    if (window.Board && Board.isOpen()) Board.close();
+  }
+
+  function findClue(coach) {
+    const words = (text) => text.toLowerCase().match(/\p{L}{4,}|\d+(?:\.\d+)?/gu) || [];
+    const terms = new Set(words(coach.hint || coach.why));
+    let best;
+    let bestScore = -1;
+    for (const clue of coach.clues) {
+      if (!clue.text) continue;
+      const score = [...new Set(words(clue.text))].filter((word) => terms.has(word)).length;
+      if (score >= bestScore) {
+        best = clue;
+        bestScore = score;
+      }
+    }
+    return best;
+  }
+
+  function mountBalanceExample(host, stem) {
+    const example = document.createElement('div');
+    example.className = 'sx-balance';
+    const heading = document.createElement('p');
+    heading.textContent = 'On this example, change one side. What change would balance it again?';
+    example.appendChild(heading);
+
+    const start = [4, 5, 6].find((n) => !(stem.match(/\d+/g) || []).includes(String(n))) || 4;
+    const sides = ['Left', 'Right'].map((side) => {
+      const row = document.createElement('label');
+      const blocks = document.createElement('span');
+      blocks.className = 'sx-balance-blocks';
+      blocks.setAttribute('aria-hidden', 'true');
+      const input = document.createElement('input');
+      input.type = 'range';
+      input.min = '-2';
+      input.max = '3';
+      input.value = '0';
+      const label = document.createElement('span');
+      label.textContent = `${side} side change`;
+      row.append(label, input, blocks);
+      example.appendChild(row);
+      return { input, blocks };
+    });
+
+    const output = document.createElement('output');
+    function update() {
+      const [left, right] = sides.map(({ input, blocks }) => {
+        const count = start + Number(input.value);
+        blocks.replaceChildren(...Array.from({ length: count }, () => document.createElement('i')));
+        return count;
+      });
+      output.textContent = `Left ${left} · Right ${right}. ${left === right ? 'Balanced.' : 'Unbalanced.'}`;
+      output.classList.toggle('is-balanced', left === right);
+    }
+    sides.forEach(({ input }) => input.addEventListener('input', update));
+    example.appendChild(output);
+    host.appendChild(example);
+    update();
+  }
+
+  async function mountCoachSketch(coach, preset) {
+    const host = el('sx-coach-sketch');
+    const status = el('sx-coach-status');
+    const question = state.question;
+    const revision = coach.revision;
+    const active = () => state.coach === coach && coach.revision === revision && !el('sx-coach').hidden && !el('sx-question-card').hidden;
+    const pending = window.Board && loadCoachSketch(coach);
+    const visual = preset || question.visual || {};
+    const figure = el('sx-figure').querySelector('svg, img');
+    status.textContent = 'Vee is drawing a sketch…';
+    status.hidden = !pending;
+
+    let preview = false;
+    if (!visual.preset && coach.balance && !coach.ask) {
+      mountBalanceExample(host, question.stem || '');
+      preview = true;
+    }
+    const title = state.item?.name || 'Sketch';
+    if (window.Board && visual.preset) {
+      const opened = await Board.open({ host, title, preset: visual.preset, params: visual.params }).catch(() => null);
+      preview = !!opened?.ok;
+    }
+    if (!active()) return;
+    if (!preview && figure) host.prepend(figure.cloneNode(true));
+
+    const scene = await pending;
+    if (!active()) return;
+    let interactive = false;
+    const drawable = scene && (scene.code || scene.preset);
+    // A new scene would reset a control the learner may already be moving.
+    const tryingExample = host.contains(document.activeElement);
+    if (drawable && (!preview || (!tryingExample && (scene.code || scene.preset !== visual.preset)))) {
+      const opened = await Board.open({ ...scene, host, title: scene.title || title, steps: [] }).catch(() => null);
+      interactive = !!opened?.ok;
+      if (!active()) return;
+      if (interactive) host.querySelector(':scope > :is(svg, img)')?.remove();
+    } else {
+      interactive = preview;
+    }
+    if (!interactive && window.Board && Board.isOpen()) Board.close();
+    if (!interactive && figure && !host.querySelector(':scope > :is(svg, img)')) host.prepend(figure.cloneNode(true));
+    status.textContent = 'No interactive sketch is available for this card. Use Plan a move for a next step.';
+    status.hidden = interactive;
+    ink(() => Mascot.pointAt(interactive ? host : el('sx-hintbox'), { near: '.sx-coach-head' }));
+  }
+
+  function showCoach(step, options = {}) {
+    const coach = state.coach;
+    const section = el('sx-coach');
+    if (!coach || el('sx-question-card').hidden) return;
+    if (step === 'sketch' && options.ask && coach.ask !== options.ask) {
+      coach.ask = options.ask;
+      coach.sketch = null;
+    } else if (step === 'sketch' && coach.step === step && !section.hidden && !options.preset) {
+      if (options.reveal) section.scrollIntoView({ block: 'nearest' });
+      return;
+    }
+
+    coach.revision += 1;
+    coach.step = step;
+    section.hidden = false;
+    el('sx-coach-lead').textContent = coach.why;
+    section.querySelectorAll('[data-step]').forEach((button) => {
+      button.setAttribute('aria-pressed', String(button.dataset.step === step));
+    });
+
+    if (window.Board && Board.isOpen()) Board.close();
+    clearClue(coach);
+    el('sx-coach-sketch').hidden = step !== 'sketch';
+    el('sx-coach-sketch').replaceChildren();
+    el('sx-coach-status').hidden = true;
+    const copy = el('sx-hintbox');
+    if (step === 'reread') {
+      const clue = findClue(coach);
+      if (clue) {
+        clue.node.classList.add('is-vee-clue');
+        copy.textContent = clue.text;
+        ink(() => Mascot.pointAt(clue.node, { near: '.sx-coach-head' }));
+      } else {
+        copy.textContent = 'Read the question again and pick out what it asks you to find.';
+        ink(() => Mascot.pointAt(copy));
+      }
+    } else if (step === 'plan') {
+      copy.textContent = coach.hint || 'Name what you know, what you need to find, and the rule that connects them.';
+      ink(() => Mascot.pointAt(copy, { mood: 'pointing' }));
+    } else {
+      copy.textContent = coach.hint || 'Change one thing in the sketch and see what moves with it.';
+      ink(() => Mascot.pointAt('.sx-coach-head', { mood: 'writing' }));
+      mountCoachSketch(coach, options.preset);
+    }
+    typesetContent();
+    if (options.reveal) section.scrollIntoView({ block: 'nearest' });
+  }
+
+  function openQuickDraw(question) {
+    showCoach('sketch', { ask: question, reveal: true });
+  }
+
+  function drawBoard() {
+    showCoach('sketch', { reveal: true });
+  }
+
+  function initVisual() {
+    if (state.visualReady) return;
+    state.visualReady = true;
+    if (window.Annotate) Annotate.attach(el('sx-stage'));
+    // Repaint the decorative lesson ink after a resize. Vee keeps its active target.
+    if (!state.onResize) {
+      let resizeTimer = null;
+      state.onResize = () => {
+        clearTimeout(resizeTimer);
+        resizeTimer = setTimeout(() => {
+          const intro = el('sx-intro');
+          const introText = el('sx-intro-text');
+          if (intro && !intro.hidden && introText) underlineKeyParts(introText, introText.textContent);
+        }, 420);
+      };
+      window.addEventListener('resize', state.onResize);
+    }
+    if (window.Mascot) {
+      Promise.resolve(Mascot.attach('#sx-mascot-host'))
+        .then(() => {
+          Mascot.park();
+          const intro = el('sx-intro');
+          if (!intro.hidden) {
+            ink(() => Mascot.pointAt(el('sx-intro-text')));
+          }
+          if (state.question) pointToCard(state.question);
+        })
+        .catch(() => {});
+      // The mascot is also a keyboard-accessible way to ask for coaching.
+      const host = document.querySelector('#sx-mascot-host');
+      if (host) {
+        host.title = 'Click for help or drag Vee. Double-click to restore automatic movement.';
+        // Distinguish pointer clicks from a drag or a double-click that resets Vee.
+        let clickTimer = null;
+        host.addEventListener('click', (e) => {
+          if (window.Mascot && Mascot.wasDragged && Mascot.wasDragged()) return;
+          if (e.detail > 1) {
+            clearTimeout(clickTimer);
+            clickTimer = null;
+            return;
+          }
+          clearTimeout(clickTimer);
+          clickTimer = setTimeout(() => {
+            clickTimer = null;
+            if (!el('sx-question-card').hidden) showCoach(state.coach.hint ? 'plan' : 'reread', { reveal: true });
+            else if (!el('sx-intro').hidden) {
+              const target = el('sx-intro-text').querySelector('.sx-lesson-steps, .sx-table, p') || el('sx-intro-text');
+              target.scrollIntoView({ block: 'nearest' });
+              ink(() => Mascot.pointAt(target));
+            }
+          }, e.detail === 0 ? 0 : 260);
+        });
+        host.addEventListener('dblclick', () => {
+          clearTimeout(clickTimer);
+          clickTimer = null;
+          if (window.Mascot && Mascot.resetPosition) Mascot.resetPosition();
+        });
+      }
+    }
+  }
+
+
+  // ------------------------------------------------- read aloud (QoL 11)
+  /** Browser speech only: no API, no key, works offline, stops on mute. */
+  function speak(text) {
+    if (!state.readAloud || !text || !window.speechSynthesis) return;
+    try {
+      window.speechSynthesis.cancel();
+      const line = new SpeechSynthesisUtterance(String(text).slice(0, 400));
+      line.rate = 0.95;
+      window.speechSynthesis.speak(line);
+    } catch (_) {
+      /* speech is a bonus, never a failure */
+    }
+  }
+
+  function paintReadButton() {
+    const btn = el('sx-read-btn');
+    if (!btn) return;
+    btn.textContent = state.readAloud ? 'Read aloud: on' : 'Read aloud: off';
+    btn.setAttribute('aria-pressed', String(state.readAloud));
+  }
+
+  function toggleReadAloud() {
+    state.readAloud = !state.readAloud;
+    localStorage.setItem('veelearnReadAloud', state.readAloud ? '1' : '0');
+    if (!state.readAloud && window.speechSynthesis) {
+      try {
+        window.speechSynthesis.cancel();
+      } catch (_) {}
+    }
+    paintReadButton();
+  }
+
+  // ---------------------------------------------------------------- modal
+  function openModal(title, html) {
+    el('sx-modal-title').textContent = title;
+    el('sx-modal-body').innerHTML = html;
+    el('sx-modal').hidden = false;
+  }
+  function closeModal() {
+    el('sx-modal').hidden = true;
+    el('sx-modal-body').innerHTML = '';
+  }
+
+  function flash(message) {
+    const box = el('sx-summary-next');
+    if (box) box.textContent = message;
+  }
+
+  // ------------------------------------------------------------- rating
+  async function rateSession(stars) {
+    if (!state.id) return;
+    try {
+      await api(`/api/session/${state.id}/rate`, { rating: Number(stars) });
+      state.rated = Number(stars);
+      el('sx-stars').querySelectorAll('.sx-star').forEach((btn) => {
+        btn.classList.toggle('is-on', Number(btn.dataset.stars) <= Number(stars));
+      });
+    } catch (err) {
+      flash(err.message);
+    }
+  }
+
+  // -------------------------------------------------------- transcript
+  async function downloadTranscript() {
+    if (!state.id) return;
+    try {
+      const out = await api(`/api/session/${state.id}/transcript`);
+      const blob = new Blob([out.markdown || ''], { type: 'text/markdown;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = out.filename || `veelearn-session-${state.id}.md`;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 2000);
+    } catch (err) {
+      flash(err.message);
+    }
+  }
+
+  // --------------------------------------------------------- flashcards
+  async function makeCards() {
+    if (!state.id) return;
+    try {
+      const out = await api(`/api/session/${state.id}/flashcards`, {});
+      const total = Array.isArray(out.cards) ? out.cards.length : 0;
+      flash(
+        out.created
+          ? `${out.created} card${out.created === 1 ? '' : 's'} saved. ${total} waiting in your deck.`
+          : `No new cards — your deck already has these (${total} card${total === 1 ? '' : 's'}).`
+      );
+    } catch (err) {
+      flash(err.message);
+    }
+  }
+
+  async function saveNote() {
+    if (!state.id) return;
+    try {
+      await api(`/api/session/${state.id}/note`, {});
+      flash('Saved to your notes — searchable from this button any time.');
+    } catch (err) {
+      flash(err.message);
+    }
+  }
+
+  // ---------------------------------------------------- history + digest
+  async function openHistory() {
+    openModal('My sessions', '<p class="sx-modal-note">Loading…</p>');
+    let history = { sessions: [] };
+    let digest = null;
+    try {
+      history = await api('/api/session/history?limit=20');
+      digest = await api('/api/profile/digest').catch(() => null);
+    } catch (err) {
+      el('sx-modal-body').innerHTML = `<p class="sx-modal-note">${esc(err.message)}</p>`;
+      return;
+    }
+
+    const rows = (history.sessions || [])
+      .map(
+        (row) => `
+      <li class="sx-hist-row">
+        <div>
+          <strong>${esc((row.startedAt || '').slice(0, 10))}</strong>
+          <span class="sx-hist-meta">${row.elapsedMinutes || row.minutes || 0} min · ${esc(row.mode || 'focus')}${
+            row.rating ? ` · ${row.rating}★` : ''
+          }</span>
+          <p class="sx-hist-summary">${esc(row.summary || 'No summary saved.')}</p>
+        </div>
+      </li>`
+      )
+      .join('');
+
+    el('sx-modal-body').innerHTML = `
+      <label class="sx-modal-label" for="sx-hist-search">Search by skill or summary</label>
+      <input type="text" id="sx-hist-search" class="sx-modal-input" placeholder="exponents, fractions, energy…" />
+      <ul class="sx-hist" id="sx-hist-list">${rows || '<li class="sx-modal-note">No finished sessions yet.</li>'}</ul>
+
+      <div class="sx-digest">
+        <h3>Weekly digest for a parent</h3>
+        <p class="sx-modal-note">${
+          digest && digest.sent
+            ? 'Last digest sent to ' + esc(digest.emailedTo || 'your parent') + '.'
+            : 'One email a week: sessions, minutes, skills. Opt in whenever you like.'
+        }</p>
+        <input type="email" id="sx-parent-email" class="sx-modal-input" placeholder="parent@example.com"
+          value="${esc((digest && digest.emailedTo) || '')}" />
+        <label class="sx-check"><input type="checkbox" id="sx-digest-on" ${digest && digest.emailedTo ? 'checked' : ''} /> Email it weekly</label>
+        <button type="button" class="sx-btn sx-primary" id="sx-digest-save">Save</button>
+      </div>`;
+
+    const search = el('sx-hist-search');
+    if (search) {
+      search.addEventListener('input', async () => {
+        const term = search.value.trim();
+        try {
+          const found = await api(`/api/session/history?limit=20&q=${encodeURIComponent(term)}`);
+          const list = el('sx-hist-list');
+          list.innerHTML = (found.sessions || [])
+            .map(
+              (row) => `<li class="sx-hist-row"><div><strong>${esc((row.startedAt || '').slice(0, 10))}</strong>
+                <span class="sx-hist-meta">${row.elapsedMinutes || row.minutes || 0} min · ${esc(row.mode || 'focus')}</span>
+                <p class="sx-hist-summary">${esc(row.summary || 'No summary saved.')}</p></div></li>`
+            )
+            .join('') || '<li class="sx-modal-note">Nothing matches that yet.</li>';
+        } catch (_) {
+          /* keep the previous list */
+        }
+      });
+    }
+
+    const save = el('sx-digest-save');
+    if (save) {
+      save.addEventListener('click', async () => {
+        try {
+          await api('/api/profile/digest', {
+            parentEmail: el('sx-parent-email').value.trim(),
+            optIn: el('sx-digest-on').checked
+          });
+          save.textContent = 'Saved';
+        } catch (err) {
+          save.textContent = err.message;
+        }
+      });
+    }
+  }
+
+  // ------------------------------------------------------------- exam sprint
+  async function loadExam() {
+    try {
+      const status = await api('/api/profile/exam');
+      const block = el('sx-exam');
+      const copy = el('sx-exam-copy');
+      const go = el('sx-exam-go');
+      const input = el('sx-exam-date');
+      if (status.examDate) input.value = status.examDate;
+      block.hidden = false;
+      if (status.sprintAvailable) {
+        copy.textContent = status.offer;
+        go.hidden = false;
+      } else if (status.examDate) {
+        copy.textContent = `Exam on ${status.examDate} — sprints open 45 days out.`;
+        go.hidden = true;
+      } else {
+        copy.textContent = 'Set an exam date and the page offers a 6-item sprint.';
+        go.hidden = true;
+      }
+    } catch (_) {
+      /* signed-out or offline: the rail block stays hidden */
+    }
+  }
+
+  async function saveExam() {
+    const value = el('sx-exam-date').value;
+    try {
+      await api('/api/profile/exam', { date: value || null });
+      await loadExam();
+    } catch (err) {
+      showError(err.message);
+    }
+  }
+
+  // ------------------------------------------------------------- shortcuts
+  // A–D or 1–4 answers, Enter continues, H asks for a hint, S skips. Typing in a
+  // field is left alone.
+  function wireShortcuts() {
+    document.addEventListener('keydown', (e) => {
+      if (e.defaultPrevented || e.target?.closest('input, textarea, select, [contenteditable]') || e.metaKey || e.ctrlKey || e.altKey) return;
+      if (e.key === 'Enter') {
+        if (e.target?.closest('button, a, summary')) return;
+        const next = el('sx-continue');
+        if (next && !next.hidden) {
+          e.preventDefault();
+          next.click();
+        }
+        return;
+      }
+      const key = String(e.key || '').toUpperCase();
+      const asKey = { 1: 'A', 2: 'B', 3: 'C', 4: 'D', 5: 'E', 6: 'F' }[key] || key;
+      if (/^[A-F]$/.test(asKey)) {
+        if (state.busy || state.solved || !state.question) return;
+        const option = el('sx-options').querySelector(`[data-key="${asKey}"]`);
+        if (option && !option.disabled) {
+          e.preventDefault();
+          submit(asKey);
+        }
+        return;
+      }
+      if (key === 'H') {
+        const hint = el('sx-hint-btn');
+        if (hint && !hint.hidden && !hint.disabled) hint.click();
+      } else if (key === 'S') {
+        const skip = el('sx-skip-btn');
+        if (skip && !skip.hidden && !skip.disabled) skip.click();
+      }
+    });
+  }
+
+  // ---------------------------------------------------------------- ask Vee
+  let asking = false;
+
+  /**
+   * Vee writes tables as markdown pipes. Show them as real tables instead of a
+   * wall of "|" characters, and hand the table back so the mascot can point at it.
+   */
+  function renderTables(host, text) {
+    if (!host) return null;
+    const raw = String(text || '');
+    const isRow = (line) => /^\s*\|/.test(line);
+    if (!raw.split('\n').some(isRow)) {
+      host.textContent = raw;
+      return null;
+    }
+    const lines = raw.split('\n');
+    const parts = [];
+    let firstTable = null;
+    let run = [];
+    const flushRun = () => {
+      if (!run.length) return;
+      const block = document.createElement('div');
+      block.className = 'sx-ask-p';
+      block.textContent = run.join('\n').trim();
+      if (block.textContent) parts.push(block);
+      run = [];
+    };
+    for (let i = 0; i < lines.length; ) {
+      if (!isRow(lines[i])) {
+        run.push(lines[i]);
+        i += 1;
+        continue;
+      }
+      const block = [];
+      while (i < lines.length && isRow(lines[i])) block.push(lines[i++]);
+      const rows = block
+        .map((line) =>
+          line
+            .trim()
+            .replace(/^\|/, '')
+            .replace(/\|$/, '')
+            .split('|')
+            .map((cell) => cell.trim())
+        )
+        .filter((cells) => !cells.every((cell) => cell === '' || /^:?-{2,}:?$/.test(cell)));
+      if (rows.length < 2) {
+        run.push(...block);
+        continue;
+      }
+      flushRun();
+      const table = document.createElement('table');
+      table.className = 'sx-table';
+      rows.forEach((cells, r) => {
+        const tr = document.createElement('tr');
+        cells.forEach((c) => {
+          const cell = document.createElement(r === 0 ? 'th' : 'td');
+          cell.textContent = c;
+          tr.appendChild(cell);
+        });
+        table.appendChild(tr);
+      });
+      if (!firstTable) firstTable = table;
+      parts.push(table);
+    }
+    flushRun();
+    host.textContent = '';
+    parts.forEach((part) => host.appendChild(part));
+    return firstTable;
+  }
+
+  /**
+   * The tutor sometimes drafts out loud ("sentence" (11) = 26). Keep the
+   * finished sentences and drop the word-count working before it is shown.
+   */
+  function cleanAskText(text) {
+    const raw = String(text || '');
+    const quoted = raw.match(/"([^"]{8,})"\s*\(\d+\)/g) || [];
+    if (quoted.length < 2) return raw;
+    const kept = quoted
+      .map((m) =>
+        m
+          .replace(/"\s*\(\d+\)$/, '')
+          .replace(/^"/, '')
+          .trim()
+      )
+      .filter(Boolean);
+    return kept.length ? kept.join(' ') : raw;
+  }
+
+  async function askVee(presetText, askMode) {
+    const input = el('sx-ask-input');
+    const btn = el('sx-ask-btn');
+    const log = el('sx-ask-log');
+    if (!log || asking || !state.id) return;
+    const card = state.question;
+    const question = String(presetText || (input && input.value) || '').trim();
+    if (!question) return;
+
+    asking = true;
+    if (btn) btn.disabled = true;
+    if (input && !presetText) input.value = '';
+    log.hidden = false;
+
+    const entry = document.createElement('div');
+    entry.className = 'sx-ask-entry';
+    const asked = document.createElement('p');
+    asked.className = 'sx-ask-q';
+    asked.textContent = question;
+    const answer = document.createElement('p');
+    answer.className = 'sx-ask-a is-streaming';
+    answer.textContent = '';
+    entry.appendChild(asked);
+    entry.appendChild(answer);
+    log.appendChild(entry);
+    while (log.children.length > 4) log.removeChild(log.firstChild);
+    entry.scrollIntoView({ block: 'nearest' });
+
+    let text = '';
+    let typesetAt = 0;
+    // Typed out as the words arrive, not in one block when the stream ends.
+    let shown = 0;
+    let revealing = true;
+    const reveal = () => {
+      if (!revealing) return;
+      if (shown < text.length) {
+        shown = Math.min(text.length, shown + 3);
+        answer.textContent = text.slice(0, shown);
+      }
+      setTimeout(reveal, 14);
+    };
+    setTimeout(reveal, 14);
+    try {
+      const res = await fetch(`${API_BASE_URL}/api/session/${state.id}/teach`, {
+        method: 'POST',
+        headers: Object.assign({ 'Content-Type': 'application/json' }, token ? { Authorization: `Bearer ${token}` } : {}),
+        credentials: 'include',
+        // A preset ask ("Teach me this step", "Show me a similar example") tells the
+        // server what kind of teaching turn it is; a typed question does not need to.
+        body: JSON.stringify(askMode ? { question, askMode } : { question })
+      });
+      if (!res.ok || !res.body) throw new Error('unavailable');
+      const reader = res.body.getReader();
+      const decoder = new TextDecoder();
+      let buffer = '';
+      for (;;) {
+        const { value, done } = await reader.read();
+        if (done) break;
+        buffer += decoder.decode(value, { stream: true });
+        const frames = buffer.split('\n\n');
+        buffer = frames.pop() || '';
+        for (const frame of frames) {
+          const lines = frame.split('\n');
+          const event = (lines.find((l) => l.startsWith('event:')) || '').slice(6).trim();
+          const dataLine = lines.find((l) => l.startsWith('data:'));
+          if (!dataLine) continue;
+          let data = {};
+          try {
+            data = JSON.parse(dataLine.slice(5).trim());
+          } catch (_) {
+            continue;
+          }
+          if (event === 'delta' && data.t) {
+            text += data.t;
+            if (Date.now() - typesetAt > 700) {
+              typesetAt = Date.now();
+              typesetContent();
+            }
+          } else if (event === 'done' && data.text) {
+            text = data.text;
+          }
+        }
+      }
+    } catch (_) {
+      // A stream that dies mid-sentence would otherwise leave half a word on screen.
+      if (String(text || '').trim().length < 20) {
+        text = 'I could not finish that answer — ask me again in a moment.';
+      }
+    }
+
+    // Let the typing finish, so the answer never snaps in whole at the end.
+    if (shown < text.length) {
+      await new Promise((resolve) => {
+        // A background tab throttles the typing; give it six seconds, then finish.
+        const deadline = Date.now() + 6000;
+        const wait = () =>
+          shown >= text.length || Date.now() > deadline ? resolve() : setTimeout(wait, 30);
+        wait();
+      });
+    }
+    revealing = false;
+    answer.classList.remove('is-streaming');
+    const table = renderTables(answer, cleanAskText(text));
+    typesetContent();
+    if (table && state.visualReady && window.Mascot) {
+      Mascot.mood('happy');
+      Promise.resolve(Mascot.pointAt(table)).catch(() => {});
+    }
+    if (state.question === card && wantsDrawing(question)) openQuickDraw(question);
+    asking = false;
+    if (btn) btn.disabled = false;
+  }
+
+  // -------------------------------------------------------------------- boot
+  async function boot() {
+    try {
+      // ?session=<id> opens exactly that session, so the dashboard can resume any
+      // one of them rather than always starting the newest. It asks the resume
+      // endpoint, not /start: anything that was not active used to fall through to
+      // a brand new plan from the default track, which is why "resume" landed on
+      // an unrelated unit with none of the previous cards.
+      if (requestedSession) {
+        try {
+          const existing = await api(`/api/session/${encodeURIComponent(requestedSession)}/resume`, {
+            minutes: requestedMinutes
+          });
+          if (existing && existing.session) {
+            applyState(existing);
+            initVisual();
+            return;
+          }
+        } catch (_) {
+          // Gone, or not this learner's: fall through and start a fresh session.
+        }
+      }
+      const body = { minutes: requestedMinutes };
+      if (requestedTrack) body.track = requestedTrack;
+      // ?course=<id> is how a course opens a session (§15.2). Without this the
+      // server had no course to plan from and fell back to the learner's track.
+      if (requestedCourse) {
+        const id = parseInt(requestedCourse, 10);
+        if (id) body.courseId = id;
+      }
+      const sessionState = await api('/api/session/start', body);
+      applyState(sessionState);
+      initVisual();
+    } catch (err) {
+      el('sx-loading').hidden = true;
+      showError(err.message || 'Could not start a session.');
+    }
+  }
+
+  async function extendSession() {
+    const btn = el('sx-extend');
+    if (!state.id || !btn) return;
+    btn.disabled = true;
+    btn.textContent = 'Adding…';
+    try {
+      const out = await api(`/api/session/${state.id}/extend`, { minutes: 10 });
+      if (out && out.state) applyState(out.state);
+      else refresh();
+    } catch (err) {
+      showError(err.message);
+    } finally {
+      btn.disabled = false;
+      btn.textContent = '+10 min';
+    }
+  }
+
+  function wire() {
+    wireShortcuts();
+    const extendBtn = el('sx-extend');
+    if (extendBtn) extendBtn.addEventListener('click', extendSession);
+    const askBtn = el('sx-ask-btn');
+    if (askBtn) askBtn.addEventListener('click', () => askVee());
+    // Two buttons so a learner never has to phrase a question to be taught.
+    const stepBtn = el('sx-teach-step');
+    if (stepBtn) stepBtn.addEventListener('click', () => askVee('Teach me this step', 'step'));
+    const exampleBtn = el('sx-teach-example');
+    if (exampleBtn) exampleBtn.addEventListener('click', () => askVee('Show me a similar example', 'example'));
+    const askInput = el('sx-ask-input');
+    if (askInput) {
+      askInput.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') {
+          e.preventDefault();
+          askVee();
+        }
+      });
+    }
+    el('sx-hint-btn').addEventListener('click', askHint);
+    let lastLessonTarget;
+    el('sx-intro-text').addEventListener('pointerover', (event) => {
+      const target = event.target.closest('p, li, td, pre, .sx-lesson-h');
+      if (target && target !== lastLessonTarget) {
+        lastLessonTarget = target;
+        ink(() => Mascot.pointAt(target));
+      }
+    });
+    el('sx-sketch-btn').addEventListener('click', drawBoard);
+    el('sx-coach').querySelectorAll('[data-step]').forEach((button) => {
+      button.addEventListener('click', () => showCoach(button.dataset.step));
+    });
+    el('sx-skip-btn').addEventListener('click', skip);
+    // Tapping the source chip reveals the full credit (hover shows it as a title).
+    if (el('sx-q-src')) {
+      el('sx-q-src').addEventListener('click', () => {
+        const credit = el('sx-q-src-credit');
+        if (credit) credit.hidden = !credit.hidden;
+      });
+    }
+    el('sx-end-btn').addEventListener('click', () => finish('quit'));
+    const summaryContinue = el('sx-summary-continue');
+    if (summaryContinue) summaryContinue.addEventListener('click', () => keepLearning(10));
+
+    const mapToggle = el('sx-map-toggle');
+    mapToggle.addEventListener('click', () => {
+      const panel = el('sx-map');
+      const showing = panel.hidden;
+      panel.hidden = !showing;
+      mapToggle.setAttribute('aria-expanded', String(showing));
+      mapToggle.textContent = showing ? 'Hide map' : 'Where I am';
+      if (showing && state.map) {
+        window.SessionMap && window.SessionMap.render(panel, state.map, state.session && state.session.session ? state.session.session.track : null);
+      }
+    });
+
+  }
+
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', () => { wire(); boot(); });
+  else { wire(); boot(); }
+})();

@@ -1,0 +1,87 @@
+/* Physics and chemistry share the math-hub layout with their own accents. */
+
+.math-hero .sigma svg {
+  width: 0.92em;
+  height: 0.92em;
+  vertical-align: -0.08em;
+}
+
+/* ---------- physics ---------- */
+body.hub-physics {
+  --blue: #2563eb;
+  --teal: #0891b2;
+  --line: #d4e3f7;
+  background:
+    radial-gradient(900px 520px at 82% -8%, rgba(37, 99, 235, 0.12), transparent 62%),
+    radial-gradient(700px 420px at 8% 4%, rgba(8, 145, 178, 0.07), transparent 60%),
+    linear-gradient(180deg, #f8fbff 0%, #e9f1fb 100%);
+}
+
+body.hub-physics a:hover { color: #1d4ed8; }
+
+body.hub-physics .hub-cta {
+  background: linear-gradient(135deg, #2563eb, #0891b2);
+  box-shadow: 0 10px 22px rgba(37, 99, 235, 0.22);
+}
+
+body.hub-physics .hub-cta:hover {
+  box-shadow: 0 14px 28px rgba(37, 99, 235, 0.28);
+}
+
+body.hub-physics .hub-icon {
+  background: rgba(96, 165, 250, 0.16);
+  color: #dbeafe;
+}
+
+body.hub-physics .resources-band {
+  background: linear-gradient(180deg, rgba(219, 234, 254, 0.68), rgba(239, 246, 255, 0.9));
+  border-color: #d7e5f8;
+}
+
+body.hub-physics .start-btn {
+  box-shadow: 0 10px 22px rgba(8, 145, 178, 0.22);
+}
+
+body.hub-physics .start-btn:hover {
+  box-shadow: 0 14px 28px rgba(8, 145, 178, 0.3);
+}
+
+/* ---------- chemistry ---------- */
+body.hub-chemistry {
+  --blue: #0f766e;
+  --teal: #059669;
+  --line: #d3e9df;
+  background:
+    radial-gradient(900px 520px at 82% -8%, rgba(5, 150, 105, 0.11), transparent 62%),
+    radial-gradient(700px 420px at 8% 4%, rgba(20, 184, 166, 0.07), transparent 60%),
+    linear-gradient(180deg, #f7fdf9 0%, #e6f4ec 100%);
+}
+
+body.hub-chemistry a:hover { color: #115e59; }
+
+body.hub-chemistry .hub-cta {
+  background: linear-gradient(135deg, #0f766e, #059669);
+  box-shadow: 0 10px 22px rgba(5, 150, 105, 0.22);
+}
+
+body.hub-chemistry .hub-cta:hover {
+  box-shadow: 0 14px 28px rgba(5, 150, 105, 0.28);
+}
+
+body.hub-chemistry .hub-icon {
+  background: rgba(52, 211, 153, 0.15);
+  color: #d1fae5;
+}
+
+body.hub-chemistry .resources-band {
+  background: linear-gradient(180deg, rgba(209, 250, 229, 0.55), rgba(240, 253, 244, 0.9));
+  border-color: #d1e8df;
+}
+
+body.hub-chemistry .start-btn {
+  box-shadow: 0 10px 22px rgba(5, 150, 105, 0.22);
+}
+
+body.hub-chemistry .start-btn:hover {
+  box-shadow: 0 14px 28px rgba(5, 150, 105, 0.3);
+}
