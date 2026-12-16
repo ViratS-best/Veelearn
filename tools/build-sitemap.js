@@ -1,21 +1,15 @@
-// Regenerate veelearn-frontend/sitemap.xml from the pages that actually exist.
-// Public pages are listed explicitly; blog posts and guides are discovered.
-// App/tool pages (session, outline, studios, dashboards) are deliberately excluded.
-// Usage: node tools/build-sitemap.js
 const fs = require('fs');
 const path = require('path');
 
 const ROOT = path.join(__dirname, '..', 'veelearn-frontend');
 const BASE = 'https://veelearn.org';
-// A per-page lastmod: prefer the page's own JSON-LD date, fall back to the file's mtime.
-// Stamping every URL with today's date destroys the freshness signal a sitemap carries.
 function lastmodFor(file) {
   try {
     const html = fs.readFileSync(file, 'utf8');
     const hit = html.match(/"dateModified"\s*:\s*"(\d{4}-\d{2}-\d{2})/) || html.match(/"datePublished"\s*:\s*"(\d{4}-\d{2}-\d{2})/);
     if (hit) return hit[1];
   } catch (_) {
-    // unreadable file: fall through to mtime
+    return fs.statSync(file).mtime.toISOString().slice(0, 10);
   }
   return fs.statSync(file).mtime.toISOString().slice(0, 10);
 }
@@ -25,6 +19,7 @@ const pages = [
   { url: '/math.html', priority: '0.9', changefreq: 'weekly' },
   { url: '/physics.html', priority: '0.9', changefreq: 'weekly' },
   { url: '/chemistry.html', priority: '0.9', changefreq: 'weekly' },
+  { url: '/online-stem-courses.html', priority: '0.9', changefreq: 'weekly' },
   { url: '/simulators.html', priority: '0.8', changefreq: 'weekly' },
   { url: '/simulator-marketplace.html', priority: '0.8', changefreq: 'weekly' },
   { url: '/blog.html', priority: '0.9', changefreq: 'weekly' },

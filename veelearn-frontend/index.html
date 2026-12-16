@@ -5,14 +5,14 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="description"
-    content="Free AI STEM tutor for K-12 and college: a written lesson for every skill, then guided practice that tracks mastery. Maths, physics, chemistry, biology." />
+    content="Free AI STEM tutor for K-12 and college: a lesson for every skill, guided practice with hints and 120+ simulations. Math, physics, chemistry and biology." />
   <link rel="icon" type="image/png" href="/VEELEARN.png" loading="lazy">
   <link rel="shortcut icon" href="/VEELEARN.png" loading="lazy">
-  <title>Veelearn (Vee Learn) — Free AI STEM Tutor &amp; Practice</title>
-  <!-- Resource Hints for Performance -->
+  <title>Veelearn (Vee Learn) — Free AI STEM Tutor for K-12 &amp; College</title>
+  
   <link rel="preload" href="styles.css?v=11" as="style">
   <link rel="preload" href="script.js?v=40" as="script">
-  <!-- Heavy marketing pages are loaded on demand (no prefetch storm) -->
+  
   <link rel="stylesheet" href="styles.css?v=11" />
   <link rel="stylesheet" href="styles-redesign.css?v=3" />
   <link rel="stylesheet" href="styles-humanized.css" />
@@ -38,20 +38,20 @@
   <meta name="robots" content="index, follow" />
   <link rel="canonical" href="https://veelearn.org/" />
   
-  <!-- Open Graph / Facebook -->
+  
   <meta property="og:type" content="website" />
   <meta property="og:url" content="https://veelearn.org/" />
-  <meta property="og:title" content="Veelearn (Vee Learn) — Free AI STEM Tutor &amp; Practice" />
-  <meta property="og:description" content="A lesson for every skill, then practice until it's mastered — free for K-12 and college students." />
+  <meta property="og:title" content="Veelearn (Vee Learn) — Free AI STEM Tutor for K-12 &amp; College" />
+  <meta property="og:description" content="Free AI STEM tutor for K-12 and college: a lesson for every skill, guided practice with hints and 120+ simulations. Math, physics, chemistry and biology." />
   <meta property="og:image" content="https://veelearn.org/assets/og-image.png" />
   <meta property="og:site_name" content="Veelearn" />
   <meta property="og:locale" content="en_US" />
   
-  <!-- Twitter -->
+  
   <meta name="twitter:card" content="summary_large_image" />
   <meta name="twitter:url" content="https://veelearn.org/" />
-  <meta name="twitter:title" content="Veelearn — Free AI STEM Tutor, Lessons & Practice" />
-  <meta name="twitter:description" content="A written lesson for every skill, then guided practice that tracks mastery. Free for K-12 and college students." />
+  <meta name="twitter:title" content="Veelearn (Vee Learn) — Free AI STEM Tutor for K-12 &amp; College" />
+  <meta name="twitter:description" content="Free AI STEM tutor for K-12 and college with a written lesson for every skill, guided practice with hints and 120+ simulations." />
   <meta name="twitter:image" content="https://veelearn.org/assets/og-image.png" />
   
   <script type="application/ld+json">
@@ -61,7 +61,7 @@
   "name": "Veelearn",
   "url": "https://veelearn.org",
   "logo": "https://veelearn.org/VEELEARN.png",
-  "description": "Free AI STEM tutor for K-12 and college students: a written lesson for every skill, mastery-tracked practice and volunteer hours for creators.",
+  "description": "Free AI STEM tutor for K-12 and college: a written lesson for every skill, guided practice with hints, 120+ simulations and mastery tracking.",
   "sameAs": [
     "https://www.hackclub.com",
     "https://github.com/ViratS-best/Veelearn",
@@ -140,7 +140,7 @@
 }
 </script>
   <style id="vl-panel-styles">
-    /* P4/P5 dashboard surfaces: token-driven so they follow the light/dark theme. */
+    
     .vl-modal-open { overflow: hidden; }
     .vl-modal {
       position: fixed; inset: 0; padding: 16px; z-index: 9999;
@@ -192,7 +192,7 @@
       background: var(--ls-input-bg, var(--bg-input, #fff)); color: var(--ls-text, var(--text-light, #111827));
       border: 1px solid var(--ls-border, var(--border, #cbd5e1)); border-radius: 6px; font: inherit;
     }
-    /* Sits on the left so the auto-save "Ready" chip on the right never covers it. */
+    
     .vl-pill {
       position: fixed; left: 18px; bottom: 18px; z-index: 900;
       display: flex; gap: 8px; align-items: center; max-width: calc(100% - 140px);
@@ -208,7 +208,7 @@
   <link rel="stylesheet" href="how-it-works-v2.css?v=1" />
   <link rel="stylesheet" href="home-hub.css?v=13" />
   <style>
-    /* Sponsorship section — promised in sponsor outreach, kept static and simple. */
+    
     .vl-sponsor { position: relative; z-index: 1; padding: 56px 20px 60px; border-top: 1px solid #f1dfcf; }
     .vl-sponsor-inner { width: min(980px, 100%); margin: 0 auto; text-align: center; }
     .vl-sponsor-eyebrow { margin: 0 0 8px; font-size: 12px; font-weight: 800; letter-spacing: .16em; text-transform: uppercase; color: #c2410c !important; }
@@ -250,7 +250,7 @@
     </div>
   </header>
 
-  <!-- ANIMATION PREFERENCE MODAL (outside sticky header for correct overlay) -->
+  
   <div id="animation-pref-modal" class="modal" style="display: none;" aria-hidden="true">
     <div class="modal-content" style="max-width: 500px;">
       <span class="close-modal" onclick="closeAnimationPrefModal()">&times;</span>
@@ -280,7 +280,7 @@
     </div>
   </div>
 
-  <!-- GLOBAL SEARCH MODAL (outside sticky header for correct overlay) -->
+  
   <div id="search-modal" class="modal search-modal" style="display: none;" aria-hidden="true">
     <div class="modal-content search-modal-content">
       <button type="button" class="close-modal" id="close-search-modal" aria-label="Close search">&times;</button>
@@ -311,11 +311,11 @@
   </div>
 
   <main>
-    <!-- LANDING PAGE SECTION -->
+    
     <section id="landing-page">
       <div class="vh-hero">
         <div class="vh-hero-copy">
-          <h1>Learn it once.<br /><span class="vh-em">Own it for good.</span></h1>
+          <h1>Free AI STEM tutor.<br /><span class="vh-em">Learn it once. Own it for good.</span></h1>
           <p class="vh-lede">Vee is a tutor with a face and a name. She writes the lesson for the exact skill you open, works every example out in front of you, then hands you a problem and lets you try first. Maths, physics, chemistry and biology stay free for every student.</p>
           <div class="vh-hero-actions">
             <button id="get-started-btn" class="primary-btn vh-btn-primary" type="button">Start learning free</button>
@@ -527,10 +527,14 @@
               <p>Not sure where to start? Read a guide, browse the library, or see how Veelearn compares with the big names.</p>
             </div>
             <div class="vh-links">
+              <a href="online-stem-courses.html">Online STEM courses</a>
               <a href="guides/how-to-study-for-exams.html">Study guides</a>
               <a href="blog.html">Blog</a>
               <a href="blog/biology-learning-resources.html">Biology</a>
-              <a href="simulators.html">Simulations</a>
+              <a href="simulators.html">Free science simulations</a>
+              <a href="blog/best-of-physics-learning-platforms.html">Physics platforms</a>
+              <a href="blog/best-of-math-learning-tools.html">Math tools</a>
+              <a href="guides/how-to-use-phet-simulations.html">PhET guide</a>
               <a href="compare.html">Compare</a>
             
             </div>
@@ -595,7 +599,7 @@
       </section>
     </section>
 
-    <!-- AUTH SECTION -->
+    
     <section id="auth-section" style="display: none">
       <h2>Welcome to Veelearn</h2>
       <div id="login-form" class="auth-form">
@@ -615,13 +619,13 @@
         </p>
       </div>
 
-      <!-- FORGOT PASSWORD FORM -->
+      
       <div id="forgot-password-form" class="auth-form" style="display: none">
         <h3>Reset Password</h3>
         <div id="forgot-error-message" style="color: red; margin-bottom: 10px;"></div>
         <div id="forgot-success-message" style="color: #4caf50; margin-bottom: 10px;"></div>
 
-        <!-- Step 1: Enter email -->
+        
         <div id="forgot-step-1">
           <p style="color: #ccc; font-size: 0.9em; margin-bottom: 1em;">Enter your email address and we'll send you a
             6-digit code to reset your password.</p>
@@ -631,7 +635,7 @@
           </form>
         </div>
 
-        <!-- Step 2: Enter code + new password -->
+        
         <div id="forgot-step-2" style="display: none">
           <p style="color: #ccc; font-size: 0.9em; margin-bottom: 1em;">Enter the 6-digit code sent to your email and
             choose a new password.</p>
@@ -678,16 +682,16 @@
       </div>
     </section>
 
-    <!-- DASHBOARD SECTION -->
+    
     <section id="dashboard-section" style="display: none; padding: 40px;">
       <div class="dashboard-header">
         <div>
-          <h1>Your Dashboard</h1>
+          <h2 style="margin:0;color:#fff;font-size:clamp(2rem,4vw,3rem);font-weight:900;">Your Dashboard</h2>
           <p class="subtext" style="font-size: 16px;">Welcome to Veelearn, <span id="user-email"
               style="font-weight: 600; color: var(--primary);"></span>!</p>
         </div>
       </div>
-      <!-- SUPERADMIN DASHBOARD -->
+      
       <div id="superadmin-dashboard" style="display: none">
         <h3>Superadmin Panel</h3>
 
@@ -751,7 +755,7 @@
         <ul id="available-courses-list-superadmin"></ul>
       </div>
 
-      <!-- ADMIN DASHBOARD -->
+      
       <div id="admin-dashboard" style="display: none">
         <h3>Admin Panel</h3>
 
@@ -771,7 +775,7 @@
         <ul id="available-courses-list-admin"></ul>
       </div>
 
-      <!-- USER DASHBOARD -->
+      
       <div id="user-dashboard" style="display: none">
         <h3>User Panel</h3>
 
@@ -879,18 +883,18 @@
 
       <div id="simulator-marketplace-section" style="margin-top: 30px;"></div>
 
-      <!-- TEACHER CLASS MANAGEMENT -->
+      
       <section id="class-management-section" style="display: none">
         <h2>Class Management</h2>
         <div id="class-submissions"></div>
       </section>
     </section>
 
-    <!-- COURSE EDITOR -->
+    
     <section id="course-editor-section" style="display: none; padding: 0;">
       <form id="course-form" class="course-editor-layout">
 
-        <!-- LEFT SIDEBAR -->
+        
         <div class="editor-sidebar" id="editor-sidebar">
           <button type="button" class="sidebar-collapse-btn" id="toggle-editor-sidebar" title="Collapse sidebar" aria-label="Collapse course details">«</button>
           <div class="sidebar-collapse-rail" id="editor-sidebar-rail" hidden>
@@ -963,11 +967,11 @@
           </div>
         </div>
 
-        <!-- CENTER EDITOR -->
+        
         <div class="editor-main">
           <div class="editor-header">
             <div>
-              <h1 style="margin: 0; font-size: 24px;">Content Editor</h1>
+              <h2 style="margin: 0; font-size: 24px;">Content Editor</h2>
               <p class="info-text" style="color: var(--text-muted); font-size: 13px; margin: 5px 0 0 0;">
                 <span id="editor-autosave-status">Drafts auto-save every 30s</span>
               </p>
@@ -1026,7 +1030,7 @@
             class="editor-content" spellcheck="true"></div>
         </div>
 
-        <!-- RIGHT SIDEBAR (Inspector Prototype) -->
+        
         <div class="editor-inspector" id="editor-inspector">
           <button type="button" class="sidebar-collapse-btn" id="toggle-editor-inspector" title="Collapse inspector" aria-label="Collapse inspector">»</button>
           <div class="sidebar-collapse-rail" id="editor-inspector-rail" hidden>
@@ -1080,7 +1084,7 @@
       </form>
     </section>
 
-    <!-- UNIT MANAGEMENT PANEL -->
+    
     <section id="unit-management-section" style="display: none; padding: 40px 20px;">
       <div style="max-width: 900px; margin: 0 auto;">
         <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 30px;">
@@ -1097,7 +1101,7 @@
         </div>
 
         <div id="units-list" style="display: flex; flex-direction: column; gap: 15px;">
-          <!-- Units will be rendered here -->
+          
         </div>
 
         <div id="no-units-message" style="text-align: center; padding: 60px 20px; color: var(--text-muted); display: none;">
@@ -1107,10 +1111,10 @@
       </div>
     </section>
 
-    <!-- COURSE VIEWER -->
+    
     <section id="course-viewer-section" style="display: none; padding: 40px 0;">
       <div class="viewer-layout">
-        <!-- MAIN CONTENT -->
+        
         <div class="viewer-content">
           <div id="viewer-sticky-chrome" class="viewer-sticky-chrome">
             <button type="button" id="viewer-close-btn" class="viewer-close-btn" aria-label="Back to dashboard">×</button>
@@ -1139,7 +1143,7 @@
             <span id="viewer-page-indicator" style="font-weight: bold; color: #1e293b !important;">Page 1 of 1</span>
           </div>
 
-          <!-- Simulators Section -->
+          
           <div id="course-simulators-section" style="display: none; margin-top: 3em;">
             <h3 style="margin-bottom: 20px;">📊 Course Simulators</h3>
             <div id="course-simulators-list"
@@ -1151,7 +1155,7 @@
           </div>
         </div>
 
-        <!-- UNIT NAVIGATION SIDEBAR (for Master Courses) -->
+        
         <div id="unit-navigation-sidebar" class="related-courses" style="display: none;">
           <h3>📚 Units</h3>
           <div id="unit-progress-overview" style="margin-bottom: 20px; padding: 15px; background: var(--bg-card); border-radius: 10px; border: 1px solid var(--border);">
@@ -1165,11 +1169,11 @@
             <p id="unit-progress-text" style="margin: 8px 0 0 0; font-size: 12px; color: var(--text-muted);">0 of 0 completed</p>
           </div>
           <div id="unit-list-container" style="display: flex; flex-direction: column; gap: 8px;">
-            <!-- Unit items will be rendered here -->
+            
           </div>
         </div>
 
-        <!-- REGULAR SIDEBAR -->
+        
         <div id="viewer-regular-sidebar" class="related-courses">
           <h3>✨ Course Video</h3>
           <div id="viewer-video-container" style="display: none; margin-bottom: 20px;">
@@ -1221,8 +1225,10 @@
   <footer>
     <p>&copy; Veelearn is a fiscally sponsored project of The Hack Foundation, a 501(c)(3) nonprofit. EIN: 81-2908499.
       Charitable donations are tax-deductible to the full extent allowed by law.</p>
-    <nav aria-label="Compare Veelearn" style="margin-top:10px; display:flex; flex-wrap:wrap; gap:8px 18px; font-size:0.9em;">
-      <a href="compare.html">Compare</a>
+    <nav aria-label="Explore Veelearn" style="margin-top:10px; display:flex; flex-wrap:wrap; gap:8px 18px; font-size:0.9em;">
+      <a href="online-stem-courses.html">Online STEM courses</a>
+      <a href="blog/best-free-online-stem-courses-2026.html">Free online STEM courses</a>
+      <a href="compare.html">Compare learning platforms</a>
       <a href="blog/vee-learn-login.html">Login help</a>
       <a href="compare-khan-academy.html">Veelearn vs Khan Academy</a>
       <a href="compare-brilliant.html">Veelearn vs Brilliant</a>
@@ -1231,7 +1237,7 @@
     </nav>
   </footer>
 
-  <!-- QUIZ QUESTION MODAL -->
+  
   <div id="quiz-modal" class="modal" style="display: none;">
     <div class="modal-content">
       <span class="close-modal" id="close-quiz-modal">&times;</span>
@@ -1310,7 +1316,7 @@
     </div>
   </div>
 
-  <!-- LATEX HELP MODAL -->
+  
   <div id="latex-help-modal" class="modal" style="display: none;">
     <div class="modal-content" style="max-width: 600px;">
       <span class="close-modal" id="close-latex-help" style="cursor: pointer;">&times;</span>
@@ -1352,7 +1358,7 @@
     </div>
   </div>
 
-  <!-- PHET SIMULATOR MODAL -->
+  
   <div id="phet-modal" class="modal" style="display: none;">
     <div class="modal-content" style="max-width: 800px; max-height: 80vh; display: flex; flex-direction: column;">
       <span class="close-modal" id="close-phet-modal">&times;</span>
@@ -1364,7 +1370,7 @@
 
       <div id="phet-list"
         style="flex: 1; overflow-y: auto; display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 15px;">
-        <!-- PhET sims will be populated here -->
+        
       </div>
 
       <div class="modal-actions" style="margin-top: 20px; border-top: 1px solid #eee; padding-top: 15px;">
@@ -1373,7 +1379,7 @@
     </div>
   </div>
 
-  <!-- Unit Selection Modal -->
+  
   <div id="unit-selection-modal" class="modal" style="display: none;">
     <div class="modal-content" style="max-width: 700px; max-height: 80vh; display: flex; flex-direction: column;">
       <span class="close-modal" id="close-unit-selection-modal" style="cursor: pointer;">&times;</span>
@@ -1386,7 +1392,7 @@
       </div>
 
       <div id="unit-selection-list" style="flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; max-height: 400px;">
-        <!-- Course options will be rendered here -->
+        
       </div>
 
       <div class="modal-actions" style="margin-top: 20px; border-top: 1px solid #eee; padding-top: 15px;">
@@ -1395,7 +1401,7 @@
     </div>
   </div>
 
-  <!-- Confirmation Modal for Type Conversion -->
+  
   <div id="course-type-confirm-modal" class="modal" style="display: none;">
     <div class="modal-content" style="max-width: 450px;">
       <span class="close-modal" id="close-course-type-modal" style="cursor: pointer;">&times;</span>
@@ -1409,7 +1415,7 @@
     </div>
   </div>
 
-  <!-- MathJax Configuration - MUST come FIRST before anything else -->
+  
   <script>
     window.MathJax = {
       tex: {
@@ -1447,8 +1453,6 @@
               const t = node.textContent || "";
               if (t.includes("$")) node.textContent = toTexDelims(t);
             });
-            // Also normalize bare $...$ in lesson HTML so older content still renders
-            // when delimiters are mixed with \\( \\).
           };
           MathJax.typesetPromise = (nodes) => {
             const list = nodes && nodes.length ? nodes : [document.body];
@@ -1465,11 +1469,11 @@
   </script>
   <script id="MathJax-script" src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
 
-  <!-- REDESIGN SECTIONS - Lumina Academy, EduFlow, EduMaster Styles -->
+  
   <div id="redesign-container"></div>
 
   <style>
-    /* Study coach typing animation; visual styling lives in stem-polish.css. */
+    
     #study-coach-typing .study-coach-typing-dots {
       display: inline-flex;
       gap: 2px;
@@ -1509,7 +1513,7 @@
       }
     }
   </style>
-  <!-- Study coach (Socratic tutor via Hack Club AI · google/gemma-4-26b-a4b-it:free) -->
+  
   <div id="study-coach-root"
     style="display:none; position:fixed; bottom:24px; right:24px; z-index:9998;">
     <div id="study-coach-panel"
@@ -1608,7 +1612,6 @@
       if (kind === 'server' || kind === 'all') await loadScriptOnce('server-loading.js');
       if (kind === 'widgets' || kind === 'all') await loadScriptOnce('widget-engine.js?v=11');
     };
-    // Idle-load server status + AI editor help after first paint
     const idleLoad = () => {
       window.__veelearnLoadHeavy('server');
       window.__veelearnLoadHeavy('editor');
@@ -1618,7 +1621,6 @@
     } else {
       setTimeout(idleLoad, 3000);
     }
-    // Marketing redesign sections only when landing is visible
     window.addEventListener('DOMContentLoaded', () => {
       setTimeout(() => {
         if (document.body.classList.contains('learner-shell-active')) return;
