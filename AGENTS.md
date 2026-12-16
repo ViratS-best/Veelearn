@@ -4,6 +4,26 @@
 
 ---
 
+### ✅ ON-PAGE SEO PASS: 16 PAGES RETITLED OR EXPANDED, NEW ONLINE STEM COURSES HUB (113 URLS)
+
+**Status**: SHIPPED 2026-12-16 — master `b714fe7`, gh-pages `58590ff`, `docs/` byte-identical to `veelearn-frontend/` (`diff -rq` exit 0). `npm run build:site` green (80 posts validated, 113 sitemap URLs, 44 legacy warnings). `.seo-tmp/check-post.mjs` PASS on all 7 edited posts; ad hoc SEO validator `14 pages checked, 0 failed`. Live check: `https://veelearn.org/online-stem-courses.html` returns 200 with the new title, and the live sitemap lists 113 URLs including the new page.
+
+**New landing page**: `online-stem-courses.html` (2,496 words, 10 FAQs, CollectionPage + BreadcrumbList + FAQPage; `compare.html` layout). Added to `tools/build-sitemap.js` (priority 0.9, weekly) and `sitemap.xml` (113 URLs).
+
+**Rewritten onto the newer blog template** (`compare.css`, `blog-warm.css`, BlogPosting + BreadcrumbList + FAQPage with answers matching the visible FAQs word for word):
+- `blog/best-of-physics-learning-platforms.html` — title "Self-Paced and Interactive Physics Platforms Rated Highest", H1 "Which self-paced physics platforms are rated highest?", 2,371 words, 7 FAQs.
+- `blog/interactive-learning-vs-video-lectures.html` — 1,666 words, 6 FAQs.
+- `blog/best-of-math-learning-tools.html` — 1,991 words, 7 FAQs.
+- `blog/best-of-stem-simulations.html` — 1,982 words, 6 FAQs.
+
+**Expanded posts**: `best-free-online-stem-courses-2026` (2,083 words, 7 FAQs), `high-quality-free-stem-courses` (1,881 words, 7 FAQs), `best-of-online-education-platforms` (2,425 words, 9 FAQs, new "Which online education platform is best?" section and table, `Article` → `BlogPosting`).
+
+**Hubs, guide and index metadata**: `simulators.html` (11 FAQs), `compare.html` (5 FAQs), `chemistry.html` (15 FAQs), `physics.html` (15 FAQs), `math.html` (18 FAQs), plus `guides/how-to-use-phet-simulations.html` (6 FAQs, 8-step H1, breadcrumb `/guides/` → `/simulators.html`, duplicate header H1 and unsupported "40% deeper" stat removed). `index.html`: title "Veelearn (Vee Learn) — Free AI STEM Tutor for K-12 & College", visible H1 "Free AI STEM tutor. Learn it once. Own it for good.", hidden dashboard/editor H1s changed to H2s, new internal links. `blog.html`: title "Veelearn Blog — Free STEM Study Guides & Exam Tips", new H1, `dateModified` added to the `Blog` schema, hand-written card metadata updated. All comments removed from the 16 changed HTML files and `tools/build-sitemap.js`.
+
+**Not verified**: no browser rendering check of the changed pages; FAQ schema/visible sync is checked by an ad hoc script, not by `npm run build:site`.
+
+---
+
 ### 🎬 MOTION PASS + TUTOR POINTING / DIAGRAM / BUBBLE FIXES
 
 **Status**: SHIPPED 2026-12-16 — master `3ed0282`, gh-pages `dc218b1`, `docs/` byte-identical to `veelearn-frontend/` (`diff -rq` exit 0). Backend tests: `test-ai-session.js` 290, `test-visual-teaching.js` 122, `test-session-core.js` 73, `test-bank-provenance.js` 139. `npm run build:site` green (80 posts, 112 URLs, 51 legacy warnings). Note: C: drive hit 100% full and blocked writes; only stale temp Chrome/Playwright/test profiles and >1 MB temp files were deleted (≈1 GB freed).
