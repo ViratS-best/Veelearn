@@ -136,7 +136,9 @@ function validateVisualHtml(html) {
         [/\b(?:window\.)?(?:top|parent|opener)\s*(?:\.\s*(?:postMessage|location|document|frames|closed|opener|self|name|focus|blur|close|open|history|navigator|localStorage|sessionStorage)\b|\[)/i, 'top/parent/opener access is not allowed'],
         [/window\s*\[\s*['"](?:top|parent|opener)['"]\s*\]/i, 'top/parent/opener access is not allowed'],
         [/\b(?:window\.|document\.)?location\s*\.\s*(?:assign|replace|reload|href|open)\b/i, 'navigation/location changes are not allowed'],
-        [/\b(?:window|document)\.location\s*=(?!=)/i, 'navigation/location changes are not allowed'],
+        [/\b(?:window|document|self|globalThis)\.location\s*=(?!=)/i, 'navigation/location changes are not allowed'],
+        [/(?<![\w$.])location\s*=(?!=)/i, 'navigation/location changes are not allowed'],
+        [/\b(?:window|document|self|globalThis)\s*\[\s*['"`](?:location|top|parent|opener)['"`]\s*\]/i, 'top/parent/opener/location bracket access is not allowed'],
         [/\bwindow\.open\s*\(/i, 'window.open is not allowed'],
         [/javascript\s*:/i, 'javascript: URLs are not allowed'],
         [/<meta[^>]+http-equiv\s*=\s*["']?refresh/i, 'meta refresh is not allowed']
@@ -188,7 +190,14 @@ function validateVisualHtml(html) {
 
     // Event handlers with network/escape calls are caught above; keep the
     // generic network protocol check for protocol-relative strings in JS.
-    if (/(["'`])\s*(https?:)?\/\/[a-z0-9.-]+\.[a-z]{2,}/i.test(text)) {
+    // Only exact quoted XML namespace URIs (inline SVG/MathML identifiers,
+    // never fetch targets) are exempt. Do not strip prefixes or xmlns-looking
+    // assignments: https://www.w3.org/1999/xlink@evil.example is a real URL.
+    const urlText = text.replace(
+        /(["'`])https?:\/\/www\.w3\.org\/(?:2000\/svg|1999\/xlink|1999\/xhtml|1998\/Math\/MathML|XML\/1998\/namespace|2000\/xmlns\/)\1/gi,
+        '$1$1'
+    );
+    if (/(["'`])\s*(https?:)?\/\/[a-z0-9.-]+\.[a-z]{2,}/i.test(urlText)) {
         errors.push('External URLs are not allowed inside the visual');
     }
     return [...new Set(errors)];

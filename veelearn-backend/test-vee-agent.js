@@ -247,6 +247,22 @@ const VALID_HTML =
     const validErrors = builder.validateVisualHtml(VALID_HTML);
     ok('a complete self-contained HTML visual passes the validator', validErrors.length === 0, validErrors.join('; '));
     ok('the word parent in prose is not flagged as parent-window access', !builder.validateVisualHtml(VALID_HTML.replace('parent function', 'parent')).some((e) => /top\/parent/.test(e)));
+    {
+        const withXmlns = VALID_HTML.replace('<svg ', '<svg xmlns="http://www.w3.org/2000/svg" ');
+        const svgErrors = builder.validateVisualHtml(withXmlns);
+        ok('inline SVG with the standard xmlns namespace passes', svgErrors.length === 0, svgErrors.join('; '));
+        const withXlink = VALID_HTML.replace(
+            '<svg ',
+            '<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" '
+        ).replace('</svg>', '<use xlink:href="#a"/></svg>');
+        ok('inline SVG with xlink namespace passes', builder.validateVisualHtml(withXlink).length === 0);
+        const withNsConstant = VALID_HTML.replace(
+            'const count=0;',
+            'const NS="http://www.w3.org/2000/svg";const el=document.createElementNS(NS,"svg");const count=0;'
+        );
+        const nsErrors = builder.validateVisualHtml(withNsConstant);
+        ok('createElementNS with the SVG namespace constant passes', nsErrors.length === 0, nsErrors.join('; '));
+    }
 
     const unsafeCases = [
         ['fetch', VALID_HTML.replace('const count=0;', "fetch('https://example.com');const count=0;")],
@@ -263,7 +279,13 @@ const VALID_HTML =
         ['object embed', VALID_HTML.replace('<main>', '<main><object data="https://example.com/x"></object>')],
         ['unquoted external href', VALID_HTML.replace('<main>', '<main><a href=https://example.com>x</a>')],
         ['concatenated location.assign', VALID_HTML.replace('const count=0;', 'location.assign("https"+"//example.com");const count=0;')],
-        ['window.open', VALID_HTML.replace('const count=0;', 'window.open("https://example.com");const count=0;')]
+        ['window.open', VALID_HTML.replace('const count=0;', 'window.open("https://example.com");const count=0;')],
+        ['external URL in a JS string', VALID_HTML.replace('const count=0;', 'const u="https://evil.example/x";const count=0;')],
+        ['namespace prefix used as URL userinfo', VALID_HTML.replace('const count=0;', 'const u="http://www.w3.org/1999/xlink@evil.example/x";const count=0;')],
+        ['JS variable named xmlns with external URL', VALID_HTML.replace('const count=0;', 'const xmlns="https://evil.example/x";const count=0;')],
+        ['bare location assignment', VALID_HTML.replace('const count=0;', 'location="https://evil.example/x";const count=0;')],
+        ['bracket window location assignment', VALID_HTML.replace('const count=0;', 'window["location"]="https://evil.example/x";const count=0;')],
+        ['concatenated URL through bare location', VALID_HTML.replace('const count=0;', 'location="http://www.w3.org/2000/svg"+"@evil.example/x";const count=0;')]
     ];
     unsafeCases.forEach(([name, html]) => {
         const errs = builder.validateVisualHtml(html);
