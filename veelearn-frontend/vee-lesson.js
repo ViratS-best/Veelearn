@@ -673,5 +673,29 @@
     return render(box, text, options);
   }
 
-  global.VeeLesson = { render, renderProse, renderInline };
+  /**
+   * Render one tool-written block. Each block is its own wrapper so the page
+   * can place a visual placeholder between blocks and keep streaming order.
+   */
+  function renderBlock(container, markdown, opts) {
+    if (!container) return null;
+    const options = Object.assign({}, opts || {}, { prose: true });
+    let wrapper;
+    if (options.inPlace) {
+      wrapper = container;
+      wrapper.classList.add('vee-block');
+      if (options.blockId && !wrapper.dataset.blockId) wrapper.dataset.blockId = String(options.blockId);
+    } else {
+      wrapper = document.createElement('div');
+      wrapper.className = 'vee-block';
+      if (opts && opts.blockId) wrapper.dataset.blockId = String(opts.blockId);
+      container.appendChild(wrapper);
+    }
+    options.inPlace = false;
+    const summary = render(wrapper, markdown, options);
+    wrapper._veeSummary = summary;
+    return wrapper;
+  }
+
+  global.VeeLesson = { render, renderProse, renderBlock, renderInline };
 })(window);

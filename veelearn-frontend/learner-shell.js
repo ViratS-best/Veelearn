@@ -305,11 +305,15 @@
 
   function sessionCard(row) {
     const live = row.status === 'active';
+    // A session ended with the plan still open can be picked up in place. It used
+    // to show only "Practice this course", which started again from Unit 1.
+    const open = Math.max(0, Number(row.openItems) || 0);
+    const resumable = live || open > 0;
     const stars = row.rating ? ' · ' + '★'.repeat(Number(row.rating)) : '';
     const when = (row.startedAt || '').toString().slice(0, 16);
-    const body = row.summary || row.nextStep || (live ? 'Paused mid-session — pick it up.' : 'No summary saved.');
+    const body = row.summary || row.nextStep || (live ? 'Paused mid-session — pick it up.' : open > 0 ? `${open} step${open === 1 ? '' : 's'} left — pick up where you stopped.` : 'No summary saved.');
     const actions = [
-      live ? `<a class="ls-btn-primary" href="session.html?session=${row.id}">Resume</a>` : '',
+      resumable ? `<a class="ls-btn-primary" href="session.html?session=${row.id}">${live ? 'Resume' : 'Continue'}</a>` : '',
       row.courseId
         ? `<a class="ls-btn-soft" href="session.html?course=${row.courseId}&minutes=15">Practice this course</a>`
         : '',
@@ -317,11 +321,12 @@
     ]
       .filter(Boolean)
       .join('');
+    const pill = live ? 'In progress' : open > 0 ? 'Paused' : 'Finished';
     return `
       <article class="ls-session-card${live ? ' is-live' : ''}">
         <div class="ls-session-top">
           <strong>${escPane(row.goal || (live ? 'Session in progress' : 'Practice session'))}</strong>
-          <span class="ls-session-pill${live ? ' is-live' : ''}">${live ? 'In progress' : 'Finished'}</span>
+          <span class="ls-session-pill${live ? ' is-live' : open > 0 && !live ? ' is-paused' : ''}">${pill}</span>
         </div>
         <p class="ls-session-meta">${row.elapsedMinutes || row.minutes || 0} min · ${escPane(row.mode || 'focus')}${stars}${when ? ' · ' + escPane(when) : ''}</p>
         <p class="ls-session-summary">${escPane(body)}</p>

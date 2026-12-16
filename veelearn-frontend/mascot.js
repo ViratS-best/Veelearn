@@ -77,6 +77,8 @@
     root: null,
     parts: {},
     pointer: { x: 0, y: 0, t: 0 },
+    voice: null,
+    stopVoice: null,
     pupils: { l: { x: 0, y: 0 }, r: { x: 0, y: 0 } },
     target: { x: 0, y: 0 }, // dock position (px, relative to stage)
     targetFlip: 1,
@@ -578,6 +580,19 @@
     if (!bubble) return Promise.resolve();
     hideBubble();
 
+    // Voice is attached by the page (a TTS clip of the same line). It is a bonus:
+    // a failed or muted voice never blocks the bubble. The promise lets the last
+    // bubble chunk wait for the audio to finish instead of vanishing mid-sentence.
+    let voiceWait = null;
+    if (typeof state.voice === 'function' && !options.silent) {
+      try {
+        const spoken = state.voice(clean);
+        if (spoken && typeof spoken.then === 'function') voiceWait = Promise.resolve(spoken).catch(() => {});
+      } catch (_) {
+        voiceWait = null;
+      }
+    }
+
     let index = 0;
     return new Promise((resolve) => {
       state.resolveBubble = resolve;
@@ -636,8 +651,18 @@
         state.bubbleTimer = setTimeout(() => {
           state.dock.classList.remove('is-talking');
           bubble.classList.remove('is-in');
-          index += 1;
-          state.bubbleTimer = setTimeout(next, 180);
+          const finishChunk = () => {
+            if (!state.resolveBubble) return;
+            index += 1;
+            state.bubbleTimer = setTimeout(next, 180);
+          };
+          if (voiceWait && index === chunks.length - 1) {
+            // Hold the line on screen while Vee is still reading it, but never
+            // let a slow voice request trap the bubble for good.
+            Promise.race([voiceWait, new Promise((r) => setTimeout(r, 26000))]).then(finishChunk);
+          } else {
+            finishChunk();
+          }
         }, hold + typeMs);
       };
       next();
@@ -651,6 +676,13 @@
     if (state.bubbleEl) {
       state.bubbleEl.classList.remove('is-in');
       state.bubbleEl.hidden = true;
+    }
+    if (typeof state.stopVoice === 'function') {
+      try {
+        state.stopVoice();
+      } catch (_) {
+        /* voice is optional */
+      }
     }
     const done = state.resolveBubble;
     state.resolveBubble = null;
@@ -722,7 +754,10 @@
    */
   function updatePupils(a) {
     const factor = typeof a === 'number' ? Math.max(0, Math.min(1, a)) : 1;
-    const aim = state.aim || state.pointer;
+    // Her eyes follow the learner's cursor whenever there is one. The pointing
+    // anchor is only the fallback (touch, keyboard, or before the first move):
+    // otherwise one pointAt() pinned her gaze to the lesson text for good.
+    const aim = state.pointer.t > 0 ? state.pointer : state.aim || state.pointer;
     [
       [state.parts.pupilL, state.rects.l, 'l'],
       [state.parts.pupilR, state.rects.r, 'r']
@@ -984,6 +1019,11 @@
     hideBubble,
     hidePointer,
     writing,
+    // The page provides speech: setVoice(speakText, stopSpeaking).
+    setVoice: (speakFn, stopFn) => {
+      state.voice = typeof speakFn === 'function' ? speakFn : null;
+      state.stopVoice = typeof stopFn === 'function' ? stopFn : null;
+    },
     invalidate,
     poseOnce,
     pupilOffset,

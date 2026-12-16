@@ -2076,7 +2076,7 @@ function fetchUserProfile() {
                 currentUser = null;
                 try { window.currentUser = null; } catch (_) { /* ignore */ }
                 localStorage.removeItem('token');
-                showLandingPage();
+                showPublicEntry();
                 return;
             }
             if (data.success) {
@@ -2087,13 +2087,27 @@ function fetchUserProfile() {
                 // Setup teacher/student UI after currentUser is loaded
                 setupTeacherStudentListeners();
             } else {
-                showLandingPage();
+                showPublicEntry();
             }
         })
         .catch((err) => {
             console.error("Profile fetch error:", err);
-            showLandingPage();
+            showPublicEntry();
         });
+}
+
+/**
+ * Where a signed-out visitor should land: the log-in / register view when the
+ * URL asked for it, otherwise the home page. Without this an unauthenticated
+ * profile check overwrote ?auth=register and showed the marketing page.
+ */
+function showPublicEntry() {
+    const authParam = new URLSearchParams(window.location.search).get("auth");
+    if (authParam === "register" || authParam === "login") {
+        showAuthSection(authParam);
+        return;
+    }
+    showLandingPage();
 }
 
 function handleLogout() {
@@ -3043,6 +3057,7 @@ function showLandingPage() {
     if (window.LearnerShell?.hideLearnerShell) window.LearnerShell.hideLearnerShell();
     // Marketing page shares the warm palette with the learner dashboard.
     document.body.classList.add("auth-warm-page");
+    document.body.classList.remove("auth-view");
     document.documentElement.classList.add("auth-warm-page");
     const landing = document.getElementById("landing-page");
     const auth = document.getElementById("auth-section");
@@ -3050,14 +3065,8 @@ function showLandingPage() {
     const editor = document.getElementById("course-editor-section");
     const viewer = document.getElementById("course-viewer-section");
 
-    // Find currently visible section
-    const currentVisible = [auth, dashboard, editor, viewer].find(s => s && s.style.display !== 'none');
-
-    if (currentVisible && currentVisible !== landing) {
-        transitionPage(currentVisible, landing);
-    } else {
-        landing.style.display = "block";
-    }
+    // A calm swap, no animated wipe: the public pages read like paper.
+    landing.style.display = "block";
 
     auth.style.display = "none";
     dashboard.style.display = "none";
@@ -3122,6 +3131,7 @@ function showAuthSection(type = "login") {
     if (window.LearnerShell?.hideLearnerShell) window.LearnerShell.hideLearnerShell();
     // Warm welcome/login page, matching the learner dashboard theme.
     document.body.classList.add("auth-warm-page");
+    document.body.classList.add("auth-view");
     document.documentElement.classList.add("auth-warm-page");
 
     const auth = document.getElementById("auth-section");
@@ -3130,14 +3140,9 @@ function showAuthSection(type = "login") {
     const editor = document.getElementById("course-editor-section");
     const viewer = document.getElementById("course-viewer-section");
 
-    // Find currently visible section
-    const currentVisible = [landing, dashboard, editor, viewer].find(s => s && s.style.display !== 'none');
-
-    if (currentVisible && currentVisible !== auth) {
-        transitionPage(currentVisible, auth);
-    } else {
-        auth.style.display = "block";
-    }
+    // Open the auth view immediately: a wave transition over a login form was
+    // noise, and it flashed the old page before the form appeared.
+    auth.style.display = "block";
 
     landing.style.display = "none";
     dashboard.style.display = "none";
@@ -3172,6 +3177,7 @@ function showAuthSection(type = "login") {
 
 function showDashboard() {
     document.body.classList.remove("auth-warm-page");
+    document.body.classList.remove("auth-view");
     document.documentElement.classList.remove("auth-warm-page");
     if (window.CourseProgress?.endSession) window.CourseProgress.endSession();
     stopCourseTimer();

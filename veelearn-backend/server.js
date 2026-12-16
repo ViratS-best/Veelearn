@@ -1408,6 +1408,13 @@ const aiTutorLimiter = rateLimit({
     message: { success: false, message: 'Too many study coach requests. Please wait a moment and try again.' }
 });
 
+// Session voice (TTS) spends the shared Hack Club key, so it gets its own ceiling.
+const voiceLimiter = rateLimit({
+    windowMs: 60 * 1000,
+    max: 30,
+    message: { success: false, message: 'Too many voice requests. Please wait a moment and try again.' }
+});
+
 const aiEditorHelpLimiter = rateLimit({
     windowMs: 60 * 1000,
     max: 40,
@@ -8590,10 +8597,17 @@ app.get('/api/session/active', authenticateToken, (req, res) => sessionRoutes.ac
 app.get('/api/session/history', authenticateToken, (req, res) => sessionRoutes.history(req, res));
 app.get('/api/skills/map', authenticateToken, (req, res) => sessionRoutes.map(req, res));
 app.get('/api/session/:sessionId', authenticateToken, (req, res) => sessionRoutes.get(req, res));
+app.get('/api/session/:sessionId/visual/:visualId', authenticateToken, (req, res) =>
+    sessionRoutes.visual(req, res)
+);
+app.post('/api/session/:sessionId/visual/:visualId/retry', writeLimiter, authenticateToken, (req, res) =>
+    sessionRoutes.visualRetry(req, res)
+);
 app.post('/api/session/:sessionId/answer', writeLimiter, authenticateToken, (req, res) =>
     sessionRoutes.answer(req, res)
 );
 app.post('/api/session/:sessionId/teach', authenticateToken, (req, res) => sessionRoutes.teach(req, res));
+app.post('/api/session/:sessionId/tts', voiceLimiter, authenticateToken, (req, res) => sessionRoutes.tts(req, res));
 app.post('/api/session/:sessionId/resume', writeLimiter, authenticateToken, (req, res) => sessionRoutes.resume(req, res));
 app.post('/api/session/:sessionId/extend', writeLimiter, authenticateToken, (req, res) => sessionRoutes.extend(req, res));
 app.post('/api/session/:sessionId/hint', writeLimiter, authenticateToken, (req, res) => sessionRoutes.hint(req, res));

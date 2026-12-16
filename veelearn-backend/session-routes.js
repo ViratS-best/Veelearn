@@ -12,6 +12,8 @@ const createQBank = require('./qbank');
 const createSessionAI = require('./session-ai');
 const createCreatorImpact = require('./creator-impact');
 const createPhase5 = require('./phase5');
+const tts = require('./tts');
+const { createVisualJobs } = require('./visual-jobs');
 
 function createSessionRoutes({
     query,
@@ -21,22 +23,31 @@ function createSessionRoutes({
     qbank: injectedQBank,
     impact: injectedImpact,
     phase5: injectedPhase5,
-    sendEmail
+    sendEmail,
+    visualJobs: injectedVisualJobs,
+    agentStreamChat
 } = {}) {
     const qbank = injectedQBank || createQBank({ query });
     // P4/P5 surfaces. Both are injectable so their tests stay offline.
     const impact = injectedImpact || createCreatorImpact({ query, log });
+    // Production uses the Haiku tool loop + DeepSeek visual builder. Tests can
+    // inject their own chat client and stay on the legacy one-call path unless
+    // they opt into visualJobs/agentStreamChat.
+    const useTools = !chat || !!injectedVisualJobs || !!agentStreamChat;
+    const visualJobs = injectedVisualJobs || (useTools ? createVisualJobs({ query, log }) : null);
     const engine = createSessionEngine({
         query,
         qbank,
         log,
         impact,
+        visualJobs,
+        agentStreamChat,
         // Streaming is only wired when the caller did not inject its own client
         // (tests pass a fake `chat`, which has no stream variant).
         chatStream: chat ? null : require('./ai-chat').aiChatCompletionStream
     });
     // `chat` is injectable so the AI loop can be tested without a key.
-    const ai = createSessionAI({ query, qbank, chat, log });
+    const ai = createSessionAI({ query, qbank, chat, log, visualJobs });
     const p5 = injectedPhase5 || createPhase5({ query, log, sendEmail });
 
     function fail(res, e, fallbackMessage) {
@@ -67,6 +78,7 @@ function createSessionRoutes({
         ai,
         impact,
         p5,
+        visualJobs,
 
         /** POST /api/session/start { minutes, track, courseId, intent } */
         async start(req, res) {
@@ -150,9 +162,28 @@ function createSessionRoutes({
                     /* client went away */
                 }
             };
+            const sentBlocks = new Set();
+            const sentVisuals = new Set();
+            const onBlock = (block) => {
+                if (!block || !block.id) return;
+                sentBlocks.add(block.id);
+                send('block', block);
+            };
+            const onVisualEvent = (visual) => {
+                if (!visual || !visual.visualId) return;
+                sentVisuals.add(visual.id || visual.visualId);
+                send('visual', visual);
+            };
             try {
                 const out = await engine.teach(req.user.id, id, {
+                    // Legacy cached lessons still stream their old delta/text shape.
                     onDelta: (t) => send('delta', { t }),
+                    onBlockDelta: (ev) => {
+                        if (!ev || !ev.text) return;
+                        send('block_delta', { callId: ev.callId, text: ev.text });
+                    },
+                    onBlock,
+                    onVisualEvent,
                     question: req.body && req.body.question,
                     // "Teach me this step" and "Show me a similar example" are asks with
                     // a preset question; "Explain it again" asks for a fresh lesson.
@@ -162,12 +193,112 @@ function createSessionRoutes({
                     scope: req.body && req.body.scope,
                     fresh: !!(req.body && req.body.fresh)
                 });
-                if (out.error) send('error', { message: out.message });
-                else send('done', { text: out.text, fallback: out.fallback });
+                if (out.error) {
+                    send('error', { message: out.message });
+                } else {
+                    // Cached/fallback blocks: emit anything the engine did not
+                    // already stream so the page can render without a delta path.
+                    let prev = null;
+                    for (const block of Array.isArray(out.blocks) ? out.blocks : []) {
+                        if (block.type === 'markdown') {
+                            if (!sentBlocks.has(block.id)) {
+                                onBlock({ id: block.id, markdown: block.markdown, mode: 'append', afterId: prev });
+                            }
+                            prev = block.id;
+                        } else if (block.type === 'visual' && block.visualId) {
+                            const key = block.id || block.visualId;
+                            if (!sentVisuals.has(key)) {
+                                onVisualEvent({
+                                    id: block.id,
+                                    visualId: block.visualId,
+                                    kind: block.kind,
+                                    title: block.title,
+                                    width: block.width,
+                                    height: block.height,
+                                    alt: block.alt,
+                                    where: prev ? 'after_block' : 'here',
+                                    afterId: prev
+                                });
+                            }
+                            prev = block.id;
+                        }
+                    }
+                    send('done', {
+                        text: out.text,
+                        fallback: !!out.fallback,
+                        cached: !!out.cached,
+                        blocks: Array.isArray(out.blocks) ? out.blocks : null,
+                        visuals: Array.isArray(out.visuals) ? out.visuals : []
+                    });
+                }
             } catch (e) {
                 send('error', { message: (e && e.message) || 'Could not teach this unit' });
             }
             res.end();
+        },
+
+        /** GET /api/session/:sessionId/visual/:visualId — poll one visual job. */
+        async visual(req, res) {
+            try {
+                const sessionId = sessionIdFrom(req);
+                const owned = await query('SELECT id FROM sessions WHERE id = ? AND user_id = ? LIMIT 1', [sessionId, req.user.id]);
+                if (!owned.length) return apiResponse(res, 404, 'Session not found');
+                if (!visualJobs) return apiResponse(res, 503, 'Visuals are not available right now');
+                const visualId = String(req.params.visualId || '').trim();
+                if (!/^[A-Za-z0-9_-]{6,96}$/.test(visualId)) return apiResponse(res, 400, 'Invalid visual id');
+                const job = await visualJobs.get(visualId);
+                if (!job) return apiResponse(res, 404, 'Visual not found');
+                return apiResponse(res, 200, 'OK', { ok: true, visual: visualJobs.publicJob(job) });
+            } catch (e) {
+                return fail(res, e, 'Could not load that visual');
+            }
+        },
+
+        /** POST /api/session/:sessionId/visual/:visualId/retry — retry a failed visual. */
+        async visualRetry(req, res) {
+            try {
+                const sessionId = sessionIdFrom(req);
+                const owned = await query('SELECT id FROM sessions WHERE id = ? AND user_id = ? LIMIT 1', [sessionId, req.user.id]);
+                if (!owned.length) return apiResponse(res, 404, 'Session not found');
+                if (!visualJobs) return apiResponse(res, 503, 'Visuals are not available right now');
+                const visualId = String(req.params.visualId || '').trim();
+                if (!/^[A-Za-z0-9_-]{6,96}$/.test(visualId)) return apiResponse(res, 400, 'Invalid visual id');
+                const existing = await visualJobs.get(visualId);
+                if (!existing) return apiResponse(res, 404, 'Visual not found');
+                const job = await visualJobs.retry(visualId);
+                if (!job) return apiResponse(res, 404, 'Visual not found');
+                return apiResponse(res, 200, 'Retrying visual', { ok: true, visual: visualJobs.publicJob(job) });
+            } catch (e) {
+                return fail(res, e, 'Could not retry that visual');
+            }
+        },
+
+        /**
+         * POST /api/session/:sessionId/tts { text }
+         *
+         * Vee's voice. Hack Club AI's Replicate proxy runs minimax/speech-2.8-turbo
+         * and returns a short-lived MP3 URL. Only the learner who owns the session
+         * may ask for speech, and the text is capped so one request stays small.
+         */
+        async tts(req, res) {
+            try {
+                const sessionId = sessionIdFrom(req);
+                const rows = await query('SELECT id FROM sessions WHERE id = ? AND user_id = ? LIMIT 1', [
+                    sessionId,
+                    req.user.id
+                ]);
+                if (!rows.length) return apiResponse(res, 404, 'Session not found');
+                const raw = String(req.body?.text == null ? '' : req.body.text).replace(/\s+/g, ' ').trim();
+                if (!raw) return apiResponse(res, 400, 'Text is required');
+                const out = await tts.speak(raw.slice(0, tts.MAX_CHARS));
+                return apiResponse(res, 200, 'OK', { url: out.url, cached: !!out.cached });
+            } catch (e) {
+                if (e && e.status && e.status >= 400 && e.status < 500) {
+                    return apiResponse(res, e.status, e.message || 'Could not read that aloud');
+                }
+                console.warn('[session] tts failed:', e && e.message);
+                return apiResponse(res, 503, 'Voice is not available right now');
+            }
         },
 
         /**

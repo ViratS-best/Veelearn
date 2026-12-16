@@ -142,10 +142,33 @@ const TABLES = [
         skill_id INT NOT NULL,
         learner_level SMALLINT DEFAULT 0,
         lesson_md LONGTEXT NULL,
+        lesson_blocks LONGTEXT NULL,
         question_ids LONGTEXT NULL,
         lesson_at TIMESTAMP NULL,
         created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
         UNIQUE KEY uniq_unit_pack (skill_id, learner_level)
+    )`,
+
+    `CREATE TABLE IF NOT EXISTS visual_jobs (
+        id VARCHAR(64) PRIMARY KEY,
+        cache_key VARCHAR(64) NOT NULL,
+        kind VARCHAR(16) DEFAULT 'interactive',
+        title VARCHAR(160) NULL,
+        brief LONGTEXT NULL,
+        width SMALLINT DEFAULT 600,
+        height SMALLINT DEFAULT 380,
+        alt VARCHAR(400) NULL,
+        context LONGTEXT NULL,
+        leaks_answer SMALLINT DEFAULT 0,
+        card_answer VARCHAR(200) NULL,
+        status VARCHAR(16) DEFAULT 'building',
+        html LONGTEXT NULL,
+        error VARCHAR(500) NULL,
+        model VARCHAR(120) NULL,
+        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+        updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+        INDEX idx_visual_cache (cache_key, created_at),
+        INDEX idx_visual_status (status, updated_at)
     )`,
 
     `CREATE TABLE IF NOT EXISTS session_events (
@@ -349,7 +372,10 @@ const ALTERS = [
     "ALTER TABLE user_learning_profile ADD COLUMN IF NOT EXISTS prefs LONGTEXT NULL",
     // Provenance columns, for databases created before they were in CREATE TABLE.
     "ALTER TABLE qbank_items ADD COLUMN IF NOT EXISTS source VARCHAR(16) DEFAULT 'authored'",
-    "ALTER TABLE qbank_items ADD COLUMN IF NOT EXISTS attribution VARCHAR(200) NULL"
+    "ALTER TABLE qbank_items ADD COLUMN IF NOT EXISTS attribution VARCHAR(200) NULL",
+    // Ordered teaching blocks (markdown + visual refs) for lessons written by
+    // the tool agent. `lesson_md` stays as the derived plain-text view.
+    "ALTER TABLE unit_packs ADD COLUMN IF NOT EXISTS lesson_blocks LONGTEXT NULL"
 ];
 
 function loadSeed() {

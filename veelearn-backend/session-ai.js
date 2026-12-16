@@ -293,13 +293,14 @@ function decideNext({ requested, correct, attempts = 0, itemsDone = false } = {}
 // the prose model, including projected 3D, so the board pins it (the standard id,
 // never a `:nitro` route). It thinks before it writes, so the prompt forbids any
 // thinking in the reply and the parser takes only the scene.
-const BOARD_MODEL = String(process.env.VEELEARN_BOARD_MODEL || '').trim() || 'anthropic/claude-haiku-5.5';
+const BOARD_MODEL =
+    String(process.env.VEELEARN_BOARD_MODEL || '').trim() || require('./visual-builder').VISUAL_MODEL;
 // Reasoning off for whatever the board is pinned to: a scene is the answer, and
 // thinking spends the budget before the first line of code. The prompt still says
 // to write nothing but the scene, in case a provider ignores the control.
 const BOARD_REASONING = { effort: 'none' };
 
-function createSessionAI({ query, qbank, chat, log } = {}) {
+function createSessionAI({ query, qbank, chat, log, visualJobs } = {}) {
     const info = (log && log.info) || (() => {});
     const cache = new Map();
     const local = { calls: new Map(), events: [] };
@@ -718,6 +719,97 @@ function createSessionAI({ query, qbank, chat, log } = {}) {
                     list(row.review_pool).includes(qid)
             );
             if (!member) return { ok: false, error: 404, message: 'That question is not part of this session' };
+        }
+
+        // New path: DeepSeek builds a responsive visual in the background and the
+        // page shows a loading placeholder immediately. The legacy canvas path
+        // below stays for callers/tests that do not inject visualJobs.
+        if (visualJobs) {
+            const sceneModule = require('./board-scene');
+            const skill = await qbank.getSkill(raw.skill_id);
+            const card = qbank.toCard(raw);
+            let hint = '';
+            try {
+                hint = typeof qbank.hintFor === 'function' ? qbank.hintFor(raw, 0) || '' : '';
+            } catch (_) {
+                hint = '';
+            }
+            if (leaksAnswer(hint, raw)) hint = '';
+            const choices = (() => {
+                try {
+                    const parsed = typeof raw.options === 'string' ? JSON.parse(raw.options) : raw.options;
+                    return Array.isArray(parsed) ? parsed.map((o) => `${o.k}: ${o.t}`).join('\n') : '';
+                } catch (_) {
+                    return '';
+                }
+            })();
+            const want = String(ask || '').replace(/\s+/g, ' ').trim().slice(0, 400);
+            const titleBase = (skill && skill.name) || 'Practice sketch';
+            const fallback = sceneModule.fallbackScene({ question: card, skill, hint });
+            const brief = [
+                'Build a responsive interactive practice visual for this card that helps the learner explore the idea without revealing the final answer.',
+                want ? `The learner asked: "${want}"` : 'The learner pressed Explore a sketch: make a clear interactive diagram or playground for this idea.',
+                `Card: ${String(raw.stem || '').slice(0, 600)}`,
+                choices ? `Choices (do not mark the correct one):\n${choices.slice(0, 700)}` : '',
+                hint ? `A hint the visual can reflect: ${hint}` : '',
+                'Make the quantities/controls adjustable when useful so the learner can predict and check. Do NOT display, compute, highlight, mark or name the correct option, the final answer or the solved value; keep boxes unlabeled with respect to the answer and do not auto-solve.'
+            ]
+                .filter(Boolean)
+                .join('\n\n');
+            const context = [
+                `Skill: ${titleBase}`,
+                `Card: ${String(raw.stem || '').slice(0, 800)}`,
+                choices ? `Choices:\n${choices}` : '',
+                hint ? `Hint: ${hint}` : '',
+                `Tier: ${Number(raw.tier) || 1} of 4`
+            ]
+                .filter(Boolean)
+                .join('\n');
+            const started = await visualJobs.start({
+                kind: /plot|graph|number line|chart/i.test(want) ? 'graph' : 'simulation',
+                title: want ? `Explore: ${want}`.slice(0, 80) : `Explore ${titleBase}`.slice(0, 80),
+                brief,
+                width: 720,
+                height: 440,
+                alt: `Interactive sketch for ${titleBase}`,
+                context,
+                leaksAnswer: true,
+                cardAnswer: String(raw.answer == null ? '' : raw.answer)
+            });
+            if (!started || !started.job) {
+                return { ok: false, error: 503, message: 'The visual builder is not available right now' };
+            }
+            const job = started.job;
+            const visual = visualJobs.publicJob(job);
+            Promise.resolve()
+                .then(() =>
+                    recordTurn(sessionId, {
+                        kind: 'board',
+                        skillId: raw.skill_id,
+                        questionId: raw.id,
+                        payload: { kind: 'board', visualId: job.id, model: job.model || BOARD_MODEL }
+                    })
+                )
+                .catch(() => {});
+            return {
+                ok: true,
+                fallback: false,
+                cached: started.reused === 'ready',
+                visualId: job.id,
+                status: job.status || 'building',
+                visual,
+                spec: {
+                    visualId: job.id,
+                    kind: job.kind,
+                    title: job.title,
+                    width: job.width,
+                    height: job.height,
+                    alt: job.alt
+                },
+                // Authored method/preset shown if the builder fails or the
+                // learner taps Retry later and wants a fallback now.
+                fallbackScene: fallback && (fallback.scene || fallback)
+            };
         }
 
         const key = `${raw.id}|${String(ask || '').slice(0, 120)}`.toLowerCase();

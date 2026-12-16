@@ -11,12 +11,12 @@
   <title>Veelearn (Vee Learn) — Free AI STEM Tutor for K-12 &amp; College</title>
   
   <link rel="preload" href="styles.css?v=11" as="style">
-  <link rel="preload" href="script.js?v=40" as="script">
+  <link rel="preload" href="script.js?v=41" as="script">
   
   <link rel="stylesheet" href="styles.css?v=11" />
   <link rel="stylesheet" href="styles-redesign.css?v=3" />
   <link rel="stylesheet" href="styles-humanized.css" />
-  <link rel="stylesheet" href="styles-learner-shell.css?v=23" />
+  <link rel="stylesheet" href="styles-learner-shell.css?v=24" />
   <link rel="stylesheet" href="onboarding.css?v=1" />
   <link rel="stylesheet" href="course-sims.css?v=1" />
   <link rel="stylesheet" href="stem-polish.css?v=4" />
@@ -28,7 +28,7 @@
   <link rel="stylesheet" href="search-enhancements.css" media="print" onload="this.media='all'" />
   <link rel="stylesheet" href="mobile-responsive.css?v=2" media="print" onload="this.media='all'" />
   <link rel="stylesheet" href="lazy-loading.css" media="print" onload="this.media='all'" />
-  <link rel="stylesheet" href="focus-indicators.css?v=2" media="print" onload="this.media='all'" />
+  <link rel="stylesheet" href="focus-indicators.css?v=3" media="print" onload="this.media='all'" />
   <noscript>
     <link rel="stylesheet" href="loading-states.css" />
     <link rel="stylesheet" href="mobile-responsive.css?v=2" />
@@ -223,8 +223,8 @@
     .vl-sponsor-tax { max-width: 760px; margin: 24px auto 0; font-size: 12px; line-height: 1.55; color: #7c6656 !important; }
     @media (max-width: 560px) { .vl-sponsor { padding: 42px 16px 48px; } }
   </style>
-  <link rel="stylesheet" href="site-motion.css?v=1" />
-  <link rel="stylesheet" href="vee-home.css?v=2" />
+  <link rel="stylesheet" href="site-motion.css?v=2" />
+  <link rel="stylesheet" href="vee-home.css?v=3" />
 </head>
 
 <body class="hub-home">
@@ -601,88 +601,99 @@
 
     
     <section id="auth-section" style="display: none">
-      <h2>Welcome to Veelearn</h2>
-      <div id="login-form" class="auth-form">
-        <h3>Login</h3>
-        <div id="login-error-message" style="color: red; margin-bottom: 10px;"></div>
-        <form autocomplete="on">
-          <input type="email" id="login-email" placeholder="Email" autocomplete="email" required />
-          <input type="password" id="login-password" placeholder="Password" autocomplete="current-password" required />
-          <button type="submit">Login</button>
-        </form>
-        <p>
-          <a href="#" id="show-forgot-password" style="color: var(--accent); font-size: 0.9em;">Forgot Password?</a>
-        </p>
-        <p>
-          Don't have an account?
-          <a href="#" id="show-register">Register here</a>
-        </p>
-      </div>
+      <div class="auth-shell">
+        <aside class="auth-cover">
+          <p class="auth-cover-brand">Veelearn</p>
+          <h2>Learn it once.<br />Own it for good.</h2>
+          <p class="auth-cover-lede">A free AI STEM tutor with a face and a name. Vee writes the lesson for the skill you open, works each example out, then lets you try first.</p>
+          <ul class="auth-cover-points">
+            <li>Free, always</li>
+            <li>Nonprofit, backed by Hack Club</li>
+            <li>Works on a school Chromebook</li>
+          </ul>
+          <img class="auth-cover-vee" src="assets/learner/mascot.svg" alt="" width="104" height="104" loading="lazy" />
+        </aside>
 
-      
-      <div id="forgot-password-form" class="auth-form" style="display: none">
-        <h3>Reset Password</h3>
-        <div id="forgot-error-message" style="color: red; margin-bottom: 10px;"></div>
-        <div id="forgot-success-message" style="color: #4caf50; margin-bottom: 10px;"></div>
+        <div class="auth-panel">
+          <div id="login-form" class="auth-form">
+            <p class="auth-eyebrow">Welcome back</p>
+            <h3>Log in to Veelearn</h3>
+            <div id="login-error-message" class="auth-error" role="alert" style="color: red; margin-bottom: 10px;"></div>
+            <form autocomplete="on">
+              <label for="login-email">Email</label>
+              <input type="email" id="login-email" placeholder="you@example.com" autocomplete="email" required />
+              <label for="login-password">Password</label>
+              <input type="password" id="login-password" placeholder="Your password" autocomplete="current-password" required />
+              <button type="submit">Log in</button>
+            </form>
+            <div class="auth-links">
+              <p><a href="#" id="show-forgot-password">Forgot password?</a></p>
+              <p>New to Veelearn? <a href="#" id="show-register">Create a free account</a></p>
+            </div>
+          </div>
 
-        
-        <div id="forgot-step-1">
-          <p style="color: #ccc; font-size: 0.9em; margin-bottom: 1em;">Enter your email address and we'll send you a
-            6-digit code to reset your password.</p>
-          <form id="forgot-email-form" autocomplete="on">
-            <input type="email" id="forgot-email" placeholder="Email" autocomplete="email" required />
-            <button type="submit">Send Reset Code</button>
-          </form>
+          <div id="forgot-password-form" class="auth-form" style="display: none">
+            <p class="auth-eyebrow">Account help</p>
+            <h3>Reset your password</h3>
+            <div id="forgot-error-message" class="auth-error" role="alert" style="color: red; margin-bottom: 10px;"></div>
+            <div id="forgot-success-message" class="auth-success" role="status" style="color: #15803d; margin-bottom: 10px;"></div>
+
+            <div id="forgot-step-1">
+              <p class="auth-help">Enter your email address and we'll send you a 6-digit code to reset your password.</p>
+              <form id="forgot-email-form" autocomplete="on">
+                <label for="forgot-email">Email</label>
+                <input type="email" id="forgot-email" placeholder="you@example.com" autocomplete="email" required />
+                <button type="submit">Send reset code</button>
+              </form>
+            </div>
+
+            <div id="forgot-step-2" style="display: none">
+              <p class="auth-help">Enter the 6-digit code sent to your email and choose a new password.</p>
+              <form id="forgot-reset-form" autocomplete="on">
+                <label for="reset-code">6-digit code</label>
+                <input type="text" id="reset-code" placeholder="000000" maxlength="6" pattern="[0-9]{6}" required class="auth-code" />
+                <label for="reset-new-password">New password</label>
+                <input type="password" id="reset-new-password" placeholder="At least 8 characters" autocomplete="new-password" minlength="8" required />
+                <p class="auth-hint">Use at least 8 characters with an uppercase letter, a lowercase letter and a number.</p>
+                <button type="submit">Reset password</button>
+              </form>
+            </div>
+
+            <div class="auth-links">
+              <p><a href="#" id="show-login-from-forgot">Back to login</a></p>
+            </div>
+          </div>
+
+          <div id="register-form" class="auth-form" style="display: none">
+            <p class="auth-eyebrow">Free account</p>
+            <h3>Create your Veelearn account</h3>
+            <div id="register-error-message" class="auth-error" role="alert" style="color: red; margin-bottom: 10px;"></div>
+            <form autocomplete="on">
+              <label for="register-email">Email</label>
+              <input type="email" id="register-email" placeholder="you@example.com" autocomplete="email" required />
+              <label for="register-password">Password</label>
+              <input type="password" id="register-password" placeholder="At least 8 characters" aria-describedby="register-password-hint" autocomplete="new-password" minlength="8" required />
+              <p class="auth-hint" id="register-password-hint">Use at least 8 characters with an uppercase letter, a lowercase letter and a number.</p>
+              <button type="submit">Create account</button>
+            </form>
+            <div class="auth-roles">
+              <p class="auth-roles-title">Register as a school role</p>
+              <p class="auth-help">Only register for these if your school has told you to.</p>
+              <div class="auth-role-links">
+                <a href="school-admin-signup.html">School admin</a>
+                <a href="teacher-signup.html">Teacher</a>
+                <a href="student-signup.html">Student</a>
+                <a href="parent-signup.html">Parent</a>
+              </div>
+            </div>
+            <div class="auth-links">
+              <p>Already have an account? <a href="#" id="show-login">Log in</a></p>
+            </div>
+          </div>
         </div>
-
-        
-        <div id="forgot-step-2" style="display: none">
-          <p style="color: #ccc; font-size: 0.9em; margin-bottom: 1em;">Enter the 6-digit code sent to your email and
-            choose a new password.</p>
-          <form id="forgot-reset-form" autocomplete="on">
-            <input type="text" id="reset-code" placeholder="6-digit code" maxlength="6" pattern="[0-9]{6}" required
-              style="text-align: center; font-size: 1.3em; letter-spacing: 6px; font-weight: bold;" />
-            <input type="password" id="reset-new-password"
-              placeholder="New password (min 8 chars, uppercase, lowercase, number)" autocomplete="new-password"
-              minlength="8" required />
-            <button type="submit">Reset Password</button>
-          </form>
-        </div>
-
-        <p>
-          <a href="#" id="show-login-from-forgot">Back to Login</a>
-        </p>
-      </div>
-
-      <div id="register-form" class="auth-form" style="display: none">
-        <h3>Register</h3>
-        <div id="register-error-message" style="color: red; margin-bottom: 10px;"></div>
-        <form autocomplete="on">
-          <input type="email" id="register-email" placeholder="Email" autocomplete="email" required />
-          <input type="password" id="register-password"
-            placeholder="Password (min 8 chars, uppercase, lowercase, number)" autocomplete="new-password" minlength="8"
-            required />
-          <button type="submit">Register</button>
-        </form>
-        <p>
-          <strong>Register as:</strong>
-        </p>
-        <p style="font-size: 0.85em; color: var(--text-muted, #94a3b8); margin: 8px 0 4px;">
-          Only register for these if your school has told you to.
-        </p>
-        <p style="font-size: 0.9em;">
-          <a href="school-admin-signup.html" style="color: var(--accent);">School Admin</a> | 
-          <a href="teacher-signup.html" style="color: var(--accent);">Teacher</a> | 
-          <a href="student-signup.html" style="color: var(--accent);">Student</a> | 
-          <a href="parent-signup.html" style="color: var(--accent);">Parent</a>
-        </p>
-        <p>
-          Already have an account? <a href="#" id="show-login">Login here</a>
-        </p>
       </div>
     </section>
 
-    
     <section id="dashboard-section" style="display: none; padding: 40px;">
       <div class="dashboard-header">
         <div>
@@ -1557,7 +1568,7 @@
   <script src="image-optimization.js" defer></script>
   <script src="accessibility.js" defer></script>
   <script src="ai-typewriter.js?v=1" defer></script>
-  <script src="learner-shell.js?v=15" defer></script>
+  <script src="learner-shell.js?v=16" defer></script>
   <script src="learner-gamification.js?v=14" defer></script>
   <script src="onboarding.js?v=1" defer></script>
   <script src="notes-master-course.js?v=2" defer></script>
@@ -1583,8 +1594,8 @@
   </div>
 
   <script src="vee-home.js?v=2" defer></script>
-  <script src="site-motion.js" defer></script>
-  <script src="script.js?v=40" defer></script>
+  <script src="site-motion.js?v=2" defer></script>
+  <script src="script.js?v=41" defer></script>
   <script src="session-panels.js?v=3" defer></script>
   <script src="course-editor-ux.js?v=1" defer></script>
   <script>

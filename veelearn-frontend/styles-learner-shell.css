@@ -2258,6 +2258,16 @@ body.learner-shell-active #learner-shell .ls-notes-error {
 .ls-session-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
 .ls-session-pill { font-size: 12px; font-weight: 700; color: var(--ls-muted); }
 .ls-session-pill.is-live { color: var(--ls-accent); }
+.ls-session-pill.is-paused {
+  color: var(--ls-text);
+  background: #FBF4EA;
+  border: 1px solid var(--ls-border);
+  border-radius: 5px;
+  padding: 1px 6px;
+  font-size: 11px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
 .ls-session-meta { margin: 4px 0 6px; font-size: 12px; color: var(--ls-muted); text-transform: capitalize; }
 .ls-session-summary { margin: 0 0 10px; font-size: 14px; color: var(--ls-text); }
 .ls-session-actions { display: flex; gap: 8px; flex-wrap: wrap; }

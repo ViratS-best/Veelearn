@@ -189,5 +189,11 @@ module.exports = {
     parseDiagramSpec,
     validDiagramSpec,
     methodSteps,
-    ensureLessonDiagram
+    ensureLessonDiagram,
+    // Tool-mode teaching: Haiku writes through write_block / request_visual
+    // instead of emitting fenced diagram JSON in prose. The legacy exports
+    // above stay for cached lessons and old callers.
+    get TOOL_GUIDE() {
+        return require('./vee-tools').TOOL_GUIDE;
+    }
 };

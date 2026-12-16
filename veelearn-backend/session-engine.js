@@ -14,6 +14,8 @@
 const mastery = require('./mastery');
 const { leaksAnswer } = require('./session-ai');
 const veeSkill = require('./vee-teaching-skill');
+const toolDefs = require('./vee-tools');
+const { runVeeAgent } = require('./vee-agent');
 
 const TRACK_FALLBACK = 'math.g8';
 
@@ -174,13 +176,20 @@ function stripDrafting(text) {
     return kept.length ? kept.join(' ') : raw;
 }
 
-function createSessionEngine({ query, qbank, log, chatStream, impact } = {}) {
+function createSessionEngine({ query, qbank, log, chatStream, impact, visualJobs, agentStreamChat } = {}) {
     const info = (log && log.info) || (() => {});
 
     // One pack per skill: the lesson the learner reads and the questions written
     // from it. Cached by (skill, mastery level), so a reload or a second learner
     // re-reads the same pack instead of paying for it again.
-    const packs = require('./unit-pack')({ query, log, chatStream, clean: cleanLesson });
+    const packs = require('./unit-pack')({
+        query,
+        log,
+        chatStream,
+        clean: cleanLesson,
+        visualJobs,
+        agentStreamChat
+    });
 
     /** The learner's mastery level for one skill — the pack's cache key. */
     async function learnerLevelFor(userId, skillId) {
@@ -261,7 +270,7 @@ function createSessionEngine({ query, qbank, log, chatStream, impact } = {}) {
              FROM sessions se
              JOIN session_focus_items f ON f.session_id = se.id
              JOIN skills s ON s.id = f.skill_id
-             WHERE se.user_id = ?
+             WHERE se.user_id = ? AND s.track IS NOT NULL AND s.track <> 'course'
              ORDER BY se.id DESC LIMIT 1`,
             [userId]
         );
@@ -478,6 +487,57 @@ function createSessionEngine({ query, qbank, log, chatStream, impact } = {}) {
             out.push({ track: t, percent: Math.round(avg * 100), skills: list });
         }
         return out;
+    }
+
+    /**
+     * "Where I am" for a course session: only this course's plan, grouped by
+     * its own units. The old panel called mapFor(userId, 'course'), which is
+     * every course skill on the site at once — that is why a limits lesson
+     * showed Zeta, C3 plants and integration by parts side by side.
+     */
+    function courseSessionMap(items, levelById, { courseId, courseTitle, currentItemId }) {
+        const units = [];
+        const byKey = new Map();
+        let done = 0;
+        for (const row of items) {
+            const unitIndex = Number(row.unit_index || 0);
+            const key = String(unitIndex);
+            const label = String(row.unit_label || '').trim() || (unitIndex ? `Unit ${unitIndex}` : 'This course');
+            let unit = byKey.get(key);
+            if (!unit) {
+                unit = { index: unitIndex, label, items: [], done: 0, total: 0, current: false };
+                byKey.set(key, unit);
+                units.push(unit);
+            }
+            const level = levelById.get(Number(row.skill_id)) || 0;
+            const isDone = row.status === 'done';
+            const isCurrent = currentItemId != null && Number(row.id) === currentItemId;
+            if (isDone) {
+                done += 1;
+                unit.done += 1;
+            }
+            unit.total += 1;
+            if (isCurrent) unit.current = true;
+            unit.items.push({
+                id: Number(row.id),
+                name: row.skill_name,
+                isReview: !!Number(row.is_review),
+                level,
+                dots: mastery.dots(level),
+                status: row.status,
+                current: isCurrent
+            });
+        }
+        const total = items.length;
+        return {
+            scope: 'course',
+            courseId,
+            title: courseTitle || 'This course',
+            percent: total ? Math.round((done / total) * 100) : 0,
+            done,
+            total,
+            units
+        };
     }
 
     /**
@@ -765,7 +825,11 @@ function createSessionEngine({ query, qbank, log, chatStream, impact } = {}) {
      * written from that same lesson. An ask is a teaching turn about the card the
      * learner is looking at (`current_question_id`), not a three-sentence caption.
      */
-    async function teach(userId, sessionId, { onDelta, question, askMode, fresh, scope } = {}) {
+    async function teach(
+        userId,
+        sessionId,
+        { onDelta, onBlock, onBlockDelta, onVisualEvent, question, askMode, fresh, scope } = {}
+    ) {
         const session = await sessionRow(userId, sessionId);
         if (!session) return { error: 404, message: 'Session not found' };
         await touch(session);
@@ -794,12 +858,15 @@ function createSessionEngine({ query, qbank, log, chatStream, impact } = {}) {
         // An ask typed while the learner reads the lesson must not treat the prefetched
         // practice card as the card on screen: that card has not been opened yet.
         const askingFromLesson = String(scope || '') === 'lesson';
+        const asksForDrawing = /(^|\s)(draw|sketch|plot|graph|diagram|simulate|simulation|visuali[sz]e|number line|picture)\b/i.test(asked);
 
         // Asking needs the card in front of the learner: without it Vee answered a
         // generic question about the unit and never saw what the learner was on.
         let cardBlock = '';
         let cardImage = null;
         let answeredCard = false;
+        let onCard = null;
+        let cardAnswer = '';
         try {
             // The card on screen is the card the learner is asking about.
             // `question_ids` is the list the unit has served, not a pointer: reading
@@ -809,8 +876,9 @@ function createSessionEngine({ query, qbank, log, chatStream, impact } = {}) {
             const qids = parseJson(item.question_ids, []);
             const currentId =
                 Number(item.current_question_id || 0) || (qids.length ? Number(qids[qids.length - 1]) : 0);
-            const onCard = !askingFromLesson && currentId ? await qbank.getRaw(currentId) : null;
+            onCard = !askingFromLesson && currentId ? await qbank.getRaw(currentId) : null;
             if (onCard) {
+                cardAnswer = String(onCard.answer == null ? '' : onCard.answer);
                 const choices = parseJson(onCard.options, [])
                     .map((o) => `${o.k}. ${o.t}`)
                     .join('\n');
@@ -859,7 +927,10 @@ function createSessionEngine({ query, qbank, log, chatStream, impact } = {}) {
                   .join('\n')
                   .trim();
 
-        if (typeof chatStream !== 'function') return { ok: true, text: fallback, fallback: true };
+        const useTools = !!visualJobs;
+        const toolFallback = () =>
+            useTools ? { ok: true, text: fallback, blocks: toolDefs.blocksFromText(fallback), visuals: [], fallback: true } : { ok: true, text: fallback, fallback: true };
+        if (!useTools && typeof chatStream !== 'function') return toolFallback();
 
         // How to write lives in the system message and what to teach lives in the
         // user message. A format template sitting in the same turn as the material
@@ -916,6 +987,128 @@ function createSessionEngine({ query, qbank, log, chatStream, impact } = {}) {
                 .filter((line) => line != null && line !== '')
                 .join('\n\n');
 
+            if (useTools) {
+                const askCommonTool = askCommon.map((line) =>
+                    /fenced diagram block/.test(line)
+                        ? 'When a picture, graph, simulation or interactive helps, call request_visual with a clear brief, size and placement; never write diagram JSON, canvas code or HTML yourself.'
+                        : line
+                );
+                const askRulesTool = !asked
+                    ? ''
+                    : ['Answer as a tutor, in this order:', ...askPrefix, ...askCommonTool].filter(Boolean).join('\n');
+                const toolAskSystem =
+                    'You are Vee, the patient tutor character for a study app. You have a face and a name, and the learner can ask you anything while you teach. Teach in plain, warm prose. ' +
+                    'Never mention that you are an AI or a model. ' +
+                    'Your plain reply text is never shown to the learner: every heading, paragraph, equation and check must go through write_block, and every picture, graph or simulation through request_visual. ' +
+                    'Write only the finished teaching: never your reasoning, plans, notes to yourself, or a restatement of the task.\n\n' +
+                    askRulesTool +
+                    '\n\n' +
+                    veeSkill.TEACHING_SKILL +
+                    '\n\n' +
+                    toolDefs.TOOL_GUIDE;
+                const askContext = [brief, cardBlock].filter(Boolean).join('\n\n').slice(0, 6000);
+                try {
+                    const agentOut = await runVeeAgent({
+                        messages: [
+                            { role: 'system', content: toolAskSystem },
+                            {
+                                role: 'user',
+                                content: cardImage
+                                    ? [{ type: 'text', text: brief }, { type: 'image_url', image_url: { url: cardImage } }]
+                                    : brief
+                            }
+                        ],
+                        maxVisuals: 1,
+                        maxRounds: 14,
+                        budgetMs: 90000,
+                        model: LESSON_MODEL,
+                        onBlockDelta,
+                        onBlock,
+                        onVisual: async (spec) => {
+                            const started = await visualJobs.start({
+                                kind: spec.kind,
+                                title: spec.title,
+                                brief: spec.brief,
+                                width: spec.width,
+                                height: spec.height,
+                                alt: spec.alt,
+                                context: askContext,
+                                leaksAnswer: !askingFromLesson && !!onCard && !answeredCard,
+                                cardAnswer: !askingFromLesson && onCard && !answeredCard ? cardAnswer : ''
+                            });
+                            if (!started || !started.job) throw new Error('The visual builder did not start');
+                            return { id: started.job.id, status: started.job.status || 'building' };
+                        },
+                        onVisualEvent,
+                        streamChat: agentStreamChat,
+                        log
+                    });
+                    if (agentOut && agentOut.ok && agentOut.blocks && agentOut.blocks.length) {
+                        const blocks = agentOut.blocks.slice();
+                        const visuals = Array.isArray(agentOut.visuals) ? agentOut.visuals.slice() : [];
+                        // The prompt tells Haiku to request a visual when the learner asks to
+                        // see or draw something. If it forgot, guarantee one here so the
+                        // learner never gets a text-only non-answer to "draw this".
+                        if (asksForDrawing && !visuals.length) {
+                            try {
+                                const started = await visualJobs.start({
+                                    kind: /plot|graph|number line/i.test(asked) ? 'graph' : 'interactive',
+                                    title: `Sketch: ${title}`.slice(0, 80),
+                                    brief: `Draw a clear, responsive visual that answers this request: "${asked}". Keep it accurate to the card/lesson and interactive where useful.`,
+                                    width: 720,
+                                    height: 440,
+                                    alt: `Visual explanation for: ${asked}`.slice(0, 300),
+                                    context: askContext,
+                                    leaksAnswer: !askingFromLesson && !!onCard && !answeredCard,
+                                    cardAnswer: !askingFromLesson && onCard && !answeredCard ? cardAnswer : ''
+                                });
+                                if (started && started.job) {
+                                    const last = blocks[blocks.length - 1];
+                                    const afterId = last ? last.id : null;
+                                    const id = `v_${Date.now().toString(36)}`;
+                                    blocks.push({
+                                        id,
+                                        type: 'visual',
+                                        visualId: started.job.id,
+                                        kind: /plot|graph|number line/i.test(asked) ? 'graph' : 'interactive',
+                                        title: `Sketch: ${title}`.slice(0, 80),
+                                        width: 720,
+                                        height: 440,
+                                        alt: `Visual explanation for: ${asked}`.slice(0, 300),
+                                        afterId
+                                    });
+                                    const event = {
+                                        id,
+                                        visualId: started.job.id,
+                                        kind: /plot|graph|number line/i.test(asked) ? 'graph' : 'interactive',
+                                        title: `Sketch: ${title}`.slice(0, 80),
+                                        width: 720,
+                                        height: 440,
+                                        alt: `Visual explanation for: ${asked}`.slice(0, 300),
+                                        where: afterId ? 'after_block' : 'here',
+                                        afterId
+                                    };
+                                    visuals.push(event);
+                                    if (typeof onVisualEvent === 'function') onVisualEvent(event);
+                                }
+                            } catch (e) {
+                                info(`[session] draw fallback visual skipped: ${e.message}`);
+                            }
+                        }
+                        return {
+                            ok: true,
+                            text: visuals.length ? toolDefs.blocksToMarkdown(blocks) : agentOut.text,
+                            blocks,
+                            visuals,
+                            fallback: false
+                        };
+                    }
+                } catch (e) {
+                    info(`[session] ask tool loop fallback: ${e.message}`);
+                }
+                if (typeof chatStream !== 'function') return toolFallback();
+            }
+
             let text = '';
             try {
                 text = await chatStream(
@@ -956,6 +1149,7 @@ function createSessionEngine({ query, qbank, log, chatStream, impact } = {}) {
             const cleaned = stripDrafting(cleanLesson(String(text || '').trim()));
             // An ask is a teaching turn too: guarantee a drawable picture, like a lesson.
             const answer = cleaned ? veeSkill.ensureLessonDiagram(cleaned).text : '';
+            if (!answer && useTools) return toolFallback();
             return { ok: true, text: answer || fallback, fallback: !text || !answer };
         }
 
@@ -973,11 +1167,23 @@ function createSessionEngine({ query, qbank, log, chatStream, impact } = {}) {
             courseTitle: (frame && frame.title) || '',
             targetTier: Math.min(4, Math.max(2, Number(item.target_dots || 3))),
             onDelta,
+            onBlock,
+            onBlockDelta,
+            onVisualEvent,
             fresh: !!fresh
         });
         const lessonText = pack && pack.text ? String(pack.text) : '';
-        if (lessonText) return { ok: true, text: lessonText, fallback: false, cached: !!(pack && pack.cached) };
-        return { ok: true, text: fallback, fallback: true };
+        if (lessonText) {
+            return {
+                ok: true,
+                text: lessonText,
+                blocks: pack.blocks || undefined,
+                visuals: pack.visuals || undefined,
+                fallback: false,
+                cached: !!(pack && pack.cached)
+            };
+        }
+        return toolFallback();
     }
 
     /** More time on the clock, without losing the plan. */
@@ -1014,6 +1220,14 @@ function createSessionEngine({ query, qbank, log, chatStream, impact } = {}) {
         const remaining = allowed - worked;
 
         if (session.status === 'completed') {
+            // A session whose whole plan is done has nothing to reopen; keep its
+            // ending and let the page show the summary instead of an empty card.
+            const finishedItems = await focusItems(sessionId);
+            const hasOpen = finishedItems.some((i) => i.status === 'pending' || i.status === 'active');
+            if (!hasOpen) {
+                const out = await state(userId, sessionId, { ensure: false });
+                return out ? { ...out, resumed: true, finished: true } : { error: 404, message: 'Session not found' };
+            }
             await query(
                 "UPDATE sessions SET status = 'active', ended_at = NULL, minutes = ?, last_active_at = NOW() WHERE id = ?",
                 [Math.ceil(worked / 60) + add, sessionId]
@@ -1067,6 +1281,17 @@ function createSessionEngine({ query, qbank, log, chatStream, impact } = {}) {
 
         const done = items.filter((i) => i.status === 'done').length;
         const track = items[0]?.track || null;
+        const frame = parseJson(session.turn_buffer, null);
+        const courseId = session.course_id != null ? Number(session.course_id) : null;
+        const courseTitle = frame && typeof frame === 'object' && frame.title ? String(frame.title) : '';
+        const map =
+            (courseId || track === 'course') && items.length
+                ? courseSessionMap(items, levelById, {
+                      courseId,
+                      courseTitle,
+                      currentItemId: item ? Number(item.id) : null
+                  })
+                : await mapFor(userId, track);
 
         return {
             session: {
@@ -1076,6 +1301,8 @@ function createSessionEngine({ query, qbank, log, chatStream, impact } = {}) {
                 goal: session.goal_text || '',
                 itemIndex: Number(session.item_index || 0),
                 track,
+                courseId,
+                courseTitle,
                 mode: session.mode || 'focus',
                 remainingMs,
                 elapsedMs: Number(session.elapsed_s || 0) * 1000,
@@ -1128,9 +1355,9 @@ function createSessionEngine({ query, qbank, log, chatStream, impact } = {}) {
                   }
                 : null,
             question,
-            course: parseJson(session.turn_buffer, null),
+            course: frame,
             sprint: !!Number(session.sprint || 0),
-            map: await mapFor(userId, track),
+            map,
             summary: summaryRows[0] ? { text: summaryRows[0].summary, nextStep: summaryRows[0].next_step } : null,
             progress: { done, total: items.length }
         };
@@ -1156,6 +1383,22 @@ function createSessionEngine({ query, qbank, log, chatStream, impact } = {}) {
                 // the page prefetches it, and starting a second session would lose
                 // the plan the learner already has.
                 if (existing) return { ...existing, resumed: true };
+            }
+            // Ending a session does not throw away its plan. If the latest course
+            // session still has open items (stopped mid-unit or mid-review), reopen
+            // it with a fresh stretch on the clock instead of planning from Unit 1.
+            const lastCourse = await query(
+                "SELECT id, status FROM sessions WHERE user_id = ? AND course_id = ? ORDER BY id DESC LIMIT 1",
+                [userId, wantCourse]
+            );
+            if (lastCourse.length && lastCourse[0].status !== 'active') {
+                const lastId = Number(lastCourse[0].id);
+                const lastItems = await focusItems(lastId);
+                const hasOpen = lastItems.some((i) => i.status === 'pending' || i.status === 'active');
+                if (hasOpen) {
+                    const reopened = await resume(userId, lastId, { minutes: mins });
+                    if (reopened && reopened.session) return reopened;
+                }
             }
         }
 
@@ -1188,6 +1431,23 @@ function createSessionEngine({ query, qbank, log, chatStream, impact } = {}) {
             const planner = impact || require('./creator-impact')({ query, log });
             const planned = await planner.plan({ userId, courseId: wantCourse, minutes: mins });
             plan = planned.items;
+            // A brand-new plan for a course the learner already worked in should
+            // not hand back the skills their last finished session already closed.
+            const prior = await query(
+                "SELECT id FROM sessions WHERE user_id = ? AND course_id = ? AND status = 'completed' ORDER BY id DESC LIMIT 1",
+                [userId, wantCourse]
+            );
+            if (prior.length && plan.length) {
+                const doneRows = await query(
+                    "SELECT skill_id FROM session_focus_items WHERE session_id = ? AND status = 'done'",
+                    [prior[0].id]
+                );
+                if (doneRows.length) {
+                    const closed = new Set(doneRows.map((r) => Number(r.skill_id)));
+                    const left = plan.filter((p) => !closed.has(Number(p.skillId)));
+                    if (left.length) plan = left;
+                }
+            }
             timings.plan = Date.now() - startedAt;
             courseFrame = {
                 courseId: wantCourse,
@@ -1922,7 +2182,9 @@ function createSessionEngine({ query, qbank, log, chatStream, impact } = {}) {
         const n = mastery.clamp(limit || 20, 1, 50);
         const term = String(q || '').trim();
         const base = `SELECT se.id, se.minutes, se.elapsed_s, se.status, se.started_at, se.ended_at, se.xp_awarded,
-                             se.mode, se.rating, se.course_id, se.goal_text, su.summary, su.next_step
+                             se.mode, se.rating, se.course_id, se.goal_text, su.summary, su.next_step,
+                             (SELECT COUNT(*) FROM session_focus_items f WHERE f.session_id = se.id AND f.status IN ('pending', 'active')) AS open_items,
+                             (SELECT COUNT(*) FROM session_focus_items f WHERE f.session_id = se.id) AS total_items
                       FROM sessions se
                       LEFT JOIN session_summaries su ON su.session_id = se.id
                       WHERE se.user_id = ?`;
@@ -1952,7 +2214,9 @@ function createSessionEngine({ query, qbank, log, chatStream, impact } = {}) {
             endedAt: r.ended_at,
             xp: Number(r.xp_awarded || 0),
             summary: r.summary || '',
-            nextStep: r.next_step || ''
+            nextStep: r.next_step || '',
+            openItems: Number(r.open_items || 0),
+            totalItems: Number(r.total_items || 0)
         }));
     }
 

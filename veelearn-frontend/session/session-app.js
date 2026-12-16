@@ -109,7 +109,16 @@
     introSeen: new Set(),
     map: null,
     coach: null,
-    visualReady: false
+    visualReady: false,
+    // Voice (TTS). Off by the learner's saved choice; every failure is silent.
+    voiceOn: readVoicePref(),
+    voiceAudio: null,
+    voiceToken: 0,
+    voiceWaiters: [],
+    voiceCache: new Map(),
+    voiceDownUntil: 0,
+    voiceFail: null,
+    readBtn: null
   };
 
   const TIER_LABEL = { 1: 'recall', 2: 'apply', 3: 'stretch', 4: 'challenge' };
@@ -148,9 +157,278 @@
 
     const payload = await res.json().catch(() => ({}));
     if (!res.ok || payload.success === false) {
-      throw new Error(payload.message || `Something went wrong (${res.status})`);
+      const failure = new Error(payload.message || `Something went wrong (${res.status})`);
+      failure.status = res.status;
+      throw failure;
     }
     return payload.data;
+  }
+
+  /** Poll / retry one DeepSeek visual job for the current session. */
+  function fetchVisual(visualId) {
+    return api(`/api/session/${state.id}/visual/${encodeURIComponent(visualId)}`);
+  }
+  function retryVisual(visualId) {
+    return api(`/api/session/${state.id}/visual/${encodeURIComponent(visualId)}/retry`, {}, 80000);
+  }
+
+  /** An authored flow/method diagram shown when a generated visual fails. */
+  function authoredFallbackDiagram(fallbackHost, sourceHost) {
+    if (!fallbackHost || !window.VeeDiagram || typeof window.VeeDiagram.render !== 'function') return false;
+    const shorten = (s) => {
+      const clean = String(s || '').replace(/\$\$?/g, '').replace(/[*`#]/g, '').replace(/\s+/g, ' ').trim();
+      return clean.length > 72 ? clean.slice(0, 70).trim() + '…' : clean;
+    };
+    let steps = [];
+    if (sourceHost && sourceHost.querySelectorAll) {
+      const lists = sourceHost.querySelectorAll('ol');
+      for (let i = 0; i < lists.length; i += 1) {
+        const items = Array.prototype.slice
+          .call(lists[i].children)
+          .filter((n) => n.tagName === 'LI')
+          .map((n) => shorten(n.textContent))
+          .filter((s) => s.length >= 3)
+          .slice(0, 6);
+        if (items.length >= 2) {
+          steps = items;
+          break;
+        }
+      }
+    }
+    if (steps.length < 2) steps = ['Read what is given', 'Name what is asked', 'Choose the rule', 'Solve and check'];
+    try {
+      const fig = window.VeeDiagram.render({ type: 'flow', steps, caption: 'The method, step by step.' });
+      if (fig) {
+        fallbackHost.appendChild(fig);
+        return true;
+      }
+    } catch (_) {}
+    return false;
+  }
+
+  /**
+   * Ordered block + visual stream shared by lesson teaching and Ask Vee.
+   * Blocks arrive as `block` events; a partial `write_block` streams as
+   * `block_delta`; `visual` places a live placeholder immediately.
+   */
+  function createBlockStream(host, opts = {}) {
+    const blockNodes = new Map();
+    const visualNodes = new Map();
+    const markdownText = new Map();
+    let preview = null;
+    let previewCall = '';
+    let previewText = '';
+    let previewPaint = 0;
+    let visualCount = 0;
+    let blockCount = 0;
+
+    const findNode = (id) => {
+      if (!id) return null;
+      for (const node of host.children) {
+        if (node.dataset && node.dataset.blockId === String(id)) return node;
+      }
+      return null;
+    };
+    const insertAfter = (node, afterId) => {
+      const anchor = findNode(afterId);
+      if (anchor && anchor.parentNode === host) {
+        anchor.insertAdjacentElement('afterend', node);
+      } else {
+        host.appendChild(node);
+      }
+    };
+    const removePreview = () => {
+      if (preview && preview.parentNode) preview.parentNode.removeChild(preview);
+      preview = null;
+      previewCall = '';
+      previewText = '';
+    };
+    const reactOpts = () => ({
+      typeset: typesetContent,
+      onReact: (kind, node, picked) => {
+        if (window.Mascot) {
+          if (kind === 'correct') Mascot.react('right');
+          else {
+            Mascot.react('wrong');
+            if (kind === 'solution') Mascot.say('Read each step, then say the method back in your own words.', 3200);
+          }
+          if (picked) ink(() => Mascot.pointAt(picked, { mood: kind === 'correct' ? 'cheer' : 'thinking' }));
+        }
+      },
+      onPoint: (node) => {
+        if (state.visualReady && window.Mascot) ink(() => Mascot.pointAt(node));
+      }
+    });
+
+    function paintBlock(node, markdown, id) {
+      node.className = 'vee-block';
+      node.dataset.blockId = String(id || '');
+      if (window.VeeLesson && typeof VeeLesson.renderBlock === 'function') {
+        try {
+          const block = VeeLesson.renderBlock(node, markdown, Object.assign({ inPlace: true }, reactOpts()));
+          if (!block) renderLesson(node, markdown);
+        } catch (_) {
+          renderLesson(node, markdown);
+        }
+      } else {
+        renderLesson(node, markdown);
+      }
+    }
+
+    function addBlock(data) {
+      if (!data || !data.markdown) return;
+      const id = String(data.id || `blk_${++blockCount}`);
+      removePreview();
+      let node = blockNodes.get(id) || findNode(id);
+      if (!node) {
+        node = document.createElement('div');
+        node.className = 'vee-block';
+        node.dataset.blockId = id;
+        blockNodes.set(id, node);
+        insertAfter(node, data.afterId);
+        blockCount += 1;
+      }
+      markdownText.set(id, data.markdown);
+      paintBlock(node, data.markdown, id);
+      typesetContent();
+      if (host.id === 'sx-intro-text') {
+        const status = el('sx-teach-status');
+        if (status) status.hidden = true;
+      }
+      if (state.visualReady && window.Mascot) Mascot.mood('talking');
+    }
+
+    function addVisual(data) {
+      if (!data || !data.visualId) return;
+      const id = String(data.id || `v_${data.visualId}`);
+      if (visualNodes.has(id) || findNode(id)) return;
+      removePreview();
+      let node;
+      if (window.VeeVisual) {
+        node = VeeVisual.create(
+          {
+            visualId: data.visualId,
+            kind: data.kind,
+            title: data.title,
+            width: data.width,
+            height: data.height,
+            alt: data.alt
+          },
+          {
+            fetchVisual,
+            retryVisual,
+            fallback: opts.fallback || ((fallbackHost) => authoredFallbackDiagram(fallbackHost, host))
+          }
+        );
+      } else {
+        node = document.createElement('div');
+        node.className = 'vee-visual vee-visual-fallback-box';
+        const note = document.createElement('p');
+        note.className = 'vee-visual-fallback';
+        note.textContent = `${data.title || 'Visual'} could not load in this browser. Continue reading above.`;
+        node.appendChild(note);
+      }
+      node.dataset.blockId = id;
+      node.dataset.visualBlock = id;
+      visualNodes.set(id, node);
+      insertAfter(node, data.afterId);
+      visualCount += 1;
+    }
+
+    function showPreview(callId, text) {
+      if (!text) return;
+      const key = String(callId || 'live');
+      if (previewCall !== key) {
+        removePreview();
+        previewCall = key;
+        preview = document.createElement('div');
+        preview.className = 'vee-block is-preview';
+        preview.dataset.previewCall = key;
+        host.appendChild(preview);
+      }
+      if (text.length <= previewText.length && preview.classList.contains('has-live')) return;
+      previewText = text;
+      if (host.id === 'sx-intro-text') {
+        const status = el('sx-teach-status');
+        if (status) status.hidden = true;
+      }
+      if (Date.now() - previewPaint < 90 && preview.classList.contains('has-live')) return;
+      previewPaint = Date.now();
+      preview.classList.add('has-live');
+      if (window.VeeLesson) {
+        try {
+          VeeLesson.render(preview, text, { prose: true });
+        } catch (_) {
+          preview.textContent = text;
+        }
+      } else {
+        preview.textContent = text;
+      }
+      preview.classList.add('is-preview');
+      preview.dataset.previewCall = key;
+    }
+
+    function handle(event, data) {
+      if (!data) return false;
+      if (event === 'block_delta' && data.text) {
+        showPreview(data.callId, data.text);
+        return true;
+      }
+      if (event === 'block') {
+        addBlock(data);
+        return true;
+      }
+      if (event === 'visual') {
+        addVisual(data);
+        return true;
+      }
+      return false;
+    }
+
+    /** Reconcile the final `done` block list and drop any partial preview. */
+    function reconcile(blocks) {
+      removePreview();
+      if (!Array.isArray(blocks)) return;
+      let prev = null;
+      for (const block of blocks) {
+        if (!block || !block.id) continue;
+        if (block.type === 'visual' && block.visualId) {
+          if (!visualNodes.has(block.id)) {
+            addVisual({
+              id: block.id,
+              visualId: block.visualId,
+              kind: block.kind,
+              title: block.title,
+              width: block.width,
+              height: block.height,
+              alt: block.alt,
+              afterId: prev
+            });
+          }
+        } else if (block.type === 'markdown' && block.markdown) {
+          if (!blockNodes.has(block.id)) addBlock(Object.assign({}, block, { afterId: prev }));
+        }
+        prev = block.id;
+      }
+      removePreview();
+    }
+
+    return {
+      handle,
+      addBlock,
+      addVisual,
+      reconcile,
+      removePreview,
+      hasContent: () => blockNodes.size > 0 || visualCount > 0,
+      text: () => {
+        const out = [];
+        for (const node of host.children) {
+          const id = node.dataset && node.dataset.blockId;
+          if (id && markdownText.has(id)) out.push(markdownText.get(id));
+        }
+        return out.join('\n\n');
+      }
+    };
   }
 
   function showError(message) {
@@ -169,6 +447,7 @@
   }
 
   function hideCards() {
+    stopVoiceAudio();
     if (window.Board && Board.isOpen()) Board.close();
     ['sx-intro', 'sx-question-card', 'sx-summary'].forEach((id) => {
       const node = el(id);
@@ -534,6 +813,9 @@
     if (!state.id) return '';
     const box = container || el('sx-intro-text');
     if (!box) return '';
+    const listenBtn = el('sx-intro-listen');
+    if (listenBtn && box.id === 'sx-intro-text') listenBtn.disabled = true;
+    if (window.VeeVisual) VeeVisual.destroyAll(box);
     box.textContent = '';
     box.classList.add('is-streaming');
     const status = el('sx-teach-status');
@@ -541,7 +823,10 @@
     // happening rather than leaving an empty box with a cursor in it.
     if (status) status.hidden = false;
 
+    const stream = createBlockStream(box);
     let text = '';
+    let streamError = '';
+    let streamDone = false;
     let typesetAt = 0;
     let lastPaint = 0;
     try {
@@ -574,8 +859,16 @@
           } catch (_) {
             continue;
           }
-          if (event === 'delta' && data.t) {
-            // One chunk at a time: this is the model's own token, not a replay.
+          if (event === 'block_delta' || event === 'block' || event === 'visual') {
+            stream.handle(event, data);
+            continue;
+          }
+          if (event === 'error') {
+            streamError = String(data.message || 'The lesson could not be generated.');
+            continue;
+          }
+          if (event === 'delta' && data.t && !stream.hasContent()) {
+            // Legacy cached lesson: one chunk at a time, the model's own token.
             text += data.t;
             if (Date.now() - lastPaint > 90) {
               lastPaint = Date.now();
@@ -590,23 +883,56 @@
               typesetAt = Date.now();
               typesetContent();
             }
-          } else if (event === 'done' && data.text) {
-            text = data.text;
-            paintSentences(box, cleanLesson(text));
+          } else if (event === 'done') {
+            streamDone = true;
+            if (Array.isArray(data.blocks)) stream.reconcile(data.blocks);
+            if (data.text) text = data.text;
+            if (!stream.hasContent() && data.text) paintSentences(box, cleanLesson(text));
           }
         }
       }
     } catch (_) {
-      text = box.textContent || '';
+      if (!stream.hasContent() && !streamError) text = box.textContent || '';
     }
+    if (!stream.hasContent() && streamError) {
+      const base = String(text || '').trim();
+      text = !streamDone && base ? base + '\n\n(' + streamError + ')' : streamError;
+    }
+
+    box.classList.remove('is-streaming');
+    if (listenBtn) listenBtn.disabled = false;
+    if (status) status.hidden = true;
+    if (stream.hasContent()) {
+      // Tool-built lesson: every text block is already in place and any visual
+      // placeholders keep polling on their own. Practice can start now.
+      stream.removePreview();
+      typesetContent();
+      const blockText = String(text || stream.text() || box.textContent || '').trim();
+      if (box.getClientRects().length && state.visualReady && window.Mascot) {
+        const first =
+          box.querySelector('.vee-visual') ||
+          box.querySelector('.vee-example') ||
+          box.querySelector('.vee-check') ||
+          box.querySelector('.sx-lesson-h');
+        if (first) setTimeout(() => ink(() => Mascot.pointAt(first)), 600);
+        if (!state.lessonGreeted && box.id === 'sx-intro-text') {
+          state.lessonGreeted = true;
+          setTimeout(() => {
+            Mascot.greet();
+            Mascot.say('I wrote this lesson for you. Try each check before you open its solution. Ask me anything.', 4200);
+          }, 750);
+        }
+      }
+      return cleanLesson(blockText) || blockText || box.textContent || '';
+    }
+
+    // ---- legacy path: cached lessons written before tool mode still stream as
+    // plain markdown (including fenced diagram blocks).
     text = cleanLesson(text) || String(text || '');
     if (!String(text).trim() && state.item && state.item.intro) {
       text = state.item.intro;
       paintSentences(box, text);
     }
-
-    box.classList.remove('is-streaming');
-    if (status) status.hidden = true;
     // The finished lesson becomes real lesson UI: worked-example cards,
     // code-drawn diagrams, and "Try it yourself" checks that reveal the full
     // method only after the learner has tried. If the renderer is unavailable
@@ -673,6 +999,7 @@
     el('sx-intro-skill').textContent = item.name;
     el('sx-intro-text').textContent = item.intro || '';
     el('sx-intro-start').textContent = 'Start practice';
+    el('sx-intro-start').disabled = true;
     const lessonLog = el('sx-lesson-ask-log');
     if (lessonLog) {
       lessonLog.innerHTML = '';
@@ -697,18 +1024,21 @@
         teachBtn.textContent = 'Writing…';
       }
       // The first arrival writes the lesson; every press after that asks for a
-      // different explanation of the same idea.
-      await streamTeach(el('sx-intro-text'), { fresh: taught });
-      taught = true;
-      if (teachBtn) {
-        teachBtn.disabled = false;
-        teachBtn.textContent = 'Explain it again';
-      }
-      // The practice button stays under the lesson, however long it ran.
-      const start = el('sx-intro-start');
-      if (start) {
-        start.disabled = false;
-        start.textContent = 'Start practice';
+      // different explanation of the same idea. Start practice turns on when the
+      // lesson TEXT finishes — visual jobs keep polling independently after.
+      try {
+        await streamTeach(el('sx-intro-text'), { fresh: taught });
+      } finally {
+        taught = true;
+        if (teachBtn) {
+          teachBtn.disabled = false;
+          teachBtn.textContent = 'Explain it again';
+        }
+        const start = el('sx-intro-start');
+        if (start) {
+          start.disabled = false;
+          start.textContent = 'Start practice';
+        }
       }
     };
     if (teachBtn) teachBtn.onclick = teach;
@@ -726,7 +1056,7 @@
     }
 
     const btn = el('sx-intro-start');
-    btn.disabled = false;
+    btn.disabled = true;
     btn.textContent = 'Start practice';
     btn.onclick = () => {
       state.introSeen.add(Number(item.id));
@@ -929,6 +1259,7 @@
     state.lastAttempts = 0;
     state.lastChosen = '';
     el('sx-coach').hidden = true;
+    if (window.VeeVisual) VeeVisual.destroyAll(el('sx-coach-sketch'));
     el('sx-coach-sketch').replaceChildren();
     el('sx-coach-status').hidden = true;
     renderProvenance(question);
@@ -1185,7 +1516,7 @@
     el('sx-app').setAttribute('aria-busy', 'false');
     el('sx-loading').hidden = true;
     el('sx-goal-label').textContent = sessionState.session.goal || 'Practice session';
-    el('sx-track').textContent = trackName(sessionState.session.track);
+    el('sx-track').textContent = sessionState.session.courseTitle || trackName(sessionState.session.track);
     el('sx-xp').textContent = `${sessionState.session.xpAwarded || 0} XP`;
 
     if (state.map) window.SessionMap && window.SessionMap.render(el('sx-map'), state.map, sessionState.session.track);
@@ -1291,6 +1622,15 @@
 
     const heading = el('sx-summary-title');
     if (heading) heading.textContent = session && session.status === 'completed' ? 'Session saved.' : 'Nice work.';
+
+    // A finished plan has nothing to reopen: hide "Continue learning" instead of
+    // offering a button that would only reload the same summary.
+    const continueBtn = el('sx-summary-continue');
+    const focus = (state.session && state.session.focus) || [];
+    if (continueBtn && focus.length) {
+      const open = focus.some((f) => f.status === 'pending' || f.status === 'active');
+      continueBtn.hidden = !open;
+    }
   }
 
   /** The model's end-of-session line, asked for after the ending is already on screen. */
@@ -1462,7 +1802,7 @@
       Mascot.say('Not quite. Look at why that option is tempting before you try again.', 2800);
     }
     // Prepare the drawing while the learner rereads. They choose when to open it.
-    if (window.Board) loadCoachSketch(state.coach);
+    loadCoachSketch(state.coach);
     // Ask the tutor for her own specific reteach: her words, her mood, and her
     // ink pointing at the exact phrase that matters. Falls back silently to the
     // authored cue when the model is unavailable or capped.
@@ -1517,13 +1857,14 @@
   const SKETCH_PROMPT = 'Build a small experiment that isolates one move the learner can try. Give them a control to change and something to observe.';
 
   function loadCoachSketch(coach) {
-    if (coach.balance && !coach.ask) return null;
     if (!coach.sketch) {
       const questionId = state.question.id;
+      // The board endpoint starts a DeepSeek visual job and returns its id at
+      // once; legacy servers still return an authored `scene`, handled below.
       coach.sketch = api(`/api/session/${state.id}/board`, {
         questionId,
         ask: coach.ask || SKETCH_PROMPT
-      }, 100000).then((out) => out && out.scene).catch(() => null);
+      }, 100000).then((out) => out || null).catch(() => null);
     }
     return coach.sketch;
   }
@@ -1538,6 +1879,7 @@
     coach.step = '';
     coach.revision += 1;
     el('sx-coach').hidden = true;
+    if (window.VeeVisual) VeeVisual.destroyAll(el('sx-coach-sketch'));
     if (window.Board && Board.isOpen()) Board.close();
   }
 
@@ -1604,44 +1946,130 @@
     const question = state.question;
     const revision = coach.revision;
     const active = () => state.coach === coach && coach.revision === revision && !el('sx-coach').hidden && !el('sx-question-card').hidden;
-    const pending = window.Board && loadCoachSketch(coach);
+    const pending = loadCoachSketch(coach);
     const visual = preset || question.visual || {};
     const figure = el('sx-figure').querySelector('svg, img');
-    status.textContent = 'Vee is drawing a sketch…';
-    status.hidden = !pending;
-
-    let preview = false;
-    if (!visual.preset && coach.balance && !coach.ask) {
-      mountBalanceExample(host, question.stem || '');
-      preview = true;
-    }
     const title = state.item?.name || 'Sketch';
-    if (window.Board && visual.preset) {
-      const opened = await Board.open({ host, title, preset: visual.preset, params: visual.params }).catch(() => null);
-      preview = !!opened?.ok;
-    }
-    if (!active()) return;
-    if (!preview && figure) host.prepend(figure.cloneNode(true));
 
-    const scene = await pending;
+    // Placeholder first: the learner sees an immediate loading box, then the
+    // DeepSeek job is polled inside VeeVisual. No waiting for an empty panel.
+    if (window.VeeVisual) VeeVisual.destroyAll(host);
+    host.replaceChildren();
+    const provisional = document.createElement('div');
+    provisional.className = 'vee-visual is-loading vee-sketch-provisional';
+    provisional.style.setProperty('--vee-visual-w', '720px');
+    provisional.style.setProperty('--vee-visual-h', '400px');
+    provisional.setAttribute('aria-busy', 'true');
+    const pstate = document.createElement('div');
+    pstate.className = 'vee-visual-state';
+    const pspinner = document.createElement('span');
+    pspinner.className = 'vee-visual-spinner';
+    pspinner.setAttribute('aria-hidden', 'true');
+    const pcopy = document.createElement('div');
+    pcopy.className = 'vee-visual-copy';
+    const pbadge = document.createElement('span');
+    pbadge.className = 'vee-visual-kind';
+    pbadge.textContent = 'SKETCH';
+    const ptitle = document.createElement('p');
+    ptitle.className = 'vee-visual-title';
+    ptitle.textContent = title;
+    const pstatus = document.createElement('p');
+    pstatus.className = 'vee-visual-status';
+    pstatus.setAttribute('role', 'status');
+    pstatus.textContent = 'Vee is building a sketch…';
+    pcopy.append(pbadge, ptitle, pstatus);
+    pstate.append(pspinner, pcopy);
+    provisional.appendChild(pstate);
+    host.appendChild(provisional);
+    status.hidden = true;
+
+    const payload = await pending;
     if (!active()) return;
+
+    const authoredFallback = (fallbackHost) => {
+      let used = false;
+      const scene = payload && payload.fallbackScene;
+      if (window.Board && scene && (scene.code || scene.preset)) {
+        try {
+          Board.open({ ...scene, host: fallbackHost, title: scene.title || title, steps: [] }).catch(() => {});
+          used = true;
+        } catch (_) {}
+      }
+      if (!used && window.Board && visual.preset) {
+        try {
+          Board.open({ host: fallbackHost, title, preset: visual.preset, params: visual.params }).catch(() => {});
+          used = true;
+        } catch (_) {}
+      }
+      if (!used && coach.balance && !coach.ask) {
+        try {
+          mountBalanceExample(fallbackHost, question.stem || '');
+          used = true;
+        } catch (_) {}
+      }
+      if (!used && window.VeeDiagram && typeof window.VeeDiagram.render === 'function') {
+        let steps = (payload && payload.fallbackScene && Array.isArray(payload.fallbackScene.steps) ? payload.fallbackScene.steps : [])
+          .map((s) => String(s || '').replace(/\s+/g, ' ').trim())
+          .filter(Boolean)
+          .slice(0, 5);
+        if (steps.length < 2) steps = ['Read what the card gives', 'Name what it asks for', 'Choose the rule that links them', 'Solve and check'];
+        try {
+          const fig = window.VeeDiagram.render({ type: 'flow', steps, caption: 'The method, step by step.' });
+          if (fig) {
+            fallbackHost.appendChild(fig);
+            used = true;
+          }
+        } catch (_) {}
+      }
+      if (!used && figure) {
+        fallbackHost.appendChild(figure.cloneNode(true));
+        used = true;
+      }
+      return used;
+    };
+
+    if (payload && payload.visualId && window.VeeVisual) {
+      provisional.remove();
+      const spec = payload.spec || {};
+      const node = VeeVisual.create(
+        {
+          visualId: payload.visualId,
+          kind: spec.kind || 'simulation',
+          title: spec.title || `Explore ${title}`.slice(0, 80),
+          width: spec.width || 720,
+          height: spec.height || 440,
+          alt: spec.alt || `Interactive sketch for ${title}`
+        },
+        { fetchVisual, retryVisual, fallback: authoredFallback }
+      );
+      node.classList.add('vee-coach-visual');
+      host.replaceChildren(node);
+      if (state.visualReady && window.Mascot) ink(() => Mascot.pointAt(node, { near: '.sx-coach-head' }));
+      return;
+    }
+
+    provisional.remove();
     let interactive = false;
-    const drawable = scene && (scene.code || scene.preset);
-    // A new scene would reset a control the learner may already be moving.
-    const tryingExample = host.contains(document.activeElement);
-    if (drawable && (!preview || (!tryingExample && (scene.code || scene.preset !== visual.preset)))) {
-      const opened = await Board.open({ ...scene, host, title: scene.title || title, steps: [] }).catch(() => null);
+    const sceneData = payload && (payload.scene || payload.fallbackScene);
+    if (sceneData && window.Board && (sceneData.code || sceneData.preset)) {
+      const opened = await Board.open({ ...sceneData, host, title: sceneData.title || title, steps: [] }).catch(() => null);
       interactive = !!opened?.ok;
       if (!active()) return;
-      if (interactive) host.querySelector(':scope > :is(svg, img)')?.remove();
-    } else {
-      interactive = preview;
     }
+    if (!interactive && window.Board && visual.preset) {
+      const opened = await Board.open({ host, title, preset: visual.preset, params: visual.params }).catch(() => null);
+      interactive = !!opened?.ok;
+      if (!active()) return;
+    }
+    if (!interactive && coach.balance && !coach.ask) {
+      mountBalanceExample(host, question.stem || '');
+      interactive = true;
+    }
+    if (!interactive && figure) host.prepend(figure.cloneNode(true));
     if (!interactive && window.Board && Board.isOpen()) Board.close();
-    if (!interactive && figure && !host.querySelector(':scope > :is(svg, img)')) host.prepend(figure.cloneNode(true));
-    status.textContent = 'No interactive sketch is available for this card. Use Plan a move for a next step.';
+    status.textContent = interactive ? '' : 'No interactive sketch is available for this card. Use Plan a move for a next step.';
     status.hidden = interactive;
-    ink(() => Mascot.pointAt(interactive ? host : el('sx-hintbox'), { near: '.sx-coach-head' }));
+    if (state.visualReady && window.Mascot) ink(() => Mascot.pointAt(interactive ? host : el('sx-hintbox'), { near: '.sx-coach-head' }));
   }
 
   function showCoach(step, options = {}) {
@@ -1666,6 +2094,7 @@
 
     if (window.Board && Board.isOpen()) Board.close();
     clearClue(coach);
+    if (window.VeeVisual) VeeVisual.destroyAll(el('sx-coach-sketch'));
     el('sx-coach-sketch').hidden = step !== 'sketch';
     el('sx-coach-sketch').replaceChildren();
     el('sx-coach-status').hidden = true;
@@ -1718,6 +2147,9 @@
       window.addEventListener('resize', state.onResize);
     }
     if (window.Mascot) {
+      if (typeof Mascot.setVoice === 'function') {
+        Mascot.setVoice((text) => speakText(text), () => stopVoiceAudio());
+      }
       Promise.resolve(Mascot.attach('#sx-mascot-host'))
         .then(() => {
           Mascot.park();
@@ -1765,36 +2197,318 @@
   }
 
 
-  // ------------------------------------------------- read aloud (QoL 11)
-  /** Browser speech only: no API, no key, works offline, stops on mute. */
-  function speak(text) {
-    if (!state.readAloud || !text || !window.speechSynthesis) return;
+  // ------------------------------------------------------------- Vee's voice
+  // Speech comes from Hack Club AI's Replicate proxy (minimax/speech-2.8-turbo)
+  // through this session's /tts endpoint. Every path here is optional: a failed
+  // request, a muted toggle or a blocked autoplay never stops the lesson.
+  const VOICE_KEY = 'veelearnVoice';
+  const SPEAKER_ICON =
+    '<svg class="sx-ico" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" focusable="false">' +
+    '<path d="M4 9.5v5h3.5L12 18V6L7.5 9.5H4z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/>' +
+    '<path d="M15.5 9a4.2 4.2 0 0 1 0 6M18 6.5a7.8 7.8 0 0 1 0 11" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>' +
+    '</svg>';
+  const SPEAKER_OFF_ICON =
+    '<svg class="sx-ico" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" focusable="false">' +
+    '<path d="M4 9.5v5h3.5L12 18V6L7.5 9.5H4z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/>' +
+    '<path d="M16 9.5l5 5m0-5l-5 5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>' +
+    '</svg>';
+
+  function readVoicePref() {
     try {
-      window.speechSynthesis.cancel();
-      const line = new SpeechSynthesisUtterance(String(text).slice(0, 400));
-      line.rate = 0.95;
-      window.speechSynthesis.speak(line);
+      return localStorage.getItem(VOICE_KEY) !== 'off';
     } catch (_) {
-      /* speech is a bonus, never a failure */
+      return true;
     }
   }
 
-  function paintReadButton() {
-    const btn = el('sx-read-btn');
+  function paintVoiceButton() {
+    const btn = el('sx-voice-btn');
     if (!btn) return;
-    btn.textContent = state.readAloud ? 'Read aloud: on' : 'Read aloud: off';
-    btn.setAttribute('aria-pressed', String(state.readAloud));
+    const on = !!state.voiceOn;
+    btn.setAttribute('aria-pressed', String(on));
+    btn.classList.toggle('is-muted', !on);
+    const icon = btn.querySelector('[data-voice-icon]');
+    if (icon) icon.innerHTML = on ? SPEAKER_ICON : SPEAKER_OFF_ICON;
+    const label = btn.querySelector('[data-voice-label]');
+    if (label) label.textContent = on ? 'Voice on' : 'Voice off';
+    btn.title = on ? "Mute Vee's voice" : "Turn on Vee's voice";
+    btn.setAttribute('aria-label', on ? "Mute Vee's voice" : "Turn on Vee's voice");
   }
 
-  function toggleReadAloud() {
-    state.readAloud = !state.readAloud;
-    localStorage.setItem('veelearnReadAloud', state.readAloud ? '1' : '0');
-    if (!state.readAloud && window.speechSynthesis) {
+  function setVoiceOn(on) {
+    state.voiceOn = !!on;
+    try {
+      localStorage.setItem(VOICE_KEY, state.voiceOn ? 'on' : 'off');
+    } catch (_) {}
+    if (!state.voiceOn) stopVoiceAudio();
+    paintVoiceButton();
+  }
+
+  /** Stop any clip and release everyone waiting on it (bubbles, Listen buttons). */
+  function stopVoiceAudio() {
+    state.voiceToken += 1;
+    const audio = state.voiceAudio;
+    state.voiceAudio = null;
+    if (audio) {
       try {
-        window.speechSynthesis.cancel();
+        audio.onended = null;
+        audio.onerror = null;
+        audio.pause();
+        audio.removeAttribute('src');
       } catch (_) {}
     }
-    paintReadButton();
+    const waiters = state.voiceWaiters.splice(0);
+    waiters.forEach((done) => {
+      try { done(); } catch (_) {}
+    });
+    if (state.readBtn) {
+      state.readBtn = null;
+      paintReadButtons();
+    }
+  }
+
+  function paintReadButtons() {
+    document.querySelectorAll('.sx-listen-btn').forEach((b) => {
+      const on = b === state.readBtn;
+      b.classList.toggle('is-reading', on);
+      b.setAttribute('aria-pressed', String(on));
+      const label = b.querySelector('[data-listen-label]');
+      if (label) label.textContent = on ? 'Stop' : b.dataset.label || 'Listen';
+    });
+  }
+
+  /**
+   * Turn model Markdown + LaTeX into words a voice can read: no fences, no
+   * asterisks, \frac{a}{b} as "a over b", x^2 as "x squared".
+   */
+  function speakableMath(tex) {
+    let s = String(tex || '');
+    for (let i = 0; i < 3; i += 1) {
+      s = s.replace(/\\[dt]?frac\s*\{([^{}]*)\}\s*\{([^{}]*)\}/g, '($1) over ($2)');
+    }
+    return ` ${s
+      .replace(/\\sqrt\s*\{([^{}]*)\}/g, 'square root of $1')
+      .replace(/\\text\s*\{([^{}]*)\}/g, '$1')
+      .replace(/\\mathrm\s*\{([^{}]*)\}/g, '$1')
+      .replace(/\^\{?2\}?/g, ' squared ')
+      .replace(/\^\{?3\}?/g, ' cubed ')
+      .replace(/\^\{?([^{}\s]+)\}?/g, ' to the power $1 ')
+      .replace(/_\{?([^{}\s]+)\}?/g, ' sub $1 ')
+      .replace(/\\left|\\right|\\,|\\;|\\:|\\!|\\quad|\\qquad/g, ' ')
+      .replace(/\\cdot|\\times/g, ' times ')
+      .replace(/\\div/g, ' divided by ')
+      .replace(/\\pm/g, ' plus or minus ')
+      .replace(/\\leq?/g, ' less than or equal to ')
+      .replace(/\\geq?/g, ' greater than or equal to ')
+      .replace(/\\neq|\\ne/g, ' not equal to ')
+      .replace(/\\approx/g, ' approximately ')
+      .replace(/\\to|\\rightarrow|\\Rightarrow/g, ' gives ')
+      .replace(/\\infty/g, ' infinity ')
+      .replace(/\\pi(?![a-zA-Z])/g, ' pi ')
+      .replace(/\\theta(?![a-zA-Z])/g, ' theta ')
+      .replace(/\\alpha(?![a-zA-Z])/g, ' alpha ')
+      .replace(/\\beta(?![a-zA-Z])/g, ' beta ')
+      .replace(/\\gamma(?![a-zA-Z])/g, ' gamma ')
+      .replace(/\\Delta(?![a-zA-Z])/g, ' delta ')
+      .replace(/\\lambda(?![a-zA-Z])/g, ' lambda ')
+      .replace(/\\mu(?![a-zA-Z])/g, ' mu ')
+      .replace(/\\int/g, ' integral ')
+      .replace(/\\sum/g, ' sum ')
+      .replace(/\\lim/g, ' limit ')
+      .replace(/\\sin/g, ' sine ')
+      .replace(/\\cos/g, ' cosine ')
+      .replace(/\\tan/g, ' tangent ')
+      .replace(/\\ln/g, ' natural log ')
+      .replace(/\\log/g, ' log ')
+      .replace(/\\[a-zA-Z]+/g, ' ')
+      .replace(/[{}]/g, '')} `;
+  }
+
+  function speechReady(input) {
+    let text = String(input == null ? '' : input);
+    if (!text.trim()) return '';
+    // Fenced blocks are diagrams or code: visual, not spoken.
+    text = text.replace(/```[\s\S]*?```/g, ' ');
+    text = text.replace(/`([^`]*)`/g, '$1');
+    text = text.replace(/\$\$?([\s\S]*?)\$\$?/g, (_, tex) => speakableMath(tex));
+    text = text
+      .replace(/!\[[^\]]*\]\([^)]*\)/g, ' ')
+      .replace(/\[([^\]]+)\]\([^)]*\)/g, '$1')
+      .replace(/^\s{0,3}#{1,6}\s+/gm, '')
+      .replace(/^\s*[-*+]\s+/gm, '')
+      .replace(/^\s*\d+\.\s+/gm, '')
+      .replace(/^\s*\|?\s*:?-{2,}:?\s*(\|\s*:?-{2,}:?\s*)+\|?\s*$/gm, ' ')
+      .replace(/\|/g, ', ')
+      .replace(/(\*\*|__)(.*?)\1/g, '$2')
+      .replace(/(^|[\s(])[*_]([^*_\n]+)[*_](?=[\s).,!?:;]|$)/g, '$1$2');
+    return text.replace(/\s+/g, ' ').trim();
+  }
+
+  /** Split long speech at sentence boundaries so each clip stays quick to make. */
+  function chunkSpeech(text, max = 950) {
+    const clean = String(text || '').trim();
+    if (!clean) return [];
+    if (clean.length <= max) return [clean];
+    const parts = [];
+    let rest = clean;
+    while (rest.length > max) {
+      const windowText = rest.slice(0, max + 1);
+      let cut = windowText.lastIndexOf('. ');
+      if (cut > max * 0.4) cut += 1;
+      else cut = -1;
+      if (cut < 0) cut = windowText.lastIndexOf('; ');
+      if (cut < 0) cut = windowText.lastIndexOf(', ');
+      if (cut < 0) cut = windowText.lastIndexOf(' ');
+      if (cut < max * 0.3) cut = max;
+      parts.push(rest.slice(0, cut).trim());
+      rest = rest.slice(cut).trim();
+    }
+    if (rest) parts.push(rest);
+    return parts.filter(Boolean);
+  }
+
+  async function fetchSpeechUrl(text) {
+    const hit = state.voiceCache.get(text);
+    if (hit) return hit;
+    let out;
+    try {
+      out = await api(`/api/session/${state.id}/tts`, { text }, 90000);
+    } catch (err) {
+      // Missing key, a provider outage or a rate limit: stop asking for a minute.
+      if (err && (err.status === 503 || err.status === 429)) state.voiceDownUntil = Date.now() + 60000;
+      throw err;
+    }
+    if (!out || !out.url) throw new Error('Voice unavailable');
+    if (state.voiceCache.size >= 120) state.voiceCache.delete(state.voiceCache.keys().next().value);
+    state.voiceCache.set(text, out.url);
+    return out.url;
+  }
+
+  function playClip(url) {
+    return new Promise((resolve) => {
+      let settled = false;
+      let audio = null;
+      const finish = () => {
+        if (settled) return;
+        settled = true;
+        if (state.voiceAudio === audio) state.voiceAudio = null;
+        const at = state.voiceWaiters.indexOf(finish);
+        if (at >= 0) state.voiceWaiters.splice(at, 1);
+        resolve();
+      };
+      try {
+        audio = new Audio(url);
+      } catch (_) {
+        finish();
+        return;
+      }
+      state.voiceAudio = audio;
+      state.voiceWaiters.push(finish);
+      audio.onended = finish;
+      audio.onerror = finish;
+      try {
+        const started = audio.play();
+        if (started && typeof started.catch === 'function') started.catch(finish);
+      } catch (_) {
+        finish();
+      }
+    });
+  }
+
+  /**
+   * Speak text through /tts. Resolves when the last clip ends (or playback is
+   * stopped), so callers can hold Vee's bubble until she finishes the line.
+   */
+  async function speakText(text, opts = {}) {
+    const force = !!opts.force;
+    state.voiceFail = null;
+    if (!state.id || !text) return null;
+    if (!force && !state.voiceOn) return null;
+    if (!force && Date.now() < (state.voiceDownUntil || 0)) return null;
+    const clean = speechReady(text);
+    if (!clean) return null;
+    const chunks = chunkSpeech(clean);
+    if (!chunks.length) return null;
+    const token = opts.token == null ? state.voiceToken : opts.token;
+    for (let i = 0; i < chunks.length; i += 1) {
+      if (token !== state.voiceToken) return null;
+      if (!force && !state.voiceOn) return null;
+      let url;
+      try {
+        url = await fetchSpeechUrl(chunks[i]);
+      } catch (err) {
+        state.voiceFail = err || new Error('Voice unavailable');
+        return null;
+      }
+      if (token !== state.voiceToken) return null;
+      // Make the next clip while this one plays, so long lessons flow.
+      if (i + 1 < chunks.length) fetchSpeechUrl(chunks[i + 1]).catch(() => {});
+      await playClip(url);
+    }
+    return token === state.voiceToken;
+  }
+
+  let voiceToastTimer = null;
+  function flashToast(message) {
+    if (!message) return;
+    let node = document.querySelector('.sx-toast');
+    if (!node) {
+      node = document.createElement('div');
+      node.className = 'sx-toast';
+      node.setAttribute('role', 'status');
+      document.body.appendChild(node);
+    }
+    node.textContent = message;
+    node.hidden = false;
+    clearTimeout(voiceToastTimer);
+    voiceToastTimer = setTimeout(() => { node.hidden = true; }, 3600);
+  }
+
+  /** Explicit "Listen" button: plays even when automatic voice is muted. */
+  function toggleRead(button, text) {
+    if (!button) return;
+    if (state.readBtn === button) {
+      stopVoiceAudio();
+      return;
+    }
+    stopVoiceAudio();
+    const token = state.voiceToken;
+    state.readBtn = button;
+    paintReadButtons();
+    Promise.resolve(speakText(text, { force: true, token })).then((ok) => {
+      if (state.readBtn === button && token === state.voiceToken) {
+        state.readBtn = null;
+        paintReadButtons();
+      }
+      if (!ok && token === state.voiceToken && state.voiceFail) {
+        const err = state.voiceFail;
+        flashToast(
+          err && (err.status === 503 || err.status === 429)
+            ? 'Voice is not available right now. Try again in a minute.'
+            : 'Could not play that audio. Check your connection and try again.'
+        );
+      }
+    });
+  }
+
+  /** The lesson as plain words: drop buttons, diagrams and decorative bits. */
+  function spokenLessonText() {
+    const host = el('sx-intro-text');
+    if (!host) return (state.item && state.item.intro) || '';
+    const clone = host.cloneNode(true);
+    clone.querySelectorAll('table').forEach((table) => {
+      const rows = [];
+      table.querySelectorAll('tr').forEach((tr) => {
+        const cells = Array.from(tr.querySelectorAll('th, td'))
+          .map((c) => c.textContent.trim())
+          .filter(Boolean);
+        if (cells.length) rows.push(cells.join(', '));
+      });
+      table.replaceWith(document.createTextNode(rows.length ? rows.join('. ') + '. ' : ' '));
+    });
+    clone.querySelectorAll('button, .vee-fig, .vee-check, .sr-only, script, style, svg, .sx-lesson-actions').forEach((n) => n.remove());
+    const words = (clone.textContent || '').trim();
+    return words || (state.item && state.item.intro) || '';
   }
 
   // ---------------------------------------------------------------- modal
@@ -2155,7 +2869,18 @@
       if (anchorNode) ink(() => Mascot.pointAt(anchorNode, { mood: 'thinking' }));
     }
 
+    const stream = createBlockStream(answer, {
+      fallback: (host, spec) => {
+        if (authoredFallbackDiagram(host, answer)) return true;
+        if (state.visualReady && window.Mascot) {
+          Mascot.say('That visual could not be built right now. The written method still works.', 2800);
+        }
+        return false;
+      }
+    });
     let text = '';
+    let streamError = '';
+    let streamDone = false;
     let typesetAt = 0;
     let lastPaint = 0;
     try {
@@ -2191,7 +2916,15 @@
           } catch (_) {
             continue;
           }
-          if (event === 'delta' && data.t) {
+          if (event === 'block_delta' || event === 'block' || event === 'visual') {
+            stream.handle(event, data);
+            continue;
+          }
+          if (event === 'error') {
+            streamError = String(data.message || 'I could not answer that right now. Ask again in a moment.');
+            continue;
+          }
+          if (event === 'delta' && data.t && !stream.hasContent()) {
             text += data.t;
             // Repaint in readable chunks; never show raw diagram fences while typing.
             if (Date.now() - lastPaint > 65) {
@@ -2203,21 +2936,55 @@
                 typesetContent();
               }
             }
-          } else if (event === 'done' && data.text) {
-            text = data.text;
+          } else if (event === 'done') {
+            streamDone = true;
+            if (Array.isArray(data.blocks)) stream.reconcile(data.blocks);
+            if (data.text) text = data.text;
           }
         }
       }
     } catch (_) {
       // A stream that dies mid-sentence would otherwise leave half a word on screen.
-      if (String(text || '').trim().length < 20) {
-        text = 'I could not finish that answer. Ask me again in a moment.';
-      } else {
-        text = String(text).trimEnd() + '\n\n(That answer got cut off before the end. Ask again if you need the rest.)';
+      if (!stream.hasContent() && !streamError) {
+        if (String(text || '').trim().length < 20) {
+          text = 'I could not finish that answer. Ask me again in a moment.';
+        } else {
+          text = String(text).trimEnd() + '\n\n(That answer got cut off before the end. Ask again if you need the rest.)';
+        }
       }
+    }
+    if (!stream.hasContent() && streamError) {
+      const base = String(text || '').trim();
+      text = !streamDone && base ? base + '\n\n(' + streamError + ')' : streamError;
     }
 
     answer.classList.remove('is-streaming');
+    if (stream.hasContent()) {
+      stream.removePreview();
+      typesetContent();
+      const blockText = String(text || stream.text() || '').trim();
+      const cleanBlocks = cleanAskText(blockText);
+      const listenBlocks = document.createElement('button');
+      listenBlocks.type = 'button';
+      listenBlocks.className = 'sx-ghost sx-listen-btn sx-answer-listen';
+      listenBlocks.dataset.label = 'Listen to answer';
+      listenBlocks.setAttribute('aria-pressed', 'false');
+      listenBlocks.innerHTML = `${SPEAKER_ICON}<span data-listen-label>Listen to answer</span>`;
+      listenBlocks.addEventListener('click', () => toggleRead(listenBlocks, cleanBlocks || blockText));
+      entry.appendChild(listenBlocks);
+      if (state.visualReady && window.Mascot) {
+        const target =
+          answer.querySelector('.vee-visual') || answer.querySelector('.vee-check, .sx-table, .vee-block p, p, li') || answer;
+        Mascot.mood('pointing');
+        ink(() => Mascot.pointAt(target, { mood: 'pointing' }));
+      }
+      // If the learner asked to see/draw something on a practice card, Haiku's
+      // request_visual normally already placed a visual inline. Only open the
+      // coach sketch when the answer has no visual of its own.
+      if (state.question === card && wantsDrawing(question) && !answer.querySelector('.vee-visual')) openQuickDraw(question);
+      return;
+    }
+
     const clean = cleanAskText(text);
     let rendered = null;
     if (window.VeeLesson) {
@@ -2237,6 +3004,14 @@
       rendered = renderTables(answer, clean);
       typesetContent();
     }
+    const listen = document.createElement('button');
+    listen.type = 'button';
+    listen.className = 'sx-ghost sx-listen-btn sx-answer-listen';
+    listen.dataset.label = 'Listen to answer';
+    listen.setAttribute('aria-pressed', 'false');
+    listen.innerHTML = `${SPEAKER_ICON}<span data-listen-label>Listen to answer</span>`;
+    listen.addEventListener('click', () => toggleRead(listen, clean || text));
+    entry.appendChild(listen);
     if (state.visualReady && window.Mascot) {
       const target = (rendered && rendered.firstCheck) || answer.querySelector('.vee-fig, .sx-table, p, li') || answer;
       Mascot.mood('pointing');
@@ -2307,6 +3082,17 @@
 
   function wire() {
     wireShortcuts();
+    const voiceBtn = el('sx-voice-btn');
+    if (voiceBtn) {
+      paintVoiceButton();
+      voiceBtn.addEventListener('click', () => setVoiceOn(!state.voiceOn));
+    }
+    const introListen = el('sx-intro-listen');
+    if (introListen) {
+      introListen.insertAdjacentHTML('afterbegin', SPEAKER_ICON);
+      introListen.dataset.label = 'Listen to lesson';
+      introListen.addEventListener('click', () => toggleRead(introListen, spokenLessonText()));
+    }
     const extendBtn = el('sx-extend');
     if (extendBtn) extendBtn.addEventListener('click', extendSession);
     const askBtn = el('sx-ask-btn');

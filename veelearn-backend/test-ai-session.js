@@ -81,9 +81,12 @@ ok(
 // it — with reasoning off, which is what keeps replies coming.
 const sessionAiSrc = fs.readFileSync(path.join(__dirname, 'session-ai.js'), 'utf8');
 const builderRoutesSrc = fs.readFileSync(path.join(__dirname, 'outline-build-routes.js'), 'utf8');
+const visualBuilderSrc = fs.readFileSync(path.join(__dirname, 'visual-builder.js'), 'utf8');
 ok(
-    'board scenes are drawn by claude-haiku-5.5',
-    /anthropic\/claude-haiku-5\.5/.test(sessionAiSrc) && /BOARD_MODEL/.test(sessionAiSrc)
+    'board visuals are built by the DeepSeek visual builder, not Haiku canvas code',
+    /deepseek\/deepseek-v4\.1-flash-1214/.test(visualBuilderSrc) &&
+        /require\('\.\/visual-builder'\)\.VISUAL_MODEL/.test(sessionAiSrc) &&
+        /BOARD_MODEL/.test(sessionAiSrc)
 );
 ok(
     'the board asks for reasoning effort none whatever it is pinned to',
@@ -620,8 +623,8 @@ ok(
     /if \(reasoning\) body\.reasoning = reasoning;/.test(fs.readFileSync(path.join(__dirname, 'ai-chat.js'), 'utf8'))
 );
 ok(
-    'a card diagram no longer stops the board generating an interactive scene',
-    /const drawable = scene && \(scene\.code \|\| scene\.preset\)/.test(sessionAppSrc)
+    'a card opens a DeepSeek visual sketch through VeeVisual while authored diagrams stay as fallback',
+    /VeeVisual\.create/.test(sessionAppSrc) && /payload\.visualId/.test(sessionAppSrc) && /fallbackScene/.test(sessionAppSrc)
 );
 
 const mascotSrc = fs.readFileSync(path.join(FRONTEND, 'mascot.js'), 'utf8');

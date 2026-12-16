@@ -16,6 +16,8 @@
  */
 
 const skill = require('./vee-teaching-skill');
+const toolDefs = require('./vee-tools');
+const { runVeeAgent } = require('./vee-agent');
 
 const LETTERS = 'ABCDEFGH';
 const PACK_MIN = 8;
@@ -110,6 +112,141 @@ function lessonPrompt({
     ]
         .filter((line) => line != null && line !== '')
         .join('\n');
+}
+
+/** The lesson brief for the tool agent: blocks and visuals, never diagram JSON. */
+function lessonToolPrompt({
+    title,
+    scope,
+    misconceptions,
+    unitLabel,
+    courseTitle,
+    targetTier,
+    level,
+    fresh
+} = {}) {
+    const traps = (Array.isArray(misconceptions) ? misconceptions : []).filter(Boolean).slice(0, 4);
+    return [
+        `Write the learning section of a course for this skill: ${title}.`,
+        unitLabel ? `It is part of ${unitLabel}.` : '',
+        courseTitle ? `Course: ${courseTitle}.` : '',
+        '',
+        'The course outline below is the syllabus, not the lesson. It is background only: use at most a',
+        'small part of it to know the topic and the scope. It names the topic and the skills.',
+        'Do NOT paraphrase it, quote it, restate it as a plan, or copy its sentences. Teach the idea',
+        'itself, in your own words and with your own examples, as a teacher would at a whiteboard.',
+        'Everything that does the teaching (explanations, examples, questions, checks) must be yours.',
+        '',
+        scope ? `Outline scope (background only):\n${String(scope).slice(0, 4000)}` : '',
+        traps.length ? `Traps the learner is likely to fall into (cover each one):\n- ${traps.join('\n- ')}` : '',
+        '',
+        'Write these sections in order using write_block calls. Send one coherent block per call (a heading with its explanation, a worked example, or one check).',
+        '',
+        '## What this is',
+        'Three to five short paragraphs that teach the idea: what it is, why it works, when to reach for it, and how it connects to what the learner already knows. Use $...$ for math. Request 1 to 3 visuals for the whole lesson with request_visual, placed where the picture makes the idea click (a small diagram ~480×300, a graph ~560×360, a simulation ~720×440).',
+        '',
+        '## The method',
+        'A numbered attack plan (4 to 7 steps) that works for ANY question of this type: what to look at first, what to write down, what to do next, how to check the answer. This is the part the learner will follow on their own, so make every step an action, not a description.',
+        '',
+        '## Worked examples',
+        'Three to six worked examples, easiest first. Write as many as this idea genuinely needs, never fewer than three. Start each one with a "### Example 1: the simplest case" style heading, say in one line why it is harder than the one before, then write the problem, then solve it completely with numbered steps. Every step says what was done and why. Finish each example with a line "**Answer:** ...". The LAST example must be the same kind of question and the same difficulty as the hardest practice question for this skill (tier ' + Number(targetTier || 3) + ' of 4), because the lesson has to end where the questions begin.',
+        '',
+        '## Where it goes wrong',
+        'The two or three mistakes learners actually make here, each with the check that catches it. Start each bullet with the mistake in bold, then the check.',
+        '',
+        '## Try it yourself',
+        'Write two or three multiple-choice checks at the level of the last worked example. Use this exact shape for each one, with a blank line between parts:',
+        '### Check 1',
+        '<question in one or two sentences; use $...$ for math>',
+        '- A) <option>',
+        '- B) <option>',
+        '- C) <option>',
+        '- D) <option>',
+        'Answer: B',
+        'Solution:',
+        '1. <first step and why>',
+        '2. <next step>',
+        '3. <final step with the result>',
+        'Solve every check yourself twice before you choose the answer letter. The letter after "Answer:" must be the option that is actually correct. Keep the full solution after "Solution:" so the learner can try first and then see it. Never write "the answer is" in the question text.',
+        '',
+        'Rules:',
+        '- 1500 to 2500 words. Finish every sentence, every step and every example; a complete lesson always beats a short one that stops mid-idea.',
+        '- Never use one of the practice questions as an example, and never reuse a number from a practice card. Write fresh numbers for every example and check.',
+        '- Never state "the answer is option B". Teach the method, not a key.',
+        '- Recompute every worked example, every check and every answer before you write it. If a number is wrong, fix it before the learner sees it.',
+        '- Markdown tables are drawn for the learner. Never write diagram JSON, canvas code, HTML, SVG code fences or ASCII art: every picture, graph, simulation or interactive comes only from request_visual, whose brief tells the builder what to draw. Never use emojis.',
+        '- No greeting, no "Sure", no plan, no thinking out loud, no mention of a model, of these instructions, or of "the user". Start with the first "## What this is" write_block.',
+        '',
+        skill.TOOL_GUIDE,
+        level >= 2
+            ? '- This learner has already met the basics: keep the opening short and spend the space on the harder examples and the traps.'
+            : '- This learner is new to the topic: define every symbol before you use it.',
+        fresh
+            ? '- The learner has asked for this again. Teach it from a different angle, with different examples, not the same lesson reworded.'
+            : ''
+    ]
+        .filter((line) => line != null && line !== '')
+        .join('\n');
+}
+
+const TOOL_LESSON_SYSTEM_PROMPT =
+    'You are Vee, a patient tutor writing a course lesson. Teach in plain, warm prose. ' +
+    'Never mention that you are an AI or a model. Write only the finished words the learner reads: ' +
+    'never your reasoning, plans, notes to yourself, or a restatement of the task. ' +
+    'Every learner-visible word goes through write_block and every picture through request_visual; ' +
+    'never emit diagram JSON, canvas code, HTML or fenced diagrams.\n\n' +
+    skill.TEACHING_SKILL +
+    '\n\n' +
+    toolDefs.TOOL_GUIDE;
+
+function visualEventsFromBlocks(blocks) {
+    return (Array.isArray(blocks) ? blocks : [])
+        .filter((b) => b && b.type === 'visual' && b.visualId)
+        .map((b) => ({
+            id: b.id,
+            visualId: b.visualId,
+            kind: b.kind || 'interactive',
+            title: b.title || 'Learning visual',
+            width: Number(b.width) || 600,
+            height: Number(b.height) || 380,
+            alt: b.alt || b.title || '',
+            where: b.where || 'here',
+            afterId: b.afterId || null
+        }));
+}
+
+function parseStoredBlocks(raw) {
+    if (!raw) return null;
+    try {
+        const parsed = typeof raw === 'string' ? JSON.parse(raw) : raw;
+        if (!Array.isArray(parsed) || !parsed.length) return null;
+        const clean = parsed
+            .filter((b) => b && (b.type === 'markdown' || b.type === 'visual'))
+            .map((b) => {
+                if (b.type === 'visual') {
+                    if (!b.visualId) return null;
+                    return {
+                        id: String(b.id || `v_${b.visualId}`),
+                        type: 'visual',
+                        visualId: String(b.visualId),
+                        kind: b.kind || 'interactive',
+                        title: b.title || 'Learning visual',
+                        width: Number(b.width) || 600,
+                        height: Number(b.height) || 380,
+                        alt: b.alt || b.title || '',
+                        where: b.where || 'here',
+                        afterId: b.afterId || null
+                    };
+                }
+                const markdown = String(b.markdown || '').trim();
+                if (!markdown) return null;
+                return { id: String(b.id || `b_${Math.random().toString(36).slice(2, 8)}`), type: 'markdown', markdown };
+            })
+            .filter(Boolean);
+        return clean.length ? clean : null;
+    } catch (_) {
+        return null;
+    }
 }
 
 /** The questions brief: written from the lesson, laddered 1 → target tier. */
@@ -229,7 +366,7 @@ function cleanQuestion(raw, { tierMax = 3 } = {}) {
     };
 }
 
-function createUnitPack({ query, log, chatStream, clean } = {}) {
+function createUnitPack({ query, log, chatStream, clean, visualJobs, agentStreamChat } = {}) {
     const info = (log && log.info) || (() => {});
     const warn = (log && log.warn) || ((m) => console.warn(m));
     const cleanLesson = typeof clean === 'function' ? clean : (t) => String(t || '').trim();
@@ -239,11 +376,12 @@ function createUnitPack({ query, log, chatStream, clean } = {}) {
     // must not start a second lesson while the first one is still streaming.
     const running = new Map();
     const lessonInflight = new Map();
+    const agentInflight = new Map();
 
     async function loadRow(skillId, learnerLevel) {
         try {
             const rows = await query(
-                'SELECT id, skill_id, learner_level, lesson_md, question_ids, lesson_at FROM unit_packs WHERE skill_id = ? AND learner_level = ? LIMIT 1',
+                'SELECT id, skill_id, learner_level, lesson_md, lesson_blocks, question_ids, lesson_at FROM unit_packs WHERE skill_id = ? AND learner_level = ? LIMIT 1',
                 [Number(skillId), Number(learnerLevel || 0)]
             );
             return rows[0] || null;
@@ -253,22 +391,32 @@ function createUnitPack({ query, log, chatStream, clean } = {}) {
         }
     }
 
-    async function saveRow(skillId, learnerLevel, { lessonMd, questionIds } = {}) {
+    async function saveRow(skillId, learnerLevel, { lessonMd, lessonBlocks, questionIds } = {}) {
         const level = Number(learnerLevel || 0);
+        const blocksJson =
+            lessonBlocks !== undefined && lessonBlocks !== null ? JSON.stringify(lessonBlocks).slice(0, 1000000) : null;
         try {
             await query(
-                `INSERT IGNORE INTO unit_packs (skill_id, learner_level, lesson_md, question_ids, lesson_at)
-                 VALUES (?, ?, ?, ?, NOW())`,
+                `INSERT IGNORE INTO unit_packs (skill_id, learner_level, lesson_md, question_ids, lesson_blocks, lesson_at)
+                 VALUES (?, ?, ?, ?, ?, NOW())`,
                 [
                     Number(skillId),
                     level,
-                    lessonMd != null ? String(lessonMd).slice(0, 40000) : null,
-                    questionIds ? JSON.stringify(questionIds.slice(0, 40)) : null
+                    lessonMd != null ? String(lessonMd).slice(0, 60000) : null,
+                    questionIds ? JSON.stringify(questionIds.slice(0, 40)) : null,
+                    blocksJson
                 ]
             );
             if (lessonMd != null) {
                 await query('UPDATE unit_packs SET lesson_md = ?, lesson_at = NOW() WHERE skill_id = ? AND learner_level = ?', [
-                    String(lessonMd).slice(0, 40000),
+                    String(lessonMd).slice(0, 60000),
+                    Number(skillId),
+                    level
+                ]);
+            }
+            if (blocksJson != null) {
+                await query('UPDATE unit_packs SET lesson_blocks = ?, lesson_at = NOW() WHERE skill_id = ? AND learner_level = ?', [
+                    blocksJson,
                     Number(skillId),
                     level
                 ]);
@@ -299,18 +447,211 @@ function createUnitPack({ query, log, chatStream, clean } = {}) {
         courseTitle,
         targetTier = 3,
         onDelta,
+        onBlock,
+        onBlockDelta,
+        onVisualEvent,
         fresh = false
     } = {}) {
+        const emitStoredBlocks = (blocks) => {
+            let prev = null;
+            for (const block of blocks) {
+                if (block.type === 'markdown') {
+                    if (typeof onBlock === 'function') {
+                        onBlock({ id: block.id, markdown: block.markdown, mode: 'append', afterId: prev });
+                    }
+                    prev = block.id;
+                } else if (block.type === 'visual' && typeof onVisualEvent === 'function') {
+                    onVisualEvent({
+                        id: block.id,
+                        visualId: block.visualId,
+                        kind: block.kind,
+                        title: block.title,
+                        width: block.width,
+                        height: block.height,
+                        alt: block.alt,
+                        where: prev ? 'after_block' : 'here',
+                        afterId: prev
+                    });
+                    prev = block.id;
+                }
+            }
+        };
         const cached = fresh ? null : await loadRow(skillId, learnerLevel);
         if (cached && cached.lesson_md && String(cached.lesson_md).trim().length >= 120) {
             const stored = String(cached.lesson_md);
-            // Older cached lessons may have no diagram (or a broken one): repair on
-            // read so every lesson the learner opens has a picture to look at.
-            const fixed = skill.ensureLessonDiagram(stored);
-            if (fixed.changed) await saveRow(skillId, learnerLevel, { lessonMd: fixed.text });
-            const text = fixed.text;
-            if (typeof onDelta === 'function') onDelta(text);
-            return { ok: true, text, cached: true, fallback: false };
+            const storedBlocks = parseStoredBlocks(cached.lesson_blocks);
+            if (storedBlocks && storedBlocks.some((b) => b.type === 'markdown')) {
+                // New-style cached lesson: ordered blocks + persisted visual
+                // references. Visuals keep their own jobs, so a reload simply
+                // re-renders/polls them instead of rebuilding the lesson.
+                const visuals = visualEventsFromBlocks(storedBlocks);
+                if (fresh) {
+                    // fall through to rewrite below
+                } else {
+                    emitStoredBlocks(storedBlocks);
+                    return {
+                        ok: true,
+                        text: toolDefs.blocksToMarkdown(storedBlocks),
+                        blocks: storedBlocks,
+                        visuals,
+                        cached: true,
+                        fallback: false
+                    };
+                }
+            } else {
+                // Older cached lessons may have no diagram (or a broken one): repair on
+                // read so every lesson the learner opens has a picture to look at.
+                const fixed = skill.ensureLessonDiagram(stored);
+                if (fixed.changed) await saveRow(skillId, learnerLevel, { lessonMd: fixed.text });
+                const text = fixed.text;
+                if (typeof onDelta === 'function') onDelta(text);
+                return { ok: true, text, cached: true, fallback: false };
+            }
+        }
+
+        // ---- tool-agent lesson: Haiku writes blocks and asks DeepSeek for
+        // visuals while it keeps teaching. Legacy chatStream lesson stays as the
+        // fallback path below when the agent cannot write a single block.
+        if (visualJobs) {
+            const agentKey = `${Number(skillId)}|${Number(learnerLevel || 0)}`;
+            const busyAgent = fresh ? null : agentInflight.get(agentKey);
+            if (busyAgent) {
+                const prior = await busyAgent.catch(() => null);
+                if (prior && prior.ok && prior.blocks && prior.blocks.length) {
+                    emitStoredBlocks(prior.blocks);
+                    return {
+                        ok: true,
+                        text: prior.text,
+                        blocks: prior.blocks,
+                        visuals: prior.visuals || visualEventsFromBlocks(prior.blocks),
+                        cached: true,
+                        fallback: false
+                    };
+                }
+            }
+            {
+                const prompt = lessonToolPrompt({
+                    title: title || 'this skill',
+                    scope,
+                    misconceptions,
+                    unitLabel,
+                    courseTitle,
+                    targetTier,
+                    level: Number(learnerLevel || 0),
+                    fresh
+                });
+                const context =
+                    `Lesson on ${title || 'this skill'}. ` +
+                    (unitLabel ? `${unitLabel}. ` : '') +
+                    (scope ? String(scope).slice(0, 1200) : '');
+                const work = (async () => {
+                    const agentOut = await runVeeAgent({
+                        messages: [
+                            { role: 'system', content: TOOL_LESSON_SYSTEM_PROMPT },
+                            { role: 'user', content: prompt }
+                        ],
+                        maxVisuals: 3,
+                        maxRounds: 28,
+                        budgetMs: 180000,
+                        model: LESSON_MODEL,
+                        onBlockDelta,
+                        onBlock,
+                        onVisual: async (spec) => {
+                            const started = await visualJobs.start({
+                                kind: spec.kind,
+                                title: spec.title,
+                                brief: spec.brief,
+                                width: spec.width,
+                                height: spec.height,
+                                alt: spec.alt,
+                                context,
+                                leaksAnswer: false
+                            });
+                            if (!started || !started.job) throw new Error('The visual builder did not start');
+                            return { id: started.job.id, status: started.job.status || 'building' };
+                        },
+                        onVisualEvent,
+                        streamChat: agentStreamChat,
+                        log
+                    });
+                    if (!agentOut || !agentOut.ok || !agentOut.blocks || !agentOut.blocks.length) return null;
+                    const blocks = agentOut.blocks.slice();
+                    let visuals = Array.isArray(agentOut.visuals) ? agentOut.visuals.slice() : [];
+                    // A new lesson must have at least one visual. The prompt asks Haiku
+                    // for 1–3; if it forgot, start one on the lesson's central idea so
+                    // the page is never all text.
+                    if (!visuals.length) {
+                        try {
+                            const visualTitle = `${title || 'Lesson'} diagram`.slice(0, 80);
+                            const started = await visualJobs.start({
+                                kind: 'diagram',
+                                title: visualTitle,
+                                brief: `Create a clear, responsive teaching diagram for the lesson "${title || 'this skill'}": show its central idea visually with labelled parts and a short step-by-step or interactive element where useful. Keep every label mathematically accurate to this lesson.`,
+                                width: 560,
+                                height: 360,
+                                alt: `Teaching diagram for ${title || 'this lesson'}`.slice(0, 300),
+                                context,
+                                leaksAnswer: false
+                            });
+                            if (started && started.job) {
+                                const last = blocks[blocks.length - 1];
+                                const afterId = last ? last.id : null;
+                                const id = `v_${Date.now().toString(36)}`;
+                                blocks.push({
+                                    id,
+                                    type: 'visual',
+                                    visualId: started.job.id,
+                                    kind: 'diagram',
+                                    title: visualTitle,
+                                    width: 560,
+                                    height: 360,
+                                    alt: `Teaching diagram for ${title || 'this lesson'}`.slice(0, 300),
+                                    afterId
+                                });
+                                const event = {
+                                    id,
+                                    visualId: started.job.id,
+                                    kind: 'diagram',
+                                    title: visualTitle,
+                                    width: 560,
+                                    height: 360,
+                                    alt: `Teaching diagram for ${title || 'this lesson'}`.slice(0, 300),
+                                    where: afterId ? 'after_block' : 'here',
+                                    afterId
+                                };
+                                visuals.push(event);
+                                if (typeof onVisualEvent === 'function') onVisualEvent(event);
+                            }
+                        } catch (e) {
+                            info(`[unit-pack] lesson fallback visual skipped: ${e.message}`);
+                        }
+                    }
+                    const lessonText = toolDefs.blocksToMarkdown(blocks);
+                    await saveRow(skillId, learnerLevel, {
+                        lessonMd: lessonText,
+                        lessonBlocks: blocks
+                    });
+                    return {
+                        ok: true,
+                        text: lessonText,
+                        blocks,
+                        visuals,
+                        cached: false,
+                        fallback: false
+                    };
+                })().catch((e) => {
+                    info(`[unit-pack] tool lesson failed: ${e.message}`);
+                    return null;
+                });
+                if (!fresh) {
+                    agentInflight.set(agentKey, work);
+                    const forgetAgent = () => setTimeout(() => agentInflight.delete(agentKey), 5000);
+                    work.then(forgetAgent, forgetAgent);
+                }
+                const made = await work;
+                if (made) return made;
+                info('[unit-pack] tool lesson produced no blocks — trying legacy lesson fallback');
+            }
         }
 
         // A lesson is already being written for this skill (the intro is streaming
@@ -568,6 +909,7 @@ function createUnitPack({ query, log, chatStream, clean } = {}) {
 
 module.exports = createUnitPack;
 module.exports.lessonPrompt = lessonPrompt;
+module.exports.lessonToolPrompt = lessonToolPrompt;
 module.exports.questionsPrompt = questionsPrompt;
 module.exports.cleanQuestion = cleanQuestion;
 module.exports.parseJsonLoose = parseJsonLoose;

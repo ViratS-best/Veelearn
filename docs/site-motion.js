@@ -5,7 +5,7 @@
  *   - a hairline reading-progress bar under the header,
  *   - a sticky header that tightens once the page scrolls,
  *   - gentle rise-in reveals as sections enter the viewport,
- *   - a pointer light (and a small tilt on the subject tiles) on cards.
+ *   - a pointer light on blog cards.
  *
  * Content is fully visible without this script and with reduced motion on.
  */
@@ -72,13 +72,6 @@
   // ---------------------------------------------------------- scroll reveals
   function revealTargets() {
     const selectors = [
-      '#landing-page .vh-section-head',
-      '#landing-page .vh-arc-list li',
-      '#landing-page .vh-bento > *',
-      '#landing-page .vh-feature-list li',
-      '#landing-page .vh-roles a',
-      '#landing-page .vh-free > *',
-      '#landing-page .vl-sponsor-inner > *',
       '.blog-page .section-head',
       '.blog-page .blog-filters',
       '.blog-page .faq details',
@@ -137,7 +130,8 @@
   // ----------------------------------------------------------- pointer light
   function setupPointer() {
     if (reduced) return;
-    const sel = '.vh-tile, .blog-card, .vh-roles';
+    // Landing tiles stay still: no pointer spotlight, no 3D tilt.
+    const sel = '.blog-card';
     let active = null;
     let raf = 0;
     let last = null;
@@ -159,10 +153,6 @@
       const fy = (last.clientY - r.top) / r.height;
       active.style.setProperty('--mx', `${(fx * 100).toFixed(1)}%`);
       active.style.setProperty('--my', `${(fy * 100).toFixed(1)}%`);
-      if (active.classList.contains('vh-tile')) {
-        active.style.setProperty('--tilt-x', `${((0.5 - fy) * 3.6).toFixed(2)}deg`);
-        active.style.setProperty('--tilt-y', `${((fx - 0.5) * 4.2).toFixed(2)}deg`);
-      }
     };
 
     document.addEventListener(
