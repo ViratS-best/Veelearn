@@ -22,7 +22,7 @@ const DIAGRAM_TYPES = ['number_line', 'balance', 'fraction', 'bars', 'plot', 'gr
 const DIAGRAM_GUIDE = `DRAWINGS ARE CODE, NOT TEXT ART
 - Never use emojis. Never draw with ASCII characters: no +---+ boxes, no arrows made of dashes, no smileys.
 - A picture is one fenced code block tagged diagram whose body is a single JSON object. The page draws it as a real, interactive diagram.
-- Use one to three diagram blocks in a lesson, only where a picture makes the idea click. Every block must be valid JSON with double quotes.
+- Every lesson MUST include at least one diagram block, and may include up to three where a picture makes the idea click. Every block must be valid JSON with double quotes.
 - Allowed diagram objects:
   {"type":"number_line","min":-5,"max":5,"points":[{"value":2,"label":"x = 2"}]}
   {"type":"balance","left":{"label":"2x + 3","value":9},"right":{"label":"x + 7","value":9},"caption":"Both sides weigh the same."}
@@ -59,9 +59,135 @@ const LESSON_SYSTEM_PROMPT =
     '\n\n' +
     DIAGRAM_GUIDE;
 
+const DIAGRAM_LANGS = ['diagram', 'vee-diagram', 'diagram-json'];
+
+/** Parse the body of a diagram fence, tolerating prose around the JSON object. */
+function parseDiagramSpec(code) {
+    const raw = String(code || '').trim();
+    if (!raw) return null;
+    const a = raw.indexOf('{');
+    const b = raw.lastIndexOf('}');
+    if (a === -1 || b === -1 || b <= a) return null;
+    try {
+        const obj = JSON.parse(raw.slice(a, b + 1));
+        return obj && typeof obj === 'object' ? obj : null;
+    } catch (_) {
+        return null;
+    }
+}
+
+/** True when the frontend's VeeDiagram can draw this spec. */
+function validDiagramSpec(spec) {
+    if (!spec || typeof spec !== 'object') return false;
+    const type = String(spec.type || '').trim().toLowerCase();
+    if (!DIAGRAM_TYPES.includes(type)) return false;
+    if (type === 'bars') {
+        return Array.isArray(spec.items) && spec.items.some((it) => it && Number.isFinite(Number(it.value)));
+    }
+    if (type === 'grid') {
+        return (
+            Array.isArray(spec.rowLabels) &&
+            spec.rowLabels.length > 0 &&
+            Array.isArray(spec.colLabels) &&
+            spec.colLabels.length > 0
+        );
+    }
+    if (type === 'flow') {
+        return Array.isArray(spec.steps) && spec.steps.some((s) => String((s && (s.label || s.text)) || s || '').trim());
+    }
+    return true;
+}
+
+function cleanStepText(text, max) {
+    const clean = String(text || '')
+        .replace(/\$\$?/g, '')
+        .replace(/[*`#]/g, '')
+        .replace(/\s+/g, ' ')
+        .trim();
+    const cap = max || 64;
+    if (clean.length <= cap) return clean;
+    const cut = clean.slice(0, cap - 1);
+    const space = cut.lastIndexOf(' ');
+    return (space > 24 ? cut.slice(0, space) : cut).trim() + '…';
+}
+
+/** The numbered attack plan from the lesson, as short steps for a flow diagram. */
+function methodSteps(lessonMd) {
+    const text = String(lessonMd || '').replace(/\r\n/g, '\n');
+    const start = text.search(/^##\s+The method\s*$/m);
+    if (start === -1) return [];
+    const rest = text.slice(start).split('\n').slice(1);
+    const steps = [];
+    for (const line of rest) {
+        if (/^##\s+/.test(line)) break;
+        const hit = line.match(/^\s*(?:\d+[.)]|[-*])\s+(.+)$/);
+        if (!hit) continue;
+        const step = cleanStepText(hit[1], 64);
+        if (step.length >= 3) steps.push(step);
+        if (steps.length >= 6) break;
+    }
+    return steps;
+}
+
+/**
+ * Every lesson ships at least one working diagram. Broken diagram fences are
+ * dropped (never shown as raw JSON), valid ones are kept, and when the model
+ * forgot to draw anything a flow diagram is built from the lesson's own method.
+ */
+function ensureLessonDiagram(lessonMd) {
+    const input = String(lessonMd || '').replace(/\r\n/g, '\n');
+    if (!input.trim()) return { text: input, changed: false, added: false };
+    const fence = /```([^\n`]*)\n([\s\S]*?)```/g;
+    let out = '';
+    let cursor = 0;
+    let valid = 0;
+    let changed = false;
+    let match;
+    while ((match = fence.exec(input)) !== null) {
+        out += input.slice(cursor, match.index);
+        const lang = String(match[1] || '').trim().toLowerCase();
+        const isDiagram = DIAGRAM_LANGS.includes(lang);
+        const isDiagramJson = lang === 'json' && validDiagramSpec(parseDiagramSpec(match[2]));
+        if (isDiagram) {
+            const spec = parseDiagramSpec(match[2]);
+            if (validDiagramSpec(spec)) {
+                out += match[0];
+                valid += 1;
+            } else {
+                changed = true;
+            }
+        } else {
+            if (isDiagramJson) valid += 1;
+            out += match[0];
+        }
+        cursor = match.index + match[0].length;
+    }
+    out += input.slice(cursor);
+
+    let added = false;
+    if (!valid) {
+        const steps = methodSteps(out);
+        const flowSteps = steps.length >= 2
+            ? steps
+            : ['Read what is given', 'Name what is asked', 'Choose the rule', 'Solve and check'];
+        const block = '```diagram\n' + JSON.stringify({ type: 'flow', steps: flowSteps, caption: 'The method, step by step.' }) + '\n```\n\n';
+        const at = out.search(/^##\s+Worked examples\s*$/m);
+        if (at > 0) out = out.slice(0, at) + block + out.slice(at);
+        else out = out.trimEnd() + '\n\n' + block.trimEnd() + '\n';
+        added = true;
+        changed = true;
+    }
+    const text = out.replace(/\n{3,}/g, '\n\n').trim();
+    return { text, changed, added };
+}
+
 module.exports = {
     DIAGRAM_TYPES,
     DIAGRAM_GUIDE,
     TEACHING_SKILL,
-    LESSON_SYSTEM_PROMPT
+    LESSON_SYSTEM_PROMPT,
+    parseDiagramSpec,
+    validDiagramSpec,
+    methodSteps,
+    ensureLessonDiagram
 };

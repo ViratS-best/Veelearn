@@ -416,6 +416,75 @@
     return wrap;
   }
 
+  // ---------------------------------------------------------- diagram fences
+  const DIAGRAM_LANGS = ['diagram', 'vee-diagram', 'diagram-json'];
+
+  function looksLikeDiagramLang(lang) {
+    return DIAGRAM_LANGS.indexOf(String(lang || '').toLowerCase()) !== -1;
+  }
+
+  /** A diagram spec from a fence, accepting `diagram`, its aliases, or a `json` fence that really holds one. */
+  function diagramSpecFor(lang, code) {
+    const D = global.VeeDiagram;
+    if (!D) return null;
+    const l = String(lang || '').toLowerCase();
+    if (!looksLikeDiagramLang(l) && l !== 'json') return null;
+    const spec = D.parse(code);
+    if (!spec || typeof spec !== 'object') return null;
+    const type = String(spec.type || '').toLowerCase();
+    const types = (D.types || []).map((t) => String(t).toLowerCase());
+    return types.indexOf(type) === -1 ? null : spec;
+  }
+
+  function plainStepText(text, max) {
+    const clean = String(text || '')
+      .replace(/\$\$?/g, '')
+      .replace(/[*`#]/g, '')
+      .replace(/\s+/g, ' ')
+      .trim();
+    const cap = max || 64;
+    if (clean.length <= cap) return clean;
+    const cut = clean.slice(0, cap - 1);
+    const space = cut.lastIndexOf(' ');
+    return (space > 24 ? cut.slice(0, space) : cut).trim() + '…';
+  }
+
+  /** The numbered list directly under the "The method" heading, if the lesson has one. */
+  function methodList(box) {
+    const heads = box.querySelectorAll('h2, h3, h4');
+    for (let i = 0; i < heads.length; i += 1) {
+      const label = String(heads[i].textContent || '').trim().toLowerCase();
+      if (!/^the method\b/.test(label)) continue;
+      let node = heads[i].nextElementSibling;
+      while (node) {
+        if (/^OL$/i.test(node.tagName)) return node;
+        if (/^H[234]$/i.test(node.tagName)) break;
+        node = node.nextElementSibling;
+      }
+    }
+    return null;
+  }
+
+  /**
+   * Some lessons arrive without a drawable diagram (older cached lessons, or a
+   * reply that skipped it). The method list is already on screen, so draw it as
+   * a flow figure instead of leaving the learner with no picture at all.
+   */
+  function ensureFlowFigure(box, summary) {
+    if (!box || !global.VeeDiagram || summary.figures > 0) return;
+    const list = methodList(box);
+    if (!list) return;
+    const items = Array.prototype.slice.call(list.children).filter((n) => n.tagName === 'LI').slice(0, 6);
+    if (items.length < 3) return;
+    const steps = items.map((li) => plainStepText(li.textContent)).filter((s) => s.length >= 3);
+    if (steps.length < 3) return;
+    const fig = global.VeeDiagram.render({ type: 'flow', steps, caption: 'The method, step by step.' });
+    if (!fig) return;
+    list.insertAdjacentElement('afterend', fig);
+    summary.figures += 1;
+    summary.flowAdded = true;
+  }
+
   // ---------------------------------------------------------- main renderer
   function render(box, text, opts) {
     const options = opts || {};
@@ -516,15 +585,15 @@
     segments.forEach((segment) => {
       if (segment.code != null) {
         flushPending();
-        if (segment.lang === 'diagram') {
-          const spec = global.VeeDiagram ? global.VeeDiagram.parse(segment.code) : null;
-          const fig = spec && global.VeeDiagram ? global.VeeDiagram.render(spec) : null;
+        const spec = diagramSpecFor(segment.lang, segment.code);
+        if (spec) {
+          const fig = global.VeeDiagram ? global.VeeDiagram.render(spec) : null;
           if (fig) {
             box.appendChild(fig);
             summary.figures += 1;
-          } else {
-            box.appendChild(renderCode('diagram', segment.code));
           }
+        } else if (looksLikeDiagramLang(segment.lang)) {
+          // A broken diagram block is never shown to the learner as raw JSON.
         } else {
           box.appendChild(renderCode(segment.lang, segment.code));
         }
@@ -591,9 +660,11 @@
       }
     });
     flushPending();
+    if (!options.prose) ensureFlowFigure(box, summary);
 
     if (typeof options.typeset === 'function') options.typeset();
     summary.firstCheck = summary.checks[0] || null;
+    summary.firstFigure = box.querySelector('.vee-fig');
     return summary;
   }
 

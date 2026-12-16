@@ -489,13 +489,13 @@
     if (!rect.width && !rect.height) return;
     const handX = state.targetFlip === 1 ? state.target.x + size * 0.78 : state.target.x + size * 0.22;
     const handY = state.target.y + size * 0.64;
-    // Aim at the point on the target closest to Vee's hand. Pointing at the
-    // middle of a full-width paragraph would drag the ring across half the page.
+    // Aim at the centre of what Vee is explaining. Clamping to the hand's edge
+    // made the ring land on the margin of wide blocks, which read as random.
     const rLeft = rect.left - stage.left;
     const rTop = rect.top - stage.top;
-    const nx = clamp(handX, rLeft + 14, Math.max(rLeft + 14, rLeft + rect.width - 14));
-    const ny = clamp(handY, rTop + 8, Math.max(rTop + 8, rTop + rect.height - 8));
-    const txClamped = clamp(nx, 6, stage.width - 6);
+    const nx = rLeft + rect.width / 2;
+    const ny = rTop + rect.height / 2;
+    const txClamped = clamp(nx, 10, stage.width - 10);
     const ty = clamp(ny, 10, stage.height - 10);
     const distance = Math.hypot(txClamped - handX, ty - handY);
     if (distance < 18) return;
@@ -526,7 +526,7 @@
     clearTimeout(state.pointerFade);
     state.pointerFade = setTimeout(() => {
       if (state.pointerSvg) state.pointerSvg.classList.add('is-out');
-    }, state.reduced ? 900 : 2000);
+    }, state.reduced ? 1400 : 3400);
   }
 
   // --------------------------------------------------------------- bubble
@@ -626,14 +626,19 @@
           state.bubbleTypeTimer = setInterval(paint, 26);
         }
 
-        const hold = ms || Math.max(1900, full.length * 38);
+        // Reading time, not a stopwatch: a learner needs about 58 ms per
+        // character (roughly 180 words a minute) plus a beat to notice the
+        // bubble. A caller's `ms` can ask for longer, never shorter.
+        const typeMs = state.reduced ? 0 : full.length * 26;
+        const readMs = Math.max(2800, Math.round(full.length * 58) + 1200);
+        const hold = Math.max(Number(ms) || 0, readMs);
         clearTimeout(state.bubbleTimer);
         state.bubbleTimer = setTimeout(() => {
           state.dock.classList.remove('is-talking');
           bubble.classList.remove('is-in');
           index += 1;
           state.bubbleTimer = setTimeout(next, 180);
-        }, hold + (state.reduced ? 0 : full.length * 26));
+        }, hold + typeMs);
       };
       next();
     });

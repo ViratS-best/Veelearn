@@ -953,7 +953,9 @@ function createSessionEngine({ query, qbank, log, chatStream, impact } = {}) {
                 info(`[session] ask fallback: ${err.message}`);
             }
             // An answer to a question need not start at a heading.
-            const answer = stripDrafting(cleanLesson(String(text || '').trim()));
+            const cleaned = stripDrafting(cleanLesson(String(text || '').trim()));
+            // An ask is a teaching turn too: guarantee a drawable picture, like a lesson.
+            const answer = cleaned ? veeSkill.ensureLessonDiagram(cleaned).text : '';
             return { ok: true, text: answer || fallback, fallback: !text || !answer };
         }
 

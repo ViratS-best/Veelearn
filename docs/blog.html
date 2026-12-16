@@ -17,7 +17,7 @@
   <link rel="prefetch" href="math.html">
   <link rel="stylesheet" href="compare.css" />
   <link rel="stylesheet" href="responsive.css?v=1" />
-  <link rel="stylesheet" href="blog-warm.css?v=8" />
+  <link rel="stylesheet" href="blog-warm.css?v=9" />
   <meta name="keywords" content="AI-assisted learning, free STEM courses, volunteer hours students, STEM education blog, physics learning tips, chemistry tutorials, math education, interactive learning, educational technology" />
   <meta name="author" content="Veelearn by Virat" />
   <meta name="robots" content="index, follow" />
@@ -1171,7 +1171,9 @@
   ]
 }
 </script>
-  <link rel="stylesheet" href="vee-warm.css?v=2" />
+  <link rel="stylesheet" href="vee-warm.css?v=3" />
+  <link rel="stylesheet" href="site-motion.css?v=1" />
+  <link rel="stylesheet" href="blog-motion.css?v=1" />
 </head>
 
 <body class="blog-page">
@@ -2094,8 +2096,8 @@
         ? blogPosts 
         : blogPosts.filter(post => post.category === category);
       
-      grid.innerHTML = filteredPosts.map(post => `
-        <article class="blog-card">
+      grid.innerHTML = filteredPosts.map((post, i) => `
+        <article class="blog-card" style="--i:${Math.min(i, 12)}">
           <div class="blog-meta">
             <span class="blog-tag">${post.category}</span>
             <span>${post.date}</span>
@@ -2122,5 +2124,6 @@
   </script>
 
   <script src="mobile-responsive.js?v=2" defer></script>
+  <script src="site-motion.js" defer></script>
 </body>
 </html>

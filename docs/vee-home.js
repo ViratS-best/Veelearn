@@ -88,6 +88,7 @@
     wrong: 0,
     inkTimer: null,
     moodTimer: null,
+    typeTimer: null,
     veeMood: 'idle',
     aim: null,
     raf: 0
@@ -114,12 +115,41 @@
 
   function say(text) {
     if (!el.say) return;
-    el.say.textContent = text;
-    setMood('talk');
+    const full = String(text || '');
+    const reduced = prefersReduced();
+    const bubble = el.say.closest('.vh-vee-bubble');
+    clearInterval(state.typeTimer);
     clearTimeout(state.moodTimer);
-    state.moodTimer = setTimeout(() => {
-      if (state.veeMood === 'talk') setMood(state.solved ? 'happy' : 'idle');
-    }, Math.min(2600, Math.max(1400, text.length * 42)));
+    setMood('talk');
+    if (bubble) {
+      bubble.classList.remove('is-pop');
+      void bubble.offsetWidth;
+      bubble.classList.add('is-pop');
+      bubble.classList.toggle('is-typing', !reduced);
+    }
+    // Hold the speaking face for a comfortable reading time once the line is out.
+    const holdMs = Math.max(3200, Math.round(full.length * 58) + 1200);
+    const finish = () => {
+      clearInterval(state.typeTimer);
+      state.typeTimer = null;
+      if (bubble) bubble.classList.remove('is-typing');
+      el.say.textContent = full;
+      clearTimeout(state.moodTimer);
+      state.moodTimer = setTimeout(() => {
+        if (state.veeMood === 'talk' || state.veeMood === 'pointing') setMood(state.solved ? 'happy' : 'idle');
+      }, holdMs);
+    };
+    if (reduced || !full) {
+      finish();
+      return;
+    }
+    el.say.textContent = '';
+    let i = 0;
+    state.typeTimer = setInterval(() => {
+      i += 1;
+      el.say.textContent = full.slice(0, i);
+      if (i >= full.length) finish();
+    }, 17);
   }
 
   // ------------------------------------------------------ Vee's drawn pointer
@@ -169,7 +199,7 @@
         el.ink.classList.remove('is-in');
         el.ink.classList.add('is-out');
       }
-    }, 2800);
+    }, 3600);
     aimAt(target);
   }
 
@@ -210,6 +240,10 @@
     const paintedIndex = state.index;
     state.solved = false;
     state.wrong = 0;
+    root.classList.remove('is-solved');
+    root.classList.remove('is-swap');
+    void root.offsetWidth;
+    root.classList.add('is-swap');
     if (el.step) el.step.textContent = `Step ${state.index + 1} of ${problems.length}`;
     if (el.gridSvg) el.gridSvg.setAttribute('aria-label', `Area model for (x + ${p.a})(x + ${p.b}). Rows are x and ${p.a}; columns are x and ${p.b}.`);
     if (el.prompt) el.prompt.innerHTML = p.prompt;
@@ -279,6 +313,7 @@
   function solve(revealed) {
     const p = problems[state.index];
     state.solved = true;
+    root.classList.add('is-solved');
     fillCells(p);
     el.opts.forEach((btn, i) => {
       btn.disabled = true;

@@ -4,6 +4,27 @@
 
 ---
 
+### 🎬 MOTION PASS + TUTOR POINTING / DIAGRAM / BUBBLE FIXES
+
+**Status**: DONE & VERIFIED LOCALLY (not committed or pushed) — 2026-12-16. `docs/` byte-identical to `veelearn-frontend/` (`diff -rq` exit 0). Backend tests: `test-ai-session.js` 290, `test-visual-teaching.js` 122, `test-session-core.js` 73, `test-bank-provenance.js` 139. `npm run build:site` green (80 posts, 112 URLs, 51 legacy warnings). Note: C: drive hit 100% full and blocked writes; only stale temp Chrome/Playwright/test profiles and >1 MB temp files were deleted (≈1 GB freed).
+
+**Tutor**
+- `veelearn-backend/vee-teaching-skill.js`: restored full file, added `parseDiagramSpec`, `validDiagramSpec`, `methodSteps`, `ensureLessonDiagram`; prompt now requires 1–3 valid `diagram` blocks per lesson. `unit-pack.js` repairs cached lessons on read (writes back via `saveRow`) and fixes fresh lessons before save; no extra LLM call.
+- `vee-lesson.js`: accepts `diagram`, `vee-diagram`, `diagram-json`, or a `json` fence holding a valid spec; broken diagram fences are dropped silently; when a lesson still has no figure, builds a `flow` figure from the list under the "The method" heading only (strips `$`/markdown from steps) and inserts it after that list.
+- `session-engine.js`: Ask Vee answers also run through `ensureLessonDiagram`, so an ask reply ends with a drawable diagram when the model skipped one.
+- `mascot.js`: bubble hold is reading-time based (`max(2800, chars*58 + 1200)` + typing time; caller `ms` can only lengthen); pointer aims at target centre and fades after 3.4 s instead of clamping to the hand edge.
+- `session-app.js`: removed random pointing (hover handler, streaming `pointAtSentence`, underline pointing, intro text point); after a lesson renders, Vee points once at `.vee-fig` → `.vee-example` → `.vee-check` → heading.
+- `vee-diagram.js` + `session.css`: figure/check/option/flow motion, plot dot + probe transitions, reduced-motion fallbacks. Versions: `session.css?v=22`, `vee-diagram.js?v=2`, `vee-lesson.js?v=4`, `mascot.js?v=11`, `session-app.js?v=30`.
+
+**Site**
+- New `site-motion.js` (defer) + `site-motion.css` on index, blog index and all 80 posts: reading-progress hairline, scrolled header state, IntersectionObserver reveals (content visible in print and without JS; skipped under reduced motion), view-transition fades, pointer light + slight tile tilt on `.vh-tile`/`.vh-roles`/`.blog-card`. `blog.html` cards get `--i` stagger.
+- `vee-home.css/js`, `index.html`: hero entrance, highlighter sweep, ambient glow, arc rule draw, animated SVG art (parabola draw, projectile trail, swinging balance), tile tilt/spotlight, button sheen, demo typewriter bubble, marching ants, cell/option/result pops, Vee blink; asset versions bumped (`vee-home.css?v=2`, `vee-home.js?v=2`).
+- New `blog-motion.css` (blog pages only; `vee-warm.css` itself unchanged): hero entrance/glow, heading accent rule draw, blog card stagger, filter pop, FAQ smooth open, article table/card hover, button sheen, plus reduced-motion and print resets. `blog-warm.css?v=9`, `vee-warm.css?v=3` on blog pages.
+
+**Verified in headless Chrome (127.0.0.1 static server)**: desktop 1440 + mobile 390 screenshots of index, blog index, article (no horizontal overflow at 390); CDP with emulated `prefers-reduced-motion: no-preference` confirmed reveals (`vl-reveal-ready`, `is-in` on scroll), pointer `--mx/--tilt-x`, tile `is-lit`, progress bar scale, header `is-scrolled`, demo solve (`is-solved`, cells/result), zero script exceptions. This Windows machine reports `prefers-reduced-motion: reduce` by default, so default headless skips motion by design. Temporary harness confirmed broken diagram fence dropped and flow fallback built (4 steps); removed after test. Backend helpers checked with Node. Not verified: live session page with real backend (no login/API run), real mobile device, non-emulated motion rendering. Audit follow-up verified: print emulation shows 0 hidden reveal targets on the article (39) and home (24); fallback harness picks only the method list and strips raw TeX (`Read x + 2 = 5 carefully|Check the x = 3 value|Solve and verify`); non-blog pages no longer load `blog-motion.css` or `site-motion.css`; `blog.html` still gets reveals + pointer light with both new sheets.
+
+---
+
 ### ✅ REAL AI SESSION RUN: LIVE END-TO-END CHECK, THREE FIXES, PUSHED
 
 **Status**: SHIPPED 2026-12-16 — master `dc6d5fb`, gh-pages `acd1c75`, Render redeployed, `docs/` byte-identical. Tests: `test-ai-session.js` 290, `test-session-core.js` 73, `test-visual-teaching.js` 122, `test-bank-provenance.js` 139.

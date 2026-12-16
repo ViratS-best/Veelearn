@@ -83,7 +83,13 @@
     style.id = 'vee-diagram-css';
     style.textContent = `
 .vee-fig { margin: 20px 0; padding: 16px 16px 12px; border: 1px solid #EAD9C6; border-radius: 16px;
-  background: #FFFDF9; box-shadow: 0 1px 0 rgba(154, 52, 18, .04); }
+  background: #FFFDF9; box-shadow: 0 1px 0 rgba(154, 52, 18, .04);
+  animation: veeFigIn 460ms cubic-bezier(.16,1,.3,1) both;
+  transition: border-color 180ms ease, box-shadow 180ms ease, transform 180ms ease; }
+.vee-fig:hover { border-color: #E2B697; box-shadow: 0 18px 36px -26px rgba(42, 27, 18, .38); }
+@keyframes veeFigIn { from { opacity: 0; transform: translateY(10px) scale(.985); } to { opacity: 1; transform: none; } }
+.vee-probe { transition: cx 160ms cubic-bezier(.2,.8,.2,1), cy 160ms cubic-bezier(.2,.8,.2,1); }
+.vee-dot { transition: cx 160ms cubic-bezier(.2,.8,.2,1), cy 160ms cubic-bezier(.2,.8,.2,1); }
 .vee-fig-svg { display: block; width: 100%; height: auto; max-width: 560px; margin: 0 auto;
   font-family: inherit; overflow: visible; }
 .vee-fig-cap { margin: 8px auto 0; max-width: 46ch; text-align: center; font-size: 13px; line-height: 1.5;
@@ -93,8 +99,10 @@
 .vee-fig-controls { display: flex; justify-content: center; align-items: center; gap: 10px;
   margin: 10px 0 2px; flex-wrap: wrap; }
 .vee-fig-btn { font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; padding: 6px 12px;
-  border-radius: 10px; border: 1px solid #E4D2BF; background: #FFFDF9; color: #3A2A1F; }
-.vee-fig-btn:hover { border-color: #C2410C; color: #9A3412; }
+  border-radius: 10px; border: 1px solid #E4D2BF; background: #FFFDF9; color: #3A2A1F;
+  transition: border-color 140ms ease, color 140ms ease, background 140ms ease, transform 120ms ease; }
+.vee-fig-btn:hover { border-color: #C2410C; color: #9A3412; background: #FFF6EE; }
+.vee-fig-btn:active { transform: scale(.96); }
 .vee-fig-btn:focus-visible, .vee-fig-slider:focus-visible, .vee-fig-parts button:focus-visible,
 .vee-fig-grid button:focus-visible, .vee-fig-flow li:focus-visible, .vee-fig-svg:focus-visible {
   outline: 2px solid #C2410C; outline-offset: 2px; }
@@ -105,9 +113,10 @@
 @keyframes veeBarGrow { from { transform: scaleY(.02); opacity: .3; } to { transform: scaleY(1); opacity: 1; } }
 .vee-fig-parts { display: grid; gap: 6px; margin: 0 auto; max-width: 520px; padding: 6px 0 2px; }
 .vee-fig-parts button { font: inherit; height: 46px; border-radius: 10px; border: 1.5px solid #E4D2BF;
-  background: #FFFDF9; cursor: pointer; padding: 0; transition: background 160ms ease, border-color 160ms ease,
-  transform 160ms ease; }
-.vee-fig-parts button:hover { transform: translateY(-1px); border-color: #C2410C; }
+  background: #FFFDF9; cursor: pointer; padding: 0; transition: background 180ms ease, border-color 160ms ease,
+  transform 160ms cubic-bezier(.2,.8,.2,1); }
+.vee-fig-parts button:hover { transform: translateY(-2px); border-color: #C2410C; }
+.vee-fig-parts button:active { transform: translateY(0) scale(.97); }
 .vee-fig-parts button[aria-pressed="true"] { background: #F7C59F; border-color: #C2410C; }
 .vee-fig-grid { display: grid; gap: 6px; margin: 4px auto 0; max-width: 520px; }
 .vee-fig-grid .vee-grid-head { display: grid; place-items: center; padding: 8px 6px; font-weight: 700;
@@ -115,26 +124,31 @@
 .vee-fig-grid .vee-grid-corner { background: transparent; }
 .vee-fig-grid button { font: inherit; padding: 12px 6px; border-radius: 10px; border: 1.5px solid #E4D2BF;
   background: #FFFDF9; color: #3A2A1F; font-size: 15px; font-weight: 600; cursor: pointer;
-  transition: background 160ms ease, border-color 160ms ease; }
-.vee-fig-grid button:hover { border-color: #C2410C; }
-.vee-fig-grid button.is-on { background: #FCE3CF; border-color: #C2410C; color: #7C2D12; }
+  transition: background 160ms ease, border-color 160ms ease, transform 150ms cubic-bezier(.2,.8,.2,1), box-shadow 160ms ease; }
+.vee-fig-grid button:hover { border-color: #C2410C; transform: translateY(-1px); }
+.vee-fig-grid button:active { transform: scale(.97); }
+.vee-fig-grid button.is-on { background: #FCE3CF; border-color: #C2410C; color: #7C2D12; transform: translateY(-1px) scale(1.02);
+  box-shadow: 0 10px 20px -14px rgba(154, 52, 18, .5); }
 .vee-fig-flow { list-style: none; margin: 6px auto 2px; padding: 0; max-width: 480px; display: grid; gap: 0; }
 .vee-fig-flow li { position: relative; display: flex; gap: 12px; align-items: flex-start; padding: 0 0 14px 0;
-  cursor: pointer; }
+  cursor: pointer; transition: transform 160ms ease; }
+.vee-fig-flow li:hover { transform: translateX(2px); }
 .vee-fig-flow li:last-child { padding-bottom: 0; }
 .vee-fig-flow li::before { content: ""; position: absolute; left: 12px; top: 26px; bottom: 0; width: 2px;
   background: #EAD9C6; }
 .vee-fig-flow li:last-child::before { display: none; }
 .vee-fig-flow .vee-flow-n { flex: none; width: 26px; height: 26px; border-radius: 50%; display: grid;
   place-items: center; font-size: 13px; font-weight: 700; background: #FCEFE1; color: #9A3412;
-  border: 1.5px solid #EAD9C6; z-index: 1; transition: background 180ms ease, color 180ms ease; }
-.vee-fig-flow .vee-flow-text { padding-top: 2px; font-size: 15px; line-height: 1.45; color: #3A2A1F; }
-.vee-fig-flow li.is-on .vee-flow-n { background: #C2410C; border-color: #C2410C; color: #FFFDF9; }
-.vee-fig-flow li.is-on .vee-flow-text { font-weight: 600; }
+  border: 1.5px solid #EAD9C6; z-index: 1;
+  transition: background 180ms ease, color 180ms ease, transform 180ms cubic-bezier(.2,.8,.2,1), border-color 180ms ease; }
+.vee-fig-flow .vee-flow-text { padding-top: 2px; font-size: 15px; line-height: 1.45; color: #3A2A1F; transition: color 160ms ease; }
+.vee-fig-flow li.is-on .vee-flow-n { background: #C2410C; border-color: #C2410C; color: #FFFDF9; transform: scale(1.12); }
+.vee-fig-flow li.is-on .vee-flow-text { color: #7C2D12; font-weight: 600; }
 @media (prefers-reduced-motion: reduce) {
-  .vee-bar { animation: none !important; }
-  .vee-bal-beam { transition: none !important; }
-  .vee-fig-parts button { transition: none !important; }
+  .vee-fig, .vee-bar { animation: none !important; }
+  .vee-bal-beam, .vee-fig, .vee-fig-btn, .vee-fig-parts button, .vee-fig-grid button,
+  .vee-fig-flow li, .vee-fig-flow .vee-flow-n, .vee-probe, .vee-dot { transition: none !important; }
+  .vee-fig-flow li:hover, .vee-fig-parts button:hover, .vee-fig-grid button:hover { transform: none !important; }
 }`;
     document.head.appendChild(style);
   }
@@ -465,7 +479,7 @@
     const startX = clamp(num(spec.x, 0), lo, hi);
     const vLine = svgEl('line', { x1: X(startX), y1: Y(m * startX + b), x2: X(startX), y2: Y(0) >= T && Y(0) <= B ? Y(0) : B, stroke: ACCENT, 'stroke-width': 1.6, 'stroke-dasharray': '4 5' });
     const hLine = svgEl('line', { x1: X(startX), y1: Y(m * startX + b), x2: X(0) >= L && X(0) <= R ? X(0) : L, y2: Y(m * startX + b), stroke: ACCENT, 'stroke-width': 1.6, 'stroke-dasharray': '4 5' });
-    const dot = svgEl('circle', { cx: X(startX), cy: Y(m * startX + b), r: 7.5, fill: ACCENT, stroke: CARD, 'stroke-width': 2.5 });
+    const dot = svgEl('circle', { cx: X(startX), cy: Y(m * startX + b), r: 7.5, fill: ACCENT, stroke: CARD, 'stroke-width': 2.5, class: 'vee-dot' });
     svg.append(vLine, hLine, dot);
 
     const label = spec.label || `y = ${m}x ${b >= 0 ? '+ ' + b : '- ' + Math.abs(b)}`;

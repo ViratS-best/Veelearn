@@ -223,7 +223,8 @@
     .vl-sponsor-tax { max-width: 760px; margin: 24px auto 0; font-size: 12px; line-height: 1.55; color: #7c6656 !important; }
     @media (max-width: 560px) { .vl-sponsor { padding: 42px 16px 48px; } }
   </style>
-  <link rel="stylesheet" href="vee-home.css?v=1" />
+  <link rel="stylesheet" href="site-motion.css?v=1" />
+  <link rel="stylesheet" href="vee-home.css?v=2" />
 </head>
 
 <body class="hub-home">
@@ -453,19 +454,19 @@
           <a class="vh-tile vh-tile-math" href="math.html">
             <div class="vh-tile-art">
               <svg viewBox="0 0 300 190" role="img" aria-label="A parabola plotted on a coordinate grid">
-                <g stroke="#F1DFCE" stroke-width="1">
+                <g class="vh-art-grid" stroke="#F1DFCE" stroke-width="1">
                   <path d="M30 30 H280 M30 62 H280 M30 94 H280 M30 126 H280 M30 158 H280"></path>
                   <path d="M60 16 V170 M100 16 V170 M140 16 V170 M180 16 V170 M220 16 V170 M260 16 V170"></path>
                 </g>
-                <path d="M24 126 H286 M132 176 V14" fill="none" stroke="#5C4738" stroke-width="2" stroke-linecap="round"></path>
-                <path d="M132 14 l-5 9 M132 14 l5 9 M286 126 l-9 -5 M286 126 l-9 5" fill="none" stroke="#5C4738" stroke-width="2" stroke-linecap="round"></path>
-                <path d="M22 32 Q150 286 278 32" fill="none" stroke="#C2410C" stroke-width="3.4" stroke-linecap="round"></path>
-                <path d="M100 126 H196" fill="none" stroke="#C2410C" stroke-width="1.4" stroke-dasharray="4 5" opacity="0.55"></path>
-                <circle cx="132" cy="126" r="4.5" fill="#FFFDF9" stroke="#C2410C" stroke-width="2.6"></circle>
-                <circle cx="90" cy="126" r="4.5" fill="#C2410C"></circle>
-                <circle cx="174" cy="126" r="4.5" fill="#C2410C"></circle>
-                <circle cx="196" cy="64" r="4.5" fill="#C2410C"></circle>
-                <text x="150" y="42" text-anchor="middle" font-family="Bricolage Grotesque, Segoe UI, sans-serif" font-size="12.5" font-weight="650" fill="#85705F">y = x&#178; &#8722; 4</text>
+                <path class="vh-art-axis" d="M24 126 H286 M132 176 V14" fill="none" stroke="#5C4738" stroke-width="2" stroke-linecap="round"></path>
+                <path class="vh-art-axis" d="M132 14 l-5 9 M132 14 l5 9 M286 126 l-9 -5 M286 126 l-9 5" fill="none" stroke="#5C4738" stroke-width="2" stroke-linecap="round"></path>
+                <path class="vh-art-curve" d="M22 32 Q150 286 278 32" fill="none" stroke="#C2410C" stroke-width="3.4" stroke-linecap="round"></path>
+                <path class="vh-art-dash" d="M100 126 H196" fill="none" stroke="#C2410C" stroke-width="1.4" stroke-dasharray="4 5" opacity="0.55"></path>
+                <circle class="vh-art-dot vh-art-origin" cx="132" cy="126" r="4.5" fill="#FFFDF9" stroke="#C2410C" stroke-width="2.6"></circle>
+                <circle class="vh-art-dot" cx="90" cy="126" r="4.5" fill="#C2410C"></circle>
+                <circle class="vh-art-dot" cx="174" cy="126" r="4.5" fill="#C2410C"></circle>
+                <circle class="vh-art-dot" cx="196" cy="64" r="4.5" fill="#C2410C"></circle>
+                <text class="vh-art-label" x="150" y="42" text-anchor="middle" font-family="Bricolage Grotesque, Segoe UI, sans-serif" font-size="12.5" font-weight="650" fill="#85705F">y = x&#178; &#8722; 4</text>
               </svg>
             </div>
             <div>
@@ -477,16 +478,16 @@
           <a class="vh-tile" href="physics.html">
             <div class="vh-tile-art">
               <svg viewBox="0 0 200 110" role="img" aria-label="A projectile following a curved path above the ground">
-                <path d="M12 92 H188" stroke="#D9C3AE" stroke-width="2" stroke-linecap="round"></path>
-                <path d="M16 92 Q100 -22 184 92" fill="none" stroke="#C2410C" stroke-width="3" stroke-dasharray="1 8" stroke-linecap="round"></path>
-                <path d="M16 92 Q100 -22 184 92" fill="none" stroke="#C2410C" stroke-width="2" opacity="0.35"></path>
-                <circle cx="16" cy="92" r="5" fill="#C2410C"></circle>
-                <circle cx="66" cy="34" r="4" fill="#E9A178"></circle>
-                <circle cx="100" cy="20" r="4" fill="#E9A178"></circle>
-                <circle cx="134" cy="34" r="4" fill="#E9A178"></circle>
-                <circle cx="184" cy="92" r="5" fill="#2A1B12"></circle>
-                <path d="M42 92 Q64 70 86 78" fill="none" stroke="#85705F" stroke-width="1.6" stroke-linecap="round"></path>
-                <text x="100" y="105" text-anchor="middle" font-family="Bricolage Grotesque, Segoe UI, sans-serif" font-size="11" font-weight="650" fill="#85705F">range depends on angle</text>
+                <path class="vh-art-ground" d="M12 92 H188" stroke="#D9C3AE" stroke-width="2" stroke-linecap="round"></path>
+                <path class="vh-art-trail" d="M16 92 Q100 -22 184 92" fill="none" stroke="#C2410C" stroke-width="3" stroke-dasharray="1 8" stroke-linecap="round"></path>
+                <path class="vh-art-trail-soft" d="M16 92 Q100 -22 184 92" fill="none" stroke="#C2410C" stroke-width="2" opacity="0.35"></path>
+                <circle class="vh-art-dot" cx="16" cy="92" r="5" fill="#C2410C"></circle>
+                <circle class="vh-art-mote" cx="66" cy="34" r="4" fill="#E9A178"></circle>
+                <circle class="vh-art-mote" cx="100" cy="20" r="4" fill="#E9A178"></circle>
+                <circle class="vh-art-mote" cx="134" cy="34" r="4" fill="#E9A178"></circle>
+                <circle class="vh-art-dot vh-art-enddot" cx="184" cy="92" r="5" fill="#2A1B12"></circle>
+                <path class="vh-art-angle" d="M42 92 Q64 70 86 78" fill="none" stroke="#85705F" stroke-width="1.6" stroke-linecap="round"></path>
+                <text class="vh-art-label" x="100" y="105" text-anchor="middle" font-family="Bricolage Grotesque, Segoe UI, sans-serif" font-size="11" font-weight="650" fill="#85705F">range depends on angle</text>
               </svg>
             </div>
             <div>
@@ -498,18 +499,20 @@
           <a class="vh-tile" href="chemistry.html">
             <div class="vh-tile-art">
               <svg viewBox="0 0 200 110" role="img" aria-label="A balanced scale with equal numbers of particles on each side">
-                <path d="M100 24 V86 M76 90 H124" fill="none" stroke="#2A1B12" stroke-width="3" stroke-linecap="round"></path>
-                <path d="M100 24 L40 38 M100 24 L160 38" fill="none" stroke="#2A1B12" stroke-width="3" stroke-linecap="round"></path>
-                <path d="M40 38 V64 M160 38 V64" fill="none" stroke="#B9A390" stroke-width="1.6"></path>
-                <path d="M22 64 H58 Q40 86 22 64 Z" fill="#FCE3D2" stroke="#C2410C" stroke-width="1.8" stroke-linejoin="round"></path>
-                <path d="M142 64 H178 Q160 86 142 64 Z" fill="#FCE3D2" stroke="#C2410C" stroke-width="1.8" stroke-linejoin="round"></path>
-                <circle cx="32" cy="69" r="3.4" fill="#C2410C"></circle>
-                <circle cx="40" cy="73" r="3.4" fill="#C2410C"></circle>
-                <circle cx="48" cy="69" r="3.4" fill="#C2410C"></circle>
-                <circle cx="152" cy="69" r="3.4" fill="#C2410C"></circle>
-                <circle cx="160" cy="73" r="3.4" fill="#C2410C"></circle>
-                <circle cx="168" cy="69" r="3.4" fill="#C2410C"></circle>
-                <circle cx="100" cy="24" r="5" fill="#2A1B12"></circle>
+                <path class="vh-art-stand" d="M100 24 V86 M76 90 H124" fill="none" stroke="#2A1B12" stroke-width="3" stroke-linecap="round"></path>
+                <g class="vh-art-swing">
+                  <path class="vh-art-beam" d="M100 24 L40 38 M100 24 L160 38" fill="none" stroke="#2A1B12" stroke-width="3" stroke-linecap="round"></path>
+                  <path class="vh-art-strings" d="M40 38 V64 M160 38 V64" fill="none" stroke="#B9A390" stroke-width="1.6"></path>
+                  <path class="vh-art-pan" d="M22 64 H58 Q40 86 22 64 Z" fill="#FCE3D2" stroke="#C2410C" stroke-width="1.8" stroke-linejoin="round"></path>
+                  <path class="vh-art-pan" d="M142 64 H178 Q160 86 142 64 Z" fill="#FCE3D2" stroke="#C2410C" stroke-width="1.8" stroke-linejoin="round"></path>
+                  <circle class="vh-art-particle" cx="32" cy="69" r="3.4" fill="#C2410C"></circle>
+                  <circle class="vh-art-particle" cx="40" cy="73" r="3.4" fill="#C2410C"></circle>
+                  <circle class="vh-art-particle" cx="48" cy="69" r="3.4" fill="#C2410C"></circle>
+                  <circle class="vh-art-particle" cx="152" cy="69" r="3.4" fill="#C2410C"></circle>
+                  <circle class="vh-art-particle" cx="160" cy="73" r="3.4" fill="#C2410C"></circle>
+                  <circle class="vh-art-particle" cx="168" cy="69" r="3.4" fill="#C2410C"></circle>
+                </g>
+                <circle class="vh-art-pivot" cx="100" cy="24" r="5" fill="#2A1B12"></circle>
               </svg>
             </div>
             <div>
@@ -1575,7 +1578,8 @@
     </div>
   </div>
 
-  <script src="vee-home.js?v=1" defer></script>
+  <script src="vee-home.js?v=2" defer></script>
+  <script src="site-motion.js" defer></script>
   <script src="script.js?v=40" defer></script>
   <script src="session-panels.js?v=3" defer></script>
   <script src="course-editor-ux.js?v=1" defer></script>

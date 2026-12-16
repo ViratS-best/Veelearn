@@ -482,22 +482,6 @@
     return spans;
   }
 
-  let lastPointAt = 0;
-  let lastPointed = null;
-
-  /** Keep Vee beside the sentence it is currently writing, not the whole block. */
-  function pointAtSentence(spans, box) {
-    if (!state.visualReady || !window.Mascot) return;
-    const target = (spans && spans.length ? spans[spans.length - 1] : box) || null;
-    if (!target) return;
-    if (!target || target === lastPointed) return;
-    if (Date.now() - lastPointAt < 600) return;
-    lastPointAt = Date.now();
-    lastPointed = target;
-    Mascot.mood('talking');
-    Promise.resolve(Mascot.pointAt(target)).catch(() => {});
-  }
-
   /**
    * Once the lesson is on screen, underline the parts worth remembering.
    * MathJax rewrites the paragraph, so the anchor is the block and the phrase is
@@ -533,7 +517,6 @@
       setTimeout(() => {
         if (!box.getClientRects().length) return;
         ink(() => Annotate.underline({ anchor: box, text: phrase, ms: 420 }));
-        if (i === 0 && window.Mascot) Promise.resolve(Mascot.pointAt(box)).catch(() => {});
       }, 260 + i * 340);
     });
   }
@@ -557,7 +540,6 @@
     // Nothing is on the card until the first heading arrives, so say what is
     // happening rather than leaving an empty box with a cursor in it.
     if (status) status.hidden = false;
-    lastPointed = null;
 
     let text = '';
     let typesetAt = 0;
@@ -601,8 +583,8 @@
               // they would appear as "##". They become real headings at the end.
               const live = stripFencesForStream(cleanLesson(text, { requireHeading: true })).replace(/^#{1,4}\s+/gm, '');
               if (live && status) status.hidden = true;
+              paintSentences(box, live);
               if (live && state.visualReady && window.Mascot) Mascot.mood('talking');
-              pointAtSentence(paintSentences(box, live), box);
             }
             if (Date.now() - typesetAt > 700) {
               typesetAt = Date.now();
@@ -610,7 +592,7 @@
             }
           } else if (event === 'done' && data.text) {
             text = data.text;
-            pointAtSentence(paintSentences(box, cleanLesson(text)), box);
+            paintSentences(box, cleanLesson(text));
           }
         }
       }
@@ -663,8 +645,14 @@
     typesetContent();
     if (!box.getClientRects().length) return text;
     if (state.visualReady && window.Mascot) {
-      const first = box.querySelector('.vee-example, .vee-fig, .vee-check, .sx-lesson-h');
-      if (first) setTimeout(() => ink(() => Mascot.pointAt(first)), 500);
+      // Point once, at the picture first: a diagram is the clearest thing to
+      // look at, then the first worked example. Never chase streaming text.
+      const first =
+        box.querySelector('.vee-fig') ||
+        box.querySelector('.vee-example') ||
+        box.querySelector('.vee-check') ||
+        box.querySelector('.sx-lesson-h');
+      if (first) setTimeout(() => ink(() => Mascot.pointAt(first)), 600);
       if (!state.lessonGreeted) {
         state.lessonGreeted = true;
         setTimeout(() => {
@@ -699,7 +687,6 @@
     }
     if (state.visualReady && window.Mascot) {
       Mascot.mood('talking');
-      Promise.resolve(Mascot.pointAt('#sx-intro-text')).catch(() => {});
     }
 
     const teachBtn = el('sx-intro-teach');
@@ -2357,15 +2344,8 @@
       });
     }
     el('sx-hint-btn').addEventListener('click', askHint);
-    let lastLessonTarget;
-    el('sx-intro-text').addEventListener('pointerover', (event) => {
-      if (event.pointerType === 'touch') return;
-      const target = event.target.closest('p, li, td, pre, .sx-lesson-h, .vee-fig, .vee-example, .vee-check-q, .vee-check-opt');
-      if (target && target !== lastLessonTarget) {
-        lastLessonTarget = target;
-        ink(() => Mascot.pointAt(target));
-      }
-    });
+    // Hovering the prose no longer moves Vee: her eyes already follow the pointer,
+    // and jumping to every paragraph made the pointing look random.
     el('sx-sketch-btn').addEventListener('click', drawBoard);
     el('sx-coach').querySelectorAll('[data-step]').forEach((button) => {
       button.addEventListener('click', () => showCoach(button.dataset.step));

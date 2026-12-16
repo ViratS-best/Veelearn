@@ -66,7 +66,7 @@ function lessonPrompt({
         `Write these sections, with these exact headings, and nothing before the first one:`,
         '',
         '## What this is',
-        'Three to five short paragraphs that teach the idea: what it is, why it works, when to reach for it, and how it connects to what the learner already knows. Use $...$ for math. Put one or two diagram code blocks where a picture makes the idea click.',
+        'Three to five short paragraphs that teach the idea: what it is, why it works, when to reach for it, and how it connects to what the learner already knows. Use $...$ for math. Include at least one diagram code block (one to three in total), placed where the picture makes the idea click.',
         '',
         '## The method',
         'A numbered attack plan (4 to 7 steps) that works for ANY question of this type: what to look at first, what to write down, what to do next, how to check the answer. This is the part the learner will follow on their own, so make every step an action, not a description.',
@@ -303,7 +303,12 @@ function createUnitPack({ query, log, chatStream, clean } = {}) {
     } = {}) {
         const cached = fresh ? null : await loadRow(skillId, learnerLevel);
         if (cached && cached.lesson_md && String(cached.lesson_md).trim().length >= 120) {
-            const text = String(cached.lesson_md);
+            const stored = String(cached.lesson_md);
+            // Older cached lessons may have no diagram (or a broken one): repair on
+            // read so every lesson the learner opens has a picture to look at.
+            const fixed = skill.ensureLessonDiagram(stored);
+            if (fixed.changed) await saveRow(skillId, learnerLevel, { lessonMd: fixed.text });
+            const text = fixed.text;
             if (typeof onDelta === 'function') onDelta(text);
             return { ok: true, text, cached: true, fallback: false };
         }
@@ -373,6 +378,8 @@ function createUnitPack({ query, log, chatStream, clean } = {}) {
                 text = cleanLesson(String(raw || '').trim(), { requireHeading: true });
             }
             if (!text) return '';
+            const fixed = skill.ensureLessonDiagram(text);
+            text = fixed.text;
             await saveRow(skillId, learnerLevel, { lessonMd: text });
             return text;
         })();
