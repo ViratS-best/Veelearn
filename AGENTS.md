@@ -6,7 +6,7 @@
 
 ### ✅ REAL AI SESSION RUN: LIVE END-TO-END CHECK, THREE FIXES, PUSHED
 
-**Status**: SHIPPED 2026-12-16 — master `27938e2`, gh-pages `8be3a5a`, Render redeployed, `docs/` byte-identical. Tests: `test-ai-session.js` 288, `test-session-core.js` 73, `test-visual-teaching.js` 122, `test-bank-provenance.js` 139.
+**Status**: SHIPPED 2026-12-16 — master `dc6d5fb`, gh-pages `acd1c75`, Render redeployed, `docs/` byte-identical. Tests: `test-ai-session.js` 290, `test-session-core.js` 73, `test-visual-teaching.js` 122, `test-bank-provenance.js` 139.
 
 **What ran**: A real session on the live site (`veelearn.org/session.html?track=algebra1`) against the live API (`api.veelearn.org`) with a throwaway account (sessions 143 and 144, both ended). Headless Chrome drove the page.
 
@@ -18,11 +18,13 @@
 **Bugs the run found and fixes**:
 
 - Ask Vee while reading the lesson saw the prefetched practice card (`current_question_id`) as "the card on screen" and talked about choices the learner could not see. `askVee` now sends `scope: 'lesson' | 'card'`, `session-routes.js` passes it, and `session-engine.js` skips the card block and uses lesson-specific ask rules when `scope === 'lesson'`. Card asks are unchanged.
-- `*Check:*` from the model showed as raw asterisks. `vee-lesson.js` `renderInline` now renders single-asterisk emphasis as `<em>` (bold still runs first).
+- `*Check:*` from the model showed as raw asterisks. `vee-lesson.js` `renderInline` now renders `*italic*` and `**bold**`. The audit caught the first regex rewriting `5*3*2` and `$5*3*2$`; the shipped scanner copies `$...$` and backtick spans whole and leaves stars next to word characters literal. Executable formatter tests live in `test-ai-session.js`.
 - The End session button still painted on the summary because `.sx-ghost` display beat `[hidden]`. Added `.sx-rail-actions [hidden] { display: none !important; }`.
-- Cache versions: `session.css?v=21`, `vee-lesson.js?v=2`, `session-app.js?v=29`. New tests cover the lesson/card scope and italic rendering.
+- Cache versions: `session.css?v=21`, `vee-lesson.js?v=3`, `session-app.js?v=29`. New tests cover the lesson/card scope and the inline formatter.
 
 **Run 2 verified**: Ask Vee said "Yes, a number line makes this one easy to see..." with no card/choices/options wording, `<em>Check:</em>` rendered with zero raw stars, the re-teach worked, the End button was absent from the summary, zero errors.
+
+**Card asks after the scope change**: resumed session 144 and clicked `Teach me this step` (`scope: card`, `askMode: step`) plus a typed card question (`scope: card`). Both `/teach` calls returned 200 in about 3.4-3.9s, answered from the card and its choices, and logged zero console or network errors. Session 144 was ended again. Master `dc6d5fb`, gh-pages `acd1c75`, `docs/` byte-identical.
 
 ---
 
