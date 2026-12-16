@@ -1366,3 +1366,799 @@
   .sx-mascot-dock.is-dancing::after { animation: none; }
   .sx-mascot-dock.is-dancing::after { content: none; }
 }
+
+/* ========================================================================
+   Warm study desk: Vee's lesson room
+   Self-hosted type, paper-and-ink palette, lesson UI, Vee's pointer ink and
+   speech bubble. This layer is the final say on the session page.
+   ======================================================================== */
+@font-face {
+  font-family: 'Bricolage Grotesque';
+  src: url('assets/fonts/bricolage-grotesque-latin-ext.woff2') format('woff2');
+  font-weight: 200 800;
+  font-style: normal;
+  font-display: swap;
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+@font-face {
+  font-family: 'Bricolage Grotesque';
+  src: url('assets/fonts/bricolage-grotesque-latin.woff2') format('woff2');
+  font-weight: 200 800;
+  font-style: normal;
+  font-display: swap;
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: 'Atkinson Hyperlegible';
+  src: url('assets/fonts/atkinson-hyperlegible-400-latin-ext.woff2') format('woff2');
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+@font-face {
+  font-family: 'Atkinson Hyperlegible';
+  src: url('assets/fonts/atkinson-hyperlegible-400-latin.woff2') format('woff2');
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: 'Atkinson Hyperlegible';
+  src: url('assets/fonts/atkinson-hyperlegible-700-latin-ext.woff2') format('woff2');
+  font-weight: 700;
+  font-style: normal;
+  font-display: swap;
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+@font-face {
+  font-family: 'Atkinson Hyperlegible';
+  src: url('assets/fonts/atkinson-hyperlegible-700-latin.woff2') format('woff2');
+  font-weight: 700;
+  font-style: normal;
+  font-display: swap;
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: 'JetBrains Mono';
+  src: url('assets/fonts/jetbrains-mono-latin-ext.woff2') format('woff2');
+  font-weight: 400 800;
+  font-style: normal;
+  font-display: swap;
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+@font-face {
+  font-family: 'JetBrains Mono';
+  src: url('assets/fonts/jetbrains-mono-latin.woff2') format('woff2');
+  font-weight: 400 800;
+  font-style: normal;
+  font-display: swap;
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+:root {
+  --sx-bg: #FBF4EA;
+  --sx-card: #FFFDF9;
+  --sx-ink: #2A1B12;
+  --sx-body: #5C4738;
+  --sx-muted: #85705F;
+  --sx-border: #EADACA;
+  --sx-accent: #C2410C;
+  --sx-accent-soft: #FCE3D2;
+  --sx-accent-ink: #9A3412;
+  --sx-good: #177A54;
+  --sx-good-soft: #E7F3EC;
+  --sx-bad: #B42318;
+  --sx-bad-soft: #FBE9E6;
+  --sx-shadow: 0 1px 2px rgba(42, 27, 18, 0.04), 0 12px 32px -16px rgba(42, 27, 18, 0.18);
+  --sx-radius: 22px;
+  --sx-font-display: 'Bricolage Grotesque', 'Segoe UI', system-ui, sans-serif;
+  --sx-font-body: 'Atkinson Hyperlegible', 'Segoe UI', system-ui, sans-serif;
+  --sx-font-mono: 'JetBrains Mono', ui-monospace, 'Cascadia Mono', Consolas, monospace;
+}
+
+.sx-body {
+  font-family: var(--sx-font-body);
+  font-size: 16px;
+  line-height: 1.6;
+  background:
+    radial-gradient(900px 380px at 88% -8%, #FDE9D6 0%, rgba(253, 233, 214, 0) 65%),
+    var(--sx-bg);
+  background-attachment: fixed;
+  -webkit-font-smoothing: antialiased;
+}
+
+h1, h2, h3, h4, .sx-skill, .sx-stem, .sx-verdict, .sx-btn, .sx-ghost, .sx-rail-title, .sx-kicker, .sx-teach-status {
+  font-family: var(--sx-font-display);
+}
+
+.sx-app { max-width: 1220px; padding: 22px 24px 64px; }
+.sx-top { border-bottom-color: var(--sx-border); margin-bottom: 26px; padding-top: 4px; }
+.sx-back { font-family: var(--sx-font-display); font-weight: 600; color: var(--sx-body); }
+.sx-back:hover, .sx-back:focus-visible { color: var(--sx-accent); }
+.sx-goal-label { font-family: var(--sx-font-display); font-size: 16px; letter-spacing: -0.01em; }
+.sx-track { color: var(--sx-muted); }
+.sx-timer, .sx-xp { font-family: var(--sx-font-display); font-size: 13.5px; padding: 6px 12px; }
+
+.sx-rail { border-radius: 20px; padding: 20px 16px; top: 18px; }
+.sx-rail-title { text-transform: none; letter-spacing: -0.01em; font-size: 14px; font-weight: 700; color: var(--sx-body); }
+.sx-badge { text-transform: none; letter-spacing: 0; font-family: var(--sx-font-display); font-weight: 600; font-size: 11px; }
+.sx-unit-name, .sx-unit-title { text-transform: none; letter-spacing: 0; font-family: var(--sx-font-display); }
+.sx-focus-item { font-size: 13.5px; line-height: 1.4; border-radius: 11px; }
+
+/* Cards ---------------------------------------------------------------- */
+.sx-card {
+  border-radius: var(--sx-radius);
+  padding: 34px 34px 30px;
+  box-shadow: var(--sx-shadow);
+}
+.sx-card-lesson { padding-top: 30px; }
+.sx-kicker {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  margin: 0 0 12px;
+  padding: 4px 11px 4px 9px;
+  border-radius: 999px;
+  background: var(--sx-accent-soft);
+  color: var(--sx-accent-ink);
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0;
+  text-transform: none;
+}
+.sx-kicker::before {
+  content: '';
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--sx-accent);
+}
+.sx-skill {
+  margin: 0 0 18px;
+  font-size: clamp(28px, 3.4vw, 38px);
+  line-height: 1.08;
+  font-weight: 700;
+  letter-spacing: -0.025em;
+  color: var(--sx-ink);
+}
+.sx-stem {
+  font-size: clamp(21px, 2.4vw, 26px);
+  line-height: 1.34;
+  font-weight: 600;
+  letter-spacing: -0.015em;
+  color: var(--sx-ink);
+}
+
+/* Lesson body ----------------------------------------------------------- */
+.sx-intro {
+  margin: 0 0 22px;
+  font-size: 16.5px;
+  line-height: 1.7;
+  color: var(--sx-body);
+  overflow-wrap: break-word;
+}
+.sx-intro .sx-lesson-h {
+  margin: 36px 0 12px;
+  padding: 0 0 9px;
+  border-bottom: 1px solid var(--sx-border);
+  font-family: var(--sx-font-display);
+  font-size: 22px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  color: var(--sx-ink);
+}
+.sx-intro .sx-lesson-h:first-child { margin-top: 0; }
+.sx-intro .sx-lesson-p { margin: 0 0 14px; }
+.sx-intro strong { color: var(--sx-ink); font-weight: 700; }
+.vee-lesson-h3 {
+  margin: 22px 0 8px;
+  font-family: var(--sx-font-display);
+  font-size: 17px;
+  font-weight: 650;
+  letter-spacing: -0.01em;
+  color: var(--sx-ink);
+}
+.vee-inline-code {
+  font-family: var(--sx-font-mono);
+  font-size: 0.87em;
+  padding: 1.5px 5px;
+  border-radius: 6px;
+  background: #F7E8D8;
+  color: #7A2E0C;
+  white-space: nowrap;
+}
+.sx-intro .sx-lesson-list { gap: 8px; margin: 0 0 16px; padding-left: 24px; }
+.sx-intro .sx-lesson-steps li::marker { color: var(--sx-accent); font-family: var(--sx-font-display); font-weight: 700; }
+.sx-intro .vee-traps {
+  list-style: none;
+  padding: 4px 0 4px 16px;
+  border-left: 3px solid #E7B4A6;
+  margin-left: 2px;
+}
+/* Steps use the round counter, never the browser's decimal marker as well. */
+.vee-steps,
+.sx-intro .sx-lesson-steps.vee-steps,
+.sx-ask-a .vee-steps {
+  list-style: none !important;
+  padding-left: 0 !important;
+  margin-left: 0;
+}
+.vee-steps > li { list-style: none; }
+.vee-steps > li::marker { content: none; }
+.sx-intro .vee-traps li { padding-left: 2px; }
+.sx-intro .sx-lesson-table { margin: 0 0 18px; overflow-x: auto; border-radius: 12px; }
+.sx-intro .sx-table, .sx-ask-a .sx-table {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+  border: 1px solid var(--sx-border);
+  border-radius: 12px;
+  overflow: hidden;
+  font-size: 14.5px;
+  background: var(--sx-card);
+  margin: 0;
+}
+.sx-table th, .sx-table td { border: 0; border-bottom: 1px solid var(--sx-border); padding: 9px 13px; text-align: left; vertical-align: top; }
+.sx-table tr:last-child td { border-bottom: 0; }
+.sx-table th { font-family: var(--sx-font-display); font-weight: 650; font-size: 13.5px; color: var(--sx-ink); background: #FBF0E2; }
+
+/* Worked examples ------------------------------------------------------- */
+.vee-example {
+  margin: 14px 0 18px;
+  padding: 20px 22px 18px;
+  border: 1px solid var(--sx-border);
+  border-left: 4px solid var(--sx-accent);
+  border-radius: 6px 18px 18px 6px;
+  background: #FFF9F1;
+}
+.vee-example-title {
+  margin: 0 0 10px;
+  font-family: var(--sx-font-display);
+  font-size: 17.5px;
+  font-weight: 650;
+  letter-spacing: -0.01em;
+  color: var(--sx-ink);
+}
+.vee-example .sx-lesson-p { margin: 0 0 12px; }
+.vee-steps {
+  list-style: none;
+  counter-reset: vee-step;
+  margin: 6px 0 14px;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.vee-steps > li {
+  counter-increment: vee-step;
+  position: relative;
+  padding-left: 36px;
+  min-height: 26px;
+  line-height: 1.6;
+}
+.vee-steps > li::before {
+  content: counter(vee-step);
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 25px;
+  height: 25px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--sx-accent-soft);
+  color: var(--sx-accent-ink);
+  font-family: var(--sx-font-display);
+  font-size: 12.5px;
+  font-weight: 700;
+}
+.vee-example-answer {
+  margin: 14px 0 0;
+  padding: 11px 14px;
+  border-radius: 12px;
+  background: var(--sx-accent-soft);
+  color: var(--sx-ink);
+  font-weight: 700;
+}
+
+/* Your turn: interactive checks ----------------------------------------- */
+.vee-check {
+  margin: 18px 0 20px;
+  padding: 22px 22px 20px;
+  border: 1.5px solid var(--sx-border);
+  border-radius: 20px;
+  background: var(--sx-card);
+  box-shadow: 0 1px 2px rgba(42, 27, 18, 0.04), 0 14px 30px -22px rgba(42, 27, 18, 0.28);
+  transition: border-color 200ms ease, box-shadow 200ms ease;
+}
+.vee-check.is-solved { border-color: #BFDCCB; box-shadow: 0 1px 2px rgba(23, 122, 84, 0.06), 0 14px 30px -22px rgba(23, 122, 84, 0.3); }
+.vee-check-tag {
+  display: inline-block;
+  margin: 0 0 10px;
+  padding: 4px 11px;
+  border-radius: 999px;
+  background: var(--sx-accent-soft);
+  color: var(--sx-accent-ink);
+  font-family: var(--sx-font-display);
+  font-size: 12.5px;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+}
+.vee-check-q {
+  margin: 0 0 16px;
+  font-size: 18px;
+  line-height: 1.5;
+  font-weight: 700;
+  color: var(--sx-ink);
+}
+.vee-check-opts { display: grid; grid-template-columns: 1fr; gap: 10px; margin-bottom: 14px; }
+.vee-check-opt {
+  display: flex;
+  align-items: center;
+  gap: 13px;
+  width: 100%;
+  padding: 12px 14px;
+  border: 1.5px solid var(--sx-border);
+  border-radius: 14px;
+  background: #FFFEFC;
+  color: var(--sx-ink);
+  font: inherit;
+  font-size: 16px;
+  line-height: 1.45;
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 140ms ease, background 140ms ease, transform 140ms ease, opacity 160ms ease;
+}
+.vee-check-opt:hover:not(:disabled) { border-color: var(--sx-accent); background: #FFF5EB; transform: translateY(-1px); }
+.vee-check-opt:active:not(:disabled) { transform: translateY(0); }
+.vee-check-opt:focus-visible { outline: 2.5px solid var(--sx-accent); outline-offset: 2px; }
+.vee-check-opt:disabled { cursor: default; }
+.vee-check-key {
+  flex: none;
+  width: 29px;
+  height: 29px;
+  display: grid;
+  place-items: center;
+  border-radius: 9px;
+  background: var(--sx-accent-soft);
+  color: var(--sx-accent-ink);
+  font-family: var(--sx-font-display);
+  font-size: 13.5px;
+  font-weight: 700;
+}
+.vee-check-opt.is-right { border-color: var(--sx-good); background: var(--sx-good-soft); }
+.vee-check-opt.is-right .vee-check-key { background: var(--sx-good); color: #fff; }
+.vee-check-opt.is-wrong { border-color: #E3A9A1; background: #FDF1EF; }
+.vee-check-opt.is-wrong .vee-check-key { background: #C9594C; color: #fff; }
+.vee-check-opt.is-wrong .vee-check-text { text-decoration: line-through; text-decoration-color: rgba(180, 35, 24, 0.45); }
+.vee-check-opt.is-muted { opacity: 0.55; }
+.vee-check.is-solved .vee-check-opt:not(.is-right) { opacity: 0.62; }
+.vee-check-feedback { margin: 0 0 4px; font-size: 15px; line-height: 1.55; color: var(--sx-body); }
+.vee-check-feedback:empty { display: none; }
+.vee-check-feedback.is-good { color: #11603F; font-weight: 700; }
+.vee-check-feedback.is-bad { color: var(--sx-bad); font-weight: 600; }
+.vee-check-feedback.is-note { color: var(--sx-muted); font-style: italic; }
+.vee-check-toggle {
+  margin-top: 8px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--sx-accent-ink);
+  font-family: var(--sx-font-display);
+  font-size: 14px;
+  font-weight: 650;
+  text-decoration: underline;
+  text-decoration-thickness: 1.5px;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+.vee-check-toggle:hover { color: var(--sx-accent); }
+.vee-check-toggle:focus-visible { outline: 2.5px solid var(--sx-accent); outline-offset: 3px; border-radius: 4px; }
+.vee-check-solution {
+  margin-top: 14px;
+  padding: 16px 18px 14px;
+  border-radius: 14px;
+  border: 1px solid var(--sx-border);
+  background: #FCF5EB;
+}
+.vee-check-solution[hidden] { display: none; }
+.vee-check-solution .vee-steps { margin: 0 0 4px; gap: 9px; }
+.vee-check-solution-line { margin: 0 0 8px; font-size: 15px; line-height: 1.6; }
+.vee-check-solution .vee-steps { margin-bottom: 12px; }
+.vee-check-solution > :last-child { margin-bottom: 0; }
+
+/* Diagrams from VeeDiagram: .vee-fig, .vee-fig-* styled in vee-diagram.js */
+.sx-intro .vee-fig, .sx-ask-a .vee-fig { margin: 18px 0; }
+
+/* Code blocks ----------------------------------------------------------- */
+.vee-code {
+  position: relative;
+  margin: 14px 0 18px;
+  border-radius: 14px;
+  background: #2A1B12;
+  color: #F8EBDD;
+  overflow: hidden;
+  border: 1px solid #3B281C;
+}
+.vee-code-lang {
+  display: block;
+  padding: 7px 14px 0;
+  font-family: var(--sx-font-mono);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  color: #D8B79C;
+  background: #24160F;
+}
+.vee-code-pre {
+  margin: 0;
+  padding: 12px 16px 14px;
+  font-family: var(--sx-font-mono);
+  font-size: 13px;
+  line-height: 1.62;
+  color: #FBEFE2;
+  overflow-x: auto;
+  tab-size: 2;
+}
+
+/* Ask Vee: inside the lesson and on the card ---------------------------- */
+.sx-ask-label {
+  display: block;
+  margin-bottom: 8px;
+  font-family: var(--sx-font-display);
+  font-size: 15px;
+  font-weight: 650;
+  letter-spacing: -0.005em;
+  text-transform: none;
+  color: var(--sx-ink);
+}
+.sx-ask-row { display: flex; align-items: center; gap: 9px; }
+.vee-mini-avatar {
+  flex: none;
+  width: 38px;
+  height: 38px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--sx-accent-soft);
+  overflow: hidden;
+}
+.vee-mini-avatar svg { display: block; width: 32px; height: 32px; }
+.sx-ask-input {
+  flex: 1;
+  min-width: 0;
+  padding: 11px 16px;
+  border-radius: 999px;
+  border: 1.5px solid var(--sx-border);
+  background: var(--sx-card);
+  color: var(--sx-ink);
+  font: inherit;
+  font-size: 15px;
+  transition: border-color 140ms ease, box-shadow 140ms ease;
+}
+.sx-ask-input::placeholder { color: #A08C7B; }
+.sx-ask-input:focus {
+  outline: none;
+  border-color: var(--sx-accent);
+  box-shadow: 0 0 0 4px rgba(194, 65, 12, 0.13);
+}
+.sx-ask-quick { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.sx-ask-quick button {
+  padding: 6px 12px;
+  border: 1px solid var(--sx-border);
+  border-radius: 999px;
+  background: var(--sx-card);
+  color: var(--sx-body);
+  font: inherit;
+  font-family: var(--sx-font-display);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: border-color 140ms ease, color 140ms ease, background 140ms ease;
+}
+.sx-ask-quick button:hover { border-color: var(--sx-accent); color: var(--sx-accent-ink); background: #FFF6EE; }
+.sx-ask-quick button:focus-visible { outline: 2.5px solid var(--sx-accent); outline-offset: 2px; }
+.sx-ask-lesson {
+  margin: 30px 0 22px;
+  padding: 18px 18px 16px;
+  border: 1px solid var(--sx-border);
+  border-radius: 20px;
+  background: #FFF8EF;
+  position: relative;
+  z-index: 4;
+}
+.sx-ask-lesson .sx-ask-log { max-height: 46vh; }
+.sx-ask-log {
+  margin-top: 14px;
+  padding: 2px 4px 2px 0;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.sx-ask-log[hidden] { display: none; }
+.sx-ask-entry {
+  border-left: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.sx-ask-entry + .sx-ask-entry { margin-top: 0; padding-top: 14px; border-top: 1px dashed var(--sx-border); }
+.sx-ask-q {
+  margin: 0;
+  align-self: flex-end;
+  max-width: 88%;
+  padding: 8px 14px;
+  border-radius: 16px 16px 4px 16px;
+  background: var(--sx-accent-soft);
+  color: var(--sx-ink);
+  font-size: 14.5px;
+  font-weight: 600;
+  line-height: 1.4;
+}
+.sx-ask-a {
+  margin: 0;
+  padding: 13px 15px;
+  border: 1px solid var(--sx-border);
+  border-radius: 4px 16px 16px 16px;
+  background: var(--sx-card);
+  font-size: 15px;
+  line-height: 1.62;
+  color: var(--sx-body);
+  overflow-wrap: anywhere;
+}
+.sx-ask-a .sx-lesson-p, .sx-ask-a .sx-lesson-h { margin: 0 0 10px; }
+.sx-ask-a .sx-lesson-h { font-family: var(--sx-font-display); font-size: 16px; font-weight: 650; letter-spacing: -0.01em; color: var(--sx-ink); }
+.sx-ask-a .sx-lesson-list { margin: 0 0 10px; padding-left: 22px; display: flex; flex-direction: column; gap: 6px; }
+.sx-ask-a > :last-child { margin-bottom: 0; }
+.sx-ask-a .vee-example { margin: 10px 0 12px; padding: 14px 16px; }
+.sx-ask-a .vee-check { padding: 16px; margin: 12px 0 14px; }
+.sx-ask-a.is-streaming { white-space: pre-wrap; }
+.sx-ask-a.is-streaming::after {
+  content: '';
+  display: inline-block;
+  width: 8px;
+  height: 1em;
+  margin-left: 3px;
+  vertical-align: -0.15em;
+  border-radius: 2px;
+  background: var(--sx-accent);
+  opacity: 0.7;
+  animation: sxCaret 900ms steps(2, start) infinite;
+}
+
+/* Question card controls ------------------------------------------------ */
+.sx-options { gap: 11px; }
+.sx-option {
+  border-radius: 16px;
+  border-width: 1.5px;
+  background: #FFFEFC;
+  font-size: 16.5px;
+  padding: 14px 16px;
+}
+.sx-option:hover:not(:disabled) { background: #FFF5EB; transform: translateY(-1px); }
+.sx-option:focus-visible { outline: 2.5px solid var(--sx-accent); outline-offset: 2px; }
+.sx-option-key { border-radius: 10px; font-family: var(--sx-font-display); }
+.sx-btn.sx-primary {
+  border-radius: 999px;
+  padding: 12px 22px;
+  font-size: 15px;
+  font-weight: 650;
+  letter-spacing: -0.005em;
+  box-shadow: 0 8px 18px -10px rgba(194, 65, 12, 0.65);
+}
+.sx-btn.sx-primary:hover { background: #A9370A; }
+.sx-btn:focus-visible, .sx-ghost:focus-visible { outline: 2.5px solid var(--sx-accent); outline-offset: 2px; }
+.sx-ghost {
+  border-radius: 999px;
+  border: 1.5px solid var(--sx-border);
+  padding: 10px 16px;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--sx-body);
+  background: var(--sx-card);
+  white-space: nowrap;
+}
+.sx-ghost:hover { border-color: var(--sx-accent); color: var(--sx-accent-ink); background: #FFF6EE; }
+.sx-verdict { font-size: 19px; letter-spacing: -0.015em; }
+.sx-hintbox { border-radius: 14px; font-size: 15px; line-height: 1.55; }
+
+/* Vee: name tag, flip, walk, talk, wave, pointer ink, bubble ------------ */
+.sx-mascot-svg { display: block; width: 100%; height: 100%; transform-origin: 50% 62%; transition: transform 200ms ease; }
+.sx-mascot-dock.is-flipped .sx-mascot-svg { transform: scaleX(-1); }
+.sx-mascot-dock.is-dancing::after { content: none !important; }
+.sx-mascot-dock { border-radius: 28px; }
+.sx-mascot-dock:hover .vee-name-tag { background: var(--sx-accent); color: #fff; }
+
+.vee-name-tag {
+  position: absolute;
+  bottom: -3px;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 2px 9px 3px;
+  border-radius: 999px;
+  background: #2A1B12;
+  color: #FFF3E4;
+  border: 2px solid var(--sx-card);
+  font-family: var(--sx-font-display);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  line-height: 1.2;
+  pointer-events: none;
+  transition: background 160ms ease, color 160ms ease;
+}
+
+.sx-mascot-dock.is-walking .sx-mascot-bob {
+  animation: veeWalk 440ms cubic-bezier(0.3, 0.7, 0.3, 1) both;
+  transform-origin: 50% 92%;
+}
+@keyframes veeWalk {
+  0% { transform: translateY(0) rotate(0deg); }
+  30% { transform: translateY(-8px) rotate(-3.5deg); }
+  65% { transform: translateY(-2px) rotate(3deg); }
+  100% { transform: translateY(0) rotate(0deg); }
+}
+
+.sx-mascot-dock.is-waving #m-arm-l { animation: veeWave 420ms ease-in-out 3 alternate; }
+@keyframes veeWave {
+  from { transform: rotate(14deg); }
+  to { transform: rotate(82deg); }
+}
+
+.sx-mascot-dock.is-drooping .sx-mascot-bob {
+  animation: veeDroop 680ms cubic-bezier(0.3, 0.7, 0.3, 1) both;
+  transform-origin: 50% 95%;
+}
+@keyframes veeDroop {
+  0%, 100% { transform: translateY(0) scaleY(1); }
+  38% { transform: translateY(6px) scaleY(0.93); }
+  70% { transform: translateY(2px) scaleY(0.97); }
+}
+
+.sx-mascot-dock.is-talking #m-mouth,
+.sx-mascot-dock[data-vee-mood="talking"] #m-mouth {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: veeTalk 300ms ease-in-out infinite alternate;
+}
+@keyframes veeTalk {
+  from { transform: scaleY(0.55); }
+  to { transform: scaleY(1.14); }
+}
+/* Vee's pointer ink: a drawn stroke from her hand to the words + a ring */
+.vee-pointer {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  pointer-events: none;
+  z-index: 2;
+}
+.vee-pointer-line {
+  fill: none;
+  stroke: var(--sx-accent);
+  stroke-width: 2.4;
+  stroke-linecap: round;
+  opacity: 0;
+  transition: opacity 260ms ease;
+}
+.vee-pointer-ring {
+  fill: none;
+  stroke: var(--sx-accent);
+  stroke-width: 2.2;
+  opacity: 0;
+  transform-box: fill-box;
+  transform-origin: center;
+  transition: opacity 260ms ease, transform 300ms cubic-bezier(0.2, 0.8, 0.3, 1.15);
+}
+.vee-pointer.is-in .vee-pointer-line { opacity: 0.88; }
+.vee-pointer.is-in .vee-pointer-ring {
+  opacity: 0.9;
+  transform: scale(1);
+  animation: veeRing 1.9s ease-out 360ms both;
+}
+.vee-pointer.is-out { opacity: 0; }
+.vee-pointer.is-out .vee-pointer-line,
+.vee-pointer.is-out .vee-pointer-ring { opacity: 0; transition: opacity 360ms ease; }
+@keyframes veeRing {
+  0% { transform: scale(0.45); opacity: 0; }
+  22% { transform: scale(1.05); opacity: 0.95; }
+  100% { transform: scale(1); opacity: 0.6; }
+}
+
+.sx-mascot-bubble {
+  /* width: max-content keeps the box the same width whatever `left` is set to;
+     shrink-to-fit pinned to the right edge made every line wrap to five words. */
+  width: max-content;
+  max-width: 262px;
+  padding: 10px 13px 11px;
+  border-radius: 16px;
+  border: 1.5px solid #E2CDB8;
+  background: var(--sx-card);
+  box-shadow: 0 2px 4px rgba(42, 27, 18, 0.06), 0 16px 34px -14px rgba(42, 27, 18, 0.32);
+  font-family: var(--sx-font-body);
+  font-size: 14.5px;
+  line-height: 1.45;
+  color: var(--sx-ink);
+  z-index: 4;
+  pointer-events: none;
+  transition: opacity 170ms ease, transform 170ms ease;
+  transform: translateY(7px) scale(0.97);
+  transform-origin: 20% 100%;
+}
+.sx-mascot-bubble.is-in { opacity: 1; transform: translateY(0) scale(1); }
+.sx-mascot-bubble[hidden] { display: none; }
+.sx-mascot-bubble::after {
+  content: '';
+  position: absolute;
+  bottom: -7.5px;
+  left: var(--vee-bubble-tail, 28px);
+  width: 12px;
+  height: 12px;
+  background: var(--sx-card);
+  border-right: 1.5px solid #E2CDB8;
+  border-bottom: 1.5px solid #E2CDB8;
+  transform: rotate(45deg);
+}
+.sx-mascot-bubble[data-side="bottom"]::after {
+  bottom: auto;
+  top: -7.5px;
+  transform: rotate(-135deg);
+}
+.vee-bubble-name {
+  display: inline-block;
+  margin: 0 0 5px;
+  padding: 2.5px 8px 3px;
+  border-radius: 999px;
+  background: var(--sx-accent);
+  color: #FFF8F0;
+  font-family: var(--sx-font-display);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  line-height: 1.25;
+}
+.vee-bubble-text { display: block; overflow-wrap: anywhere; }
+
+@media (min-width: 900px) {
+  /* Keep a real gutter on the right for Vee: she stands beside the lesson
+     instead of on top of the last words of a line. */
+  .sx-card { padding-inline-end: calc(var(--sx-vee-size) + 40px); }
+}
+
+@media (max-width: 899px) {
+  .sx-card { padding: 22px 18px 22px; }
+  .sx-card-lesson { padding-top: 20px; }
+  .sx-skill { font-size: 27px; margin-bottom: 14px; }
+  .sx-intro { font-size: 16px; }
+  .sx-intro .sx-lesson-h { font-size: 20px; margin-top: 28px; }
+  .vee-example { padding: 16px 15px 14px; }
+  .vee-check { padding: 17px 14px 15px; border-radius: 18px; }
+  .vee-check-q { font-size: 16.5px; }
+  .vee-check-opt { font-size: 15.5px; padding: 11px 12px; gap: 10px; }
+  .sx-ask-lesson { padding: 14px 12px 12px; margin-top: 24px; }
+  .sx-ask-row { flex-wrap: wrap; }
+  .sx-ask-row .vee-mini-avatar { width: 34px; height: 34px; }
+  .sx-ask-row .sx-ask-input { flex: 1 1 160px; }
+  .sx-mascot-bubble { max-width: 220px; font-size: 13.5px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sx-mascot-dock.is-walking .sx-mascot-bob,
+  .sx-mascot-dock.is-waving #m-arm-l,
+  .sx-mascot-dock.is-drooping .sx-mascot-bob,
+  .sx-mascot-dock.is-talking #m-mouth,
+  .sx-mascot-dock[data-vee-mood="talking"] #m-mouth,
+  .vee-pointer.is-in .vee-pointer-ring { animation: none !important; }
+  .vee-pointer.is-in .vee-pointer-ring { transform: none; }
+  .sx-mascot-svg, .vee-check-opt, .sx-ask-input { transition: none !important; }
+  .vee-check-opt:hover:not(:disabled), .sx-option:hover:not(:disabled) { transform: none; }
+}
+
