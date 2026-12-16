@@ -4,6 +4,22 @@
 
 ---
 
+### ✅ SESSION VOICE, RESUME FIX, COURSE MAP, CURSOR EYES, WORKBOOK REDESIGN
+
+**Status**: SHIPPED 2026-12-16 — master `abf6c54`, gh-pages `cb3c4a4`, `docs/` byte-identical to `veelearn-frontend/` (`diff -rq` exit 0). Tests: `test-ai-session.js` 290, `test-session-core.js` 73, `test-visual-teaching.js` 122, `test-bank-provenance.js` 139, `test-vee-agent.js` 139. `node --check` passes on all changed JS; `scripts/check-secrets.mjs` clean. The commit also carries the visual builder and Vee agent work that was already in the working tree (`visual-builder.js`, `visual-jobs.js`, `vee-agent.js`, `vee-tools.js`, `llm-raw.js`, `vee-visual.js`, `test-vee-agent.js`).
+
+**Voice (TTS)**: new `veelearn-backend/tts.js` calls the Hack Club Replicate proxy (`POST {base}/models/minimax/speech-2.8-turbo/predictions`, `Authorization: Bearer HACKCLUBAI_KEY`, `Prefer: wait`) with voice `Wise_Woman`, `emotion: auto`, `audio_format: mp3`, polls `GET {base}/predictions/:id`, and caches results in memory for 45 minutes with in-flight dedupe. Route `POST /api/session/:sessionId/tts` (auth + ownership, max 1800 chars) returns `{ url, cached }` and sits behind `voiceLimiter` (30/min). Errors: `TTS_NOT_CONFIGURED` 503, `TTS_AUTH`, `TTS_RATE_LIMITED` 429, `TTS_FAILED`/`TTS_ERROR` 502, `TTS_TIMEOUT`. Frontend: `veelearnVoice` localStorage preference, top-bar mute toggle, `Mascot.setVoice` so bubbles speak, "Listen to lesson", "Listen to answer" for Ask Vee, sentence chunks ≤950 chars with prefetch, 60 s cooldown on 503/429, toast on failure.
+
+**Session resume and map**: `start(courseId)` reuses the active course session, else reopens the latest course session with open (`pending`/`active`) focus items, else starts a fresh planner that filters out skills marked `done` in the latest completed course session (falls back to the full plan if all are filtered). `resolveTrack` excludes `track = 'course'`. `resume()` on a completed session with no open items keeps the finished summary. `state()` returns a course-scoped map (`{ scope: 'course', courseId, title, percent, done, total, units: [...] }`); `learning-map.js` renders both the new object and legacy arrays. `history()` adds `open_items`/`total_items`; `learner-shell.js` shows Continue and a Paused pill when `openItems > 0`.
+
+**Mascot eyes**: `updatePupils` uses the pointer position once the cursor has moved, so the eyes follow the cursor instead of the lesson target.
+
+**Design**: flat printed-workbook look (no gradients, glows or pills) for the home page (`vee-home.css`, `index.html`, `script.js`), the login/register view (two-panel cover + form leaf, `auth-view` body class), and the session page (appended workbook layer in `session.css`, course map styles, voice/listen styles, responsive fixes). `site-motion.js`/`site-motion.css` landing reveals, tilt and glow removed; `focus-indicators.css` skip link moved off-screen. Cache versions bumped in `index.html`, `session.html`, `blog.html`, `widget-preset-smoke.html`.
+
+**Not verified**: live TTS (no `HACKCLUBAI_KEY` in the local env), resume/reopen against a real database, login/register submit and the dashboard Paused card end to end (no backend running).
+
+---
+
 ### ✅ ON-PAGE SEO PASS: 16 PAGES RETITLED OR EXPANDED, NEW ONLINE STEM COURSES HUB (113 URLS)
 
 **Status**: SHIPPED 2026-12-16 — master `adea745` (SEO commit `b714fe7`, `blog.html` FAQ schema fix `adea745`), gh-pages `0105c6d`, `docs/` byte-identical to `veelearn-frontend/` (`diff -rq` exit 0). `npm run build:site` green (80 posts validated, 113 sitemap URLs, 44 legacy warnings). `.seo-tmp/check-post.mjs` PASS on all 7 edited posts; ad hoc SEO validator `14 pages checked, 0 failed`. `blog.html` was outside that 14-page validator; its pre-existing FAQPage JSON-LD was replaced with the exact visible six Q&As (`.seo-tmp/check-faq.mjs` PASS). Live check: `https://veelearn.org/online-stem-courses.html` returns 200 with the new title, and the live sitemap lists 113 URLs including the new page.
