@@ -4,6 +4,28 @@
 
 ---
 
+### ✅ REAL AI SESSION RUN: LIVE END-TO-END CHECK, THREE FIXES, PUSHED
+
+**Status**: SHIPPED 2026-12-16 — master `27938e2`, gh-pages `8be3a5a`, Render redeployed, `docs/` byte-identical. Tests: `test-ai-session.js` 288, `test-session-core.js` 73, `test-visual-teaching.js` 122, `test-bank-provenance.js` 139.
+
+**What ran**: A real session on the live site (`veelearn.org/session.html?track=algebra1`) against the live API (`api.veelearn.org`) with a throwaway account (sessions 143 and 144, both ended). Headless Chrome drove the page.
+
+- Lesson: five sections, four worked examples, three interactive checks (wrong A then right B opened the solution), one `balance` diagram. No raw fences, emoji or headings.
+- Ask Vee in the lesson: returned a `number_line` diagram and numbered steps.
+- Wrong answer: `Not quite.`, authored clue, then `/api/session/:id/ai` reteach (`fallback: false`) replaced the hint, moved Vee's bubble, and drew pointer ink; Explain it another way answered in about 3s.
+- End: summary, next step and AI line saved; zero console errors and zero failed API calls.
+
+**Bugs the run found and fixes**:
+
+- Ask Vee while reading the lesson saw the prefetched practice card (`current_question_id`) as "the card on screen" and talked about choices the learner could not see. `askVee` now sends `scope: 'lesson' | 'card'`, `session-routes.js` passes it, and `session-engine.js` skips the card block and uses lesson-specific ask rules when `scope === 'lesson'`. Card asks are unchanged.
+- `*Check:*` from the model showed as raw asterisks. `vee-lesson.js` `renderInline` now renders single-asterisk emphasis as `<em>` (bold still runs first).
+- The End session button still painted on the summary because `.sx-ghost` display beat `[hidden]`. Added `.sx-rail-actions [hidden] { display: none !important; }`.
+- Cache versions: `session.css?v=21`, `vee-lesson.js?v=2`, `session-app.js?v=29`. New tests cover the lesson/card scope and italic rendering.
+
+**Run 2 verified**: Ask Vee said "Yes, a number line makes this one easy to see..." with no card/choices/options wording, `<em>Check:</em>` rendered with zero raw stars, the re-teach worked, the End button was absent from the summary, zero errors.
+
+---
+
 ### 🚀 DAILY SEO RUN 2: 6 NEW POSTS (80 TOTAL, 112 URLS), 9 THIN PAGES REBUILT
 
 **Status**: SHIPPED 2026-12-05 — `build:site` green (80 posts validated, 112 URLs, 51 legacy warnings, down from 67), `docs/` byte-identical, master `4fe82d9`, gh-pages force-pushed after each commit. Sitemap resubmitted; the live file serves 112 URLs, 35 of them dated 2026-12-05.
