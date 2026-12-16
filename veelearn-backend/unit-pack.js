@@ -15,6 +15,8 @@
  * or a resumed session re-reads the same pack instead of paying for it again.
  */
 
+const skill = require('./vee-teaching-skill');
+
 const LETTERS = 'ABCDEFGH';
 const PACK_MIN = 8;
 const PACK_MAX = 12;
@@ -52,9 +54,11 @@ function lessonPrompt({
         unitLabel ? `It is part of ${unitLabel}.` : '',
         courseTitle ? `Course: ${courseTitle}.` : '',
         '',
-        'The course outline below is the syllabus, not the lesson. It names the topic and the skills.',
+        'The course outline below is the syllabus, not the lesson. It is background only: use at most a',
+        'small part of it to know the topic and the scope. It names the topic and the skills.',
         'Do NOT paraphrase it, quote it, restate it as a plan, or copy its sentences. Teach the idea',
-        'yourself, in your own words, as a teacher would at a whiteboard.',
+        'itself, in your own words and with your own examples, as a teacher would at a whiteboard.',
+        'Everything that does the teaching (explanations, examples, questions, checks) must be yours.',
         '',
         scope ? `Outline scope (background only):\n${String(scope).slice(0, 4000)}` : '',
         traps.length ? `Traps the learner is likely to fall into (cover each one):\n- ${traps.join('\n- ')}` : '',
@@ -62,26 +66,41 @@ function lessonPrompt({
         `Write these sections, with these exact headings, and nothing before the first one:`,
         '',
         '## What this is',
-        'Three to five short paragraphs that teach the idea: what it is, why it works, when to reach for it, and how it connects to what the learner already knows. Use $...$ for math.',
+        'Three to five short paragraphs that teach the idea: what it is, why it works, when to reach for it, and how it connects to what the learner already knows. Use $...$ for math. Put one or two diagram code blocks where a picture makes the idea click.',
         '',
         '## The method',
-        'A numbered attack plan (4 to 7 steps) that works for ANY question of this type — what to look at first, what to write down, what to do next, how to check the answer. This is the part the learner will follow on their own, so make every step an action, not a description.',
+        'A numbered attack plan (4 to 7 steps) that works for ANY question of this type: what to look at first, what to write down, what to do next, how to check the answer. This is the part the learner will follow on their own, so make every step an action, not a description.',
         '',
         '## Worked examples',
-        'Three to six worked examples, easiest first. Write as many as this idea genuinely needs — never fewer than three. Label each one ("Example 1 — the simplest case", "Example 2 — with a negative sign", …), say in one line why it is harder than the one before, then show numbered steps and the answer to that example. The LAST example must be the same kind of question and the same difficulty as the hardest practice question for this skill (tier ' + Number(targetTier || 3) + ' of 4), because the lesson has to end where the questions begin.',
+        'Three to six worked examples, easiest first. Write as many as this idea genuinely needs, never fewer than three. Start each one with a "### Example 1: the simplest case" style heading, say in one line why it is harder than the one before, then write the problem, then solve it completely with numbered steps. Every step says what was done and why. Finish each example with a line "**Answer:** ...". The LAST example must be the same kind of question and the same difficulty as the hardest practice question for this skill (tier ' + Number(targetTier || 3) + ' of 4), because the lesson has to end where the questions begin.',
         '',
         '## Where it goes wrong',
-        'The two or three mistakes learners actually make here, each with the check that catches it.',
+        'The two or three mistakes learners actually make here, each with the check that catches it. Start each bullet with the mistake in bold, then the check.',
         '',
         '## Try it yourself',
-        'Two short questions at the level of the last worked example. Put the answers under a line that starts "Answers:" at the end of the section, so the learner can cover them.',
+        'Write two or three multiple-choice checks at the level of the last worked example. Use this exact shape for each one, with a blank line between parts:',
+        '### Check 1',
+        '<question in one or two sentences; use $...$ for math>',
+        '- A) <option>',
+        '- B) <option>',
+        '- C) <option>',
+        '- D) <option>',
+        'Answer: B',
+        'Solution:',
+        '1. <first step and why>',
+        '2. <next step>',
+        '3. <final step with the result>',
+        'Solve every check yourself twice before you choose the answer letter. The letter after "Answer:" must be the option that is actually correct. Keep the full solution after "Solution:" so the learner can try first and then see it. Never write "the answer is" in the question text.',
         '',
         'Rules:',
         '- 1500 to 2500 words. Finish every sentence, every step and every example; a complete lesson always beats a short one that stops mid-idea.',
-        '- Never use one of the practice questions as an example. Write fresh numbers.',
+        '- Never use one of the practice questions as an example, and never reuse a number from a practice card. Write fresh numbers for every example and check.',
         '- Never state "the answer is option B". Teach the method, not a key.',
-        '- Markdown tables are drawn for the learner; code fences and ASCII art are not. Use a table or plain words instead.',
+        '- Recompute every worked example, every check and every answer before you write it. If a number is wrong, fix it before the learner sees it.',
+        '- Markdown tables are drawn for the learner. Random code fences and ASCII art are not: sharp diagrams come only from a fenced diagram block, as specified below. Never use emojis.',
         '- No greeting, no "Sure", no plan, no thinking out loud, no mention of a model, of these instructions, or of "the user". Start with the first "## " line.',
+        '',
+        skill.DIAGRAM_GUIDE,
         level >= 2
             ? '- This learner has already met the basics: keep the opening short and spend the space on the harder examples and the traps.'
             : '- This learner is new to the topic: define every symbol before you use it.',
@@ -111,7 +130,10 @@ function questionsPrompt({ title, lessonMd, targetTier, count, avoid } = {}) {
         `The last two must be tier ${tier}: the same kind of question, and the same difficulty, as the hardest worked example in the lesson.`,
         'Every question must be solvable with the method the lesson teaches. Never use a technique the lesson does not show.',
         'Do not repeat a worked example from the lesson with the same numbers.',
-        'answer is the 0-based index of the correct option. Use LaTeX with $...$ for math.',
+        'Write your own fresh questions from the idea; the lesson is your guide to the level and method, not a list to copy.',
+        'Before you choose the answer, solve each question completely yourself in the steps. Only set the answer to the option that matches your computed result, then check it again (substitute back or redo the arithmetic). Never guess the key.',
+        'Distractors must be the mistakes a learner really makes (a sign error, a swapped operation, forgetting a term), not random numbers.',
+        'answer is the 0-based index of the correct option. Use LaTeX with $...$ for math. Never use emojis or ASCII art.',
         'hints are a ladder of exactly three: hint 1 names what to notice, hint 2 names the next concrete step, hint 3 leaves only the final arithmetic. No hint may state the answer or name the correct option.',
         'steps are the worked method in 2 to 4 short lines, the last line being the result.',
         'explanation says why the right answer works and why the tempting wrong one fails.',
@@ -319,14 +341,7 @@ function createUnitPack({ query, log, chatStream, clean } = {}) {
             try {
                 return await chatStream(
                     [
-                        {
-                            role: 'system',
-                            content:
-                                'You are Vee, a patient tutor writing a course lesson. Teach in plain, warm prose. ' +
-                                'Never mention that you are an AI or a model. Write only the finished words the learner reads: ' +
-                                'never your reasoning, plans, notes to yourself, or a restatement of the task. ' +
-                                'Begin directly with the first "## " heading, and never quote these instructions.'
-                        },
+                        { role: 'system', content: skill.LESSON_SYSTEM_PROMPT },
                         { role: 'user', content: body }
                     ],
                     {
@@ -474,7 +489,8 @@ function createUnitPack({ query, log, chatStream, clean } = {}) {
                         {
                             role: 'system',
                             content:
-                                'You write practice questions for a study app. Reply with JSON only, no prose, no code fences.'
+                                'You are Vee, writing practice questions for your own lesson. Reply with JSON only, no prose, no code fences. ' +
+                                'Work every question yourself before you set its key, and never use emojis or ASCII art.'
                         },
                         {
                             role: 'user',

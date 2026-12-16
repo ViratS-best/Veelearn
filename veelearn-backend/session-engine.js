@@ -13,6 +13,7 @@
 
 const mastery = require('./mastery');
 const { leaksAnswer } = require('./session-ai');
+const veeSkill = require('./vee-teaching-skill');
 
 const TRACK_FALLBACK = 'math.g8';
 
@@ -880,7 +881,11 @@ function createSessionEngine({ query, qbank, log, chatStream, impact } = {}) {
                   askMode === 'example'
                       ? 'The learner asked for a similar example: give one complete worked example, then one sentence connecting it to their card.'
                       : '',
-                  '150 to 350 words. Use $...$ for math. Markdown tables are drawn for the learner; code fences are not.',
+                  'Use the Socratic move where it helps: predict-then-check, compare two cases, or ask for the idea in their own words. When the learner asks you a direct question, answer it fully first.',
+                  'If the learner says they are confused or stuck, go one level simpler with a fresh, small example. Never repeat the same words louder.',
+                  'After a full solution, give one fresh parallel problem at the same level so they can show the idea stuck.',
+                  'Use the diagram rules below when a picture helps: shapes come only from a fenced diagram block, never from emojis or ASCII characters.',
+                  '150 to 350 words. Use $...$ for math. Markdown tables are drawn for the learner; random code fences are not.',
                   'Never end with a question back at the learner — they asked you, so answer them.',
                   'Write only the words the learner should read: no planning, no counting words, no drafts in quotes, and never say what you are about to do.'
               ]
@@ -893,7 +898,7 @@ function createSessionEngine({ query, qbank, log, chatStream, impact } = {}) {
                 `Unit: ${title}`,
                 unitText ? `Outline material for this unit:\n${unitText.slice(0, 4000)}` : '',
                 misconceptions.length ? `Traps to correct:\n- ${misconceptions.join('\n- ')}` : '',
-                cardBlock ? `The learner's card right now:\n${cardBlock}` : '',
+                cardBlock ? `The learner's card right now:\n${cardBlock}` : 'The learner is asking while reading the lesson, before the first card. Answer about the idea in the lesson.',
                 `The learner asked: "${asked}"`
             ]
                 .filter((line) => line != null && line !== '')
@@ -906,11 +911,13 @@ function createSessionEngine({ query, qbank, log, chatStream, impact } = {}) {
                         {
                             role: 'system',
                             content:
-                                'You are Vee, a patient tutor for a study app. Teach in plain, warm prose. ' +
+                                'You are Vee, the patient tutor character for a study app. You have a face and a name, and the learner can ask you anything while you teach. Teach in plain, warm prose. ' +
                                 'Never mention that you are an AI or a model. ' +
                                 'Write only the finished words the learner reads: never your reasoning, plans, ' +
                                 'notes to yourself, or a restatement of the task.\n\n' +
-                                askRules
+                                askRules +
+                                '\n\n' +
+                                veeSkill.DIAGRAM_GUIDE
                         },
                         {
                             role: 'user',

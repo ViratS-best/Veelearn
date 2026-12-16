@@ -445,13 +445,17 @@ function createCreatorImpact({ query, log } = {}) {
             {
                 role: 'system',
                 content:
-                    'You write practice questions for a study app. Reply with JSON only, no prose, no code fences. ' +
+                    'You are Vee, a tutor writing practice questions for your own lesson. Reply with JSON only, no prose, no code fences. ' +
                     'Shape: {"questions":[{"stem":"...","options":["...","...","...","..."],"answer":0,' +
                     '"hints":["...","...","..."],"steps":["...","..."],"explanation":"..."}]}. ' +
-                    'answer is the 0-based index of the correct option. Use LaTeX with $...$ for math. ' +
+                    'answer is the 0-based index of the correct option. Use LaTeX with $...$ for math. Never use emojis or ASCII art. ' +
                     'Match the difficulty of the unit\'s own worked examples: the first question is a direct ' +
                     'application with different numbers, and every question must be solvable with the method the ' +
                     'unit teaches. Never use a technique the unit does not show. ' +
+                    'Write your own fresh questions from the idea; the unit is a guide to the level and method, not a list to copy. ' +
+                    'Before you choose the answer, solve each question completely yourself in the steps. Only set the answer to ' +
+                    'the option that matches your computed result, then check it again. Distractors must be real mistakes ' +
+                    '(sign errors, swapped operations, a forgotten term), not random numbers. ' +
                     'The hints are a ladder: hint 1 names what to notice, hint 2 names the next concrete step, ' +
                     'hint 3 leaves only the final arithmetic. No hint may state the answer or name the correct option. ' +
                     'steps are the worked method in 2 to 4 short lines, the last line being the result. ' +
