@@ -25,27 +25,92 @@
     return node;
   }
 
-  /** **bold**, `code` and *italic*; $...$ stays untouched for MathJax. */
+  /** Find the closing * or ** for emphasis, or -1. Must stay on one line. */
+  function emphasisClose(raw, from, bold) {
+    const isWord = (ch) => !!ch && /[A-Za-z0-9_]/.test(ch);
+    let j = from;
+    while (j < raw.length) {
+      const nl = raw.indexOf('\n', j);
+      const k = raw.indexOf('*', j);
+      if (k === -1 || (nl !== -1 && nl < k) || k - from > 300) return -1;
+      const cleanEnd = k > from && raw[k - 1] !== '*' && !/\s/.test(raw[k - 1]);
+      if (bold) {
+        if (cleanEnd && raw[k + 1] === '*' && !isWord(raw[k + 2])) return k;
+      } else if (cleanEnd && raw[k + 1] !== '*' && !isWord(raw[k + 1])) {
+        return k;
+      }
+      j = k + 1;
+    }
+    return -1;
+  }
+
+  /**
+   * **bold**, `code` and *italic*; $...$ stays untouched for MathJax.
+   * Math is copied whole so multiplication like $5*3*2$ is never read as
+   * emphasis, and a star next to a word character (5*3*2, 2**n) stays literal.
+   */
   function renderInline(node, text) {
     const raw = String(text || '');
-    // Single-asterisk emphasis (the model writes *Check:* in traps and asks) must
-    // not show as raw asterisks. The bold branch runs first so ** stays bold.
-    const re = /(\*\*[^*]{1,300}\*\*|`[^`]{1,200}`|\*(?!\s)[^*\n]{0,300}[^\s*]\*)/g;
-    let last = 0;
-    let m;
-    while ((m = re.exec(raw)) !== null) {
-      if (m.index > last) node.appendChild(document.createTextNode(raw.slice(last, m.index)));
-      const token = m[0];
-      if (token.startsWith('**')) {
-        node.appendChild(el('strong', null, token.slice(2, -2)));
-      } else if (token.startsWith('`')) {
-        node.appendChild(el('code', 'vee-inline-code', token.slice(1, -1)));
-      } else {
-        node.appendChild(el('em', null, token.slice(1, -1)));
+    const isWord = (ch) => !!ch && /[A-Za-z0-9_]/.test(ch);
+    let buf = '';
+    const flush = () => {
+      if (buf) {
+        node.appendChild(document.createTextNode(buf));
+        buf = '';
       }
-      last = m.index + token.length;
+    };
+    let i = 0;
+    while (i < raw.length) {
+      const ch = raw[i];
+      if (ch === '$') {
+        const delim = raw[i + 1] === '$' ? '$$' : '$';
+        const end = raw.indexOf(delim, i + delim.length);
+        if (end > i) {
+          buf += raw.slice(i, end + delim.length);
+          i = end + delim.length;
+          continue;
+        }
+      }
+      if (ch === '`') {
+        const end = raw.indexOf('`', i + 1);
+        if (end > i + 1 && end - i - 1 <= 200) {
+          flush();
+          node.appendChild(el('code', 'vee-inline-code', raw.slice(i + 1, end)));
+          i = end + 1;
+          continue;
+        }
+      }
+      if (ch === '*') {
+        if (raw[i + 1] === '*') {
+          const first = raw[i + 2];
+          if (!isWord(raw[i - 1]) && first && !/\s|\*/.test(first)) {
+            const close = emphasisClose(raw, i + 2, true);
+            if (close !== -1) {
+              flush();
+              node.appendChild(el('strong', null, raw.slice(i + 2, close)));
+              i = close + 2;
+              continue;
+            }
+          }
+          buf += '**';
+          i += 2;
+          continue;
+        }
+        const first = raw[i + 1];
+        if (!isWord(raw[i - 1]) && first && !/\s|\*/.test(first)) {
+          const close = emphasisClose(raw, i + 1, false);
+          if (close !== -1) {
+            flush();
+            node.appendChild(el('em', null, raw.slice(i + 1, close)));
+            i = close + 1;
+            continue;
+          }
+        }
+      }
+      buf += ch;
+      i += 1;
     }
-    if (last < raw.length) node.appendChild(document.createTextNode(raw.slice(last)));
+    flush();
     return node;
   }
 

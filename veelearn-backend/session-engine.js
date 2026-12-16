@@ -878,35 +878,31 @@ function createSessionEngine({ query, qbank, log, chatStream, impact } = {}) {
             'Never end with a question back at the learner — they asked you, so answer them.',
             'Write only the words the learner should read: no planning, no counting words, no drafts in quotes, and never say what you are about to do.'
         ];
-        const askRules = !asked
-            ? ''
-            : [
-                  'Answer as a tutor, in this order:',
-                  askingFromLesson
-                      ? "1. Answer the learner's question directly, in the first sentence."
-                      : '1. Say what this card is asking for, in one sentence.',
+        const askPrefix = askingFromLesson
+            ? [
+                  "1. Answer the learner's question directly, in the first sentence.",
                   '2. Name the rule or method it needs, and why that rule applies here.',
-                  askingFromLesson
-                      ? '3. Work a complete example with small numbers, in numbered steps.'
-                      : '3. Work a TWIN example — the same kind of question with different numbers — completely, in numbered steps.',
-                  askingFromLesson
-                      ? '4. Connect the example back to the idea in the lesson. The learner is reading the lesson and has not opened a practice card, so never mention a card, choices or options.'
-                      : "4. Apply that method to the learner's card, step by step, up to the last step.",
-                  askingFromLesson
-                      ? ''
-                      : answeredCard
-                        ? '5. The learner has already answered this card, so you may now name the correct option and say why the tempting one is wrong.'
-                        : '5. Do NOT name the correct option and never say "the answer is". Stop at the last step, so the learner makes the final call.',
-                  !askingFromLesson && askMode === 'step'
+                  '3. Work a complete example with small numbers, in numbered steps.',
+                  '4. Connect the example back to the idea in the lesson. The learner is reading the lesson and has not opened a practice card, so never mention a card, choices or options.'
+              ]
+            : [
+                  '1. Say what this card is asking for, in one sentence.',
+                  '2. Name the rule or method it needs, and why that rule applies here.',
+                  '3. Work a TWIN example — the same kind of question with different numbers — completely, in numbered steps.',
+                  "4. Apply that method to the learner's card, step by step, up to the last step.",
+                  answeredCard
+                      ? '5. The learner has already answered this card, so you may now name the correct option and say why the tempting one is wrong.'
+                      : '5. Do NOT name the correct option and never say "the answer is". Stop at the last step, so the learner makes the final call.',
+                  askMode === 'step'
                       ? 'The learner asked for the next step only: go deeper on that one step, with a tiny example, and stop there.'
                       : '',
-                  !askingFromLesson && askMode === 'example'
+                  askMode === 'example'
                       ? 'The learner asked for a similar example: give one complete worked example, then one sentence connecting it to their card.'
-                      : '',
-                  ...askCommon
-              ]
-                  .filter(Boolean)
-                  .join('\n');
+                      : ''
+              ];
+        const askRules = !asked
+            ? ''
+            : ['Answer as a tutor, in this order:', ...askPrefix, ...askCommon].filter(Boolean).join('\n');
         // ---- ask: a teaching turn about the card on screen
         if (asked) {
             const brief = [

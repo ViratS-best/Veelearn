@@ -502,11 +502,55 @@ ok(
         /scope: req\.body && req\.body\.scope/.test(routesSrc) &&
         /askingFromLesson/.test(engineSrc)
 );
-const veeLessonSrc = fs.readFileSync(path.join(__dirname, '..', 'veelearn-frontend', 'vee-lesson.js'), 'utf8');
-ok(
-    'single-asterisk emphasis renders as italic, not raw stars',
-    /el\('em', null, token\.slice\(1, -1\)\)/.test(veeLessonSrc) && /\*\(\?!\\s\)/.test(veeLessonSrc)
-);
+{
+    // Executable checks for the inline formatter: emphasis must never rewrite
+    // multiplication, exponents, math or code.
+    const vm = require('vm');
+    const veeLessonSrc = fs.readFileSync(path.join(__dirname, '..', 'veelearn-frontend', 'vee-lesson.js'), 'utf8');
+    const fakeDoc = {
+        createElement: (tag) => ({
+            tag,
+            className: '',
+            children: [],
+            textContent: '',
+            appendChild(child) {
+                this.children.push(child);
+                return child;
+            }
+        }),
+        createTextNode: (text) => ({ text: String(text) })
+    };
+    const ctx = { window: {}, document: fakeDoc };
+    vm.runInNewContext(veeLessonSrc, ctx);
+    const inline = (value) => {
+        const root = fakeDoc.createElement('p');
+        ctx.window.VeeLesson.renderInline(root, value);
+        const ser = (n) => {
+            if (n.text != null) return n.text;
+            const inner = n.children.length ? n.children.map(ser).join('') : n.textContent;
+            if (n.tag === 'p') return inner;
+            return `<${n.tag}${n.className ? ` class="${n.className}"` : ''}>${inner}</${n.tag}>`;
+        };
+        return ser(root);
+    };
+    ok(
+        'single-asterisk emphasis renders as italic, not raw stars',
+        inline('*Check:* always undo') === '<em>Check:</em> always undo' &&
+            inline('**Bold.** rest') === '<strong>Bold.</strong> rest',
+        inline('*Check:* always undo')
+    );
+    ok(
+        'multiplication and exponents keep their asterisks',
+        inline('5*3*2 and 2 * 3 * 4') === '5*3*2 and 2 * 3 * 4' &&
+            inline('2**n and 3**m') === '2**n and 3**m',
+        inline('5*3*2 and 2 * 3 * 4')
+    );
+    ok(
+        'math and code spans are never read as emphasis',
+        inline('$5*3*2$ is `a*b*c`') === '$5*3*2$ is <code class="vee-inline-code">a*b*c</code>',
+        inline('$5*3*2$ is `a*b*c`')
+    );
+}
 ok(
     'explain it again asks for a different lesson',
     /streamTeach\(el\('sx-intro-text'\), \{ fresh: taught \}\)/.test(sessionAppSrc)
