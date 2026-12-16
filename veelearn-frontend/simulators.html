@@ -12,7 +12,6 @@
   <!-- Resource Hints for Performance -->
   <link rel="preload" href="styles.css" as="style">
   <link rel="preload" href="styles-redesign.css" as="style">
-  <link rel="preload" href="styles-humanized.css" as="style">
   <link rel="preload" href="script.js" as="script">
   <link rel="prefetch" href="physics.html">
   <link rel="prefetch" href="chemistry.html">
@@ -21,12 +20,10 @@
   <link rel="prefetch" href="index.html">
   <link rel="stylesheet" href="styles.css" />
   <link rel="stylesheet" href="styles-redesign.css" />
-  <link rel="stylesheet" href="styles-humanized.css" />
   <link rel="stylesheet" href="loading-states.css" />
   <link rel="stylesheet" href="error-handler.css" />
   <link rel="stylesheet" href="validation.css" />
   <link rel="stylesheet" href="keyboard-shortcuts.css" />
-  <link rel="stylesheet" href="luxury-editorial.css" />
   <meta name="keywords" content="STEM simulations, interactive science experiments, physics simulations, chemistry lab, math simulations, block-based programming, educational simulations, PhET simulations, virtual lab, science experiments" />
   <meta name="author" content="Veelearn by Virat" />
   <meta name="robots" content="index, follow" />
@@ -139,23 +136,38 @@
 }
 </script>
   <link rel="stylesheet" href="responsive.css?v=1" />
+  <link rel="stylesheet" href="vee-warm.css?v=2" />
+  <style>
+    .site-head .wrap { display: flex; align-items: center; gap: 18px; flex-wrap: wrap; width: min(1180px, calc(100% - 32px)); margin: 0 auto; padding: 10px 0; }
+    .site-head .nav { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; margin-left: auto; }
+    .site-head .nav a { font-family: 'Bricolage Grotesque', 'Segoe UI', sans-serif; font-size: 14px; font-weight: 600; color: #5C4738; text-decoration: none; padding: 7px 12px; border-radius: 999px; }
+    .site-head .nav a:hover { background: #FCE3D2; color: #9A3412; }
+    .site-head .head-cta { display: flex; align-items: center; }
+    .site-head .head-cta .btn { display: inline-flex; align-items: center; padding: 10px 18px; border-radius: 999px; background: #C2410C; color: #FFF8F0 !important; font-family: 'Bricolage Grotesque', 'Segoe UI', sans-serif; font-size: 14px; font-weight: 650; text-decoration: none; }
+    @media (max-width: 700px) { .site-head .nav { margin-left: 0; } }
+  </style>
 </head>
 
 <body>
-  <header>
-    <h1>Veelearn</h1>
-    <nav>
-      <a href="index.html" id="home-link">Home</a>
-      <a href="blog.html" id="blog-link">Blog</a>
-      <a href="simulators.html" id="simulators-link" style="color: var(--primary);">Simulators</a>
-    </nav>
+    <header class="site-head">
+    <div class="wrap">
+      <a class="brand" href="index.html">Veelearn</a>
+      <nav class="nav" aria-label="Main">
+        <a href="math.html">Math</a>
+        <a href="physics.html">Physics</a>
+        <a href="chemistry.html">Chemistry</a>
+        <a href="compare.html">Compare</a>
+        <a href="blog.html">Blog</a>
+      </nav>
+      <span class="head-cta"><a class="btn btn-primary btn-sm" href="student-signup.html?from=simulators-nav">Start learning free</a></span>
+    </div>
   </header>
 
   <main>
     <section id="simulators-hub" style="padding: 40px 20px;">
       <div style="max-width: 1200px; margin: 0 auto;">
         <div style="text-align: center; margin-bottom: 50px;">
-          <h1 style="font-size: 48px; margin-bottom: 16px;">🎮 Interactive STEM Simulations</h1>
+          <h1 style="font-size: clamp(2rem, 4.6vw, 3.1rem); margin-bottom: 16px;">Interactive STEM Simulations</h1>
           <p style="color: var(--text-muted); font-size: 18px; max-width: 800px; margin: 0 auto; line-height: 1.6;">
             Explore 120+ interactive simulations covering physics, chemistry, biology, and mathematics. Build custom experiments with our block-based programming engine, or discover and remix community creations.
           </p>
@@ -163,53 +175,53 @@
 
         <div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 25px; margin-bottom: 50px;">
           <div class="sim-card" style="background: var(--bg-card); border: 1px solid var(--border); border-radius: 12px; padding: 30px;">
-            <div style="font-size: 48px; margin-bottom: 16px;">⚛️</div>
+            <div class="vee-card-icon" aria-hidden="true"><svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="16" cy="16" r="2.4" fill="currentColor" stroke="none"/><ellipse cx="16" cy="16" rx="11.5" ry="4.6"/><ellipse cx="16" cy="16" rx="11.5" ry="4.6" transform="rotate(60 16 16)"/><ellipse cx="16" cy="16" rx="11.5" ry="4.6" transform="rotate(120 16 16)"/></svg></div>
             <h3 style="margin: 0 0 12px 0; font-size: 22px;">PhET Physics Sims</h3>
             <p style="color: var(--text-muted); font-size: 14px; line-height: 1.6;">50+ physics simulations from PhET Interactive Simulations covering mechanics, electricity, waves, optics, and quantum mechanics.</p>
           </div>
           
           <div class="sim-card" style="background: var(--bg-card); border: 1px solid var(--border); border-radius: 12px; padding: 30px;">
-            <div style="font-size: 48px; margin-bottom: 16px;">🧪</div>
+            <div class="vee-card-icon" aria-hidden="true"><svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 5h8M14 5v8l-7 11a2 2 0 0 0 1.7 3h14.6a2 2 0 0 0 1.7-3l-7-11V5"/><path d="M10.5 19h11"/></svg></div>
             <h3 style="margin: 0 0 12px 0; font-size: 22px;">Virtual Chemistry Lab</h3>
             <p style="color: var(--text-muted); font-size: 14px; line-height: 1.6;">30+ chemistry experiments including reactions, acids and bases, states of matter, and atomic structure simulations.</p>
           </div>
           
           <div class="sim-card" style="background: var(--bg-card); border: 1px solid var(--border); border-radius: 12px; padding: 30px;">
-            <div style="font-size: 48px; margin-bottom: 16px;">🧬</div>
+            <div class="vee-card-icon" aria-hidden="true"><svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M7 25C7 14 14 7 26 6c0 12-7 19-18 19z"/><path d="M7 25c4-7 9-11 15-14"/></svg></div>
             <h3 style="margin: 0 0 12px 0; font-size: 22px;">Biology Experiments</h3>
             <p style="color: var(--text-muted); font-size: 14px; line-height: 1.6;">20+ biology simulations covering natural selection, genetics, cell division, ecosystems, and molecular biology.</p>
           </div>
           
           <div class="sim-card" style="background: var(--bg-card); border: 1px solid var(--border); border-radius: 12px; padding: 30px;">
-            <div style="font-size: 48px; margin-bottom: 16px;">📊</div>
+            <div class="vee-card-icon" aria-hidden="true"><svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M5 27V5M5 27h22"/><path d="M9 21l6-6 4 3 7-9"/></svg></div>
             <h3 style="margin: 0 0 12px 0; font-size: 22px;">Math Visualizations</h3>
             <p style="color: var(--text-muted); font-size: 14px; line-height: 1.6;">20+ math simulations for graphing, geometry, statistics, calculus, and algebra with interactive visual feedback.</p>
           </div>
           
           <div class="sim-card" style="background: var(--bg-card); border: 1px solid var(--border); border-radius: 12px; padding: 30px;">
-            <div style="font-size: 48px; margin-bottom: 16px;">🏗️</div>
+            <div class="vee-card-icon" aria-hidden="true"><svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="5" y="6" width="9" height="9" rx="2"/><rect x="18" y="6" width="9" height="9" rx="2"/><rect x="5" y="19" width="9" height="7" rx="2"/><rect x="18" y="19" width="9" height="7" rx="2"/></svg></div>
             <h3 style="margin: 0 0 12px 0; font-size: 22px;">Block-Based Builder</h3>
             <p style="color: var(--text-muted); font-size: 14px; line-height: 1.6;">Create custom physics simulations using our visual drag-and-drop programming engine. No coding required.</p>
           </div>
           
           <div class="sim-card" style="background: var(--bg-card); border: 1px solid var(--border); border-radius: 12px; padding: 30px;">
-            <div style="font-size: 48px; margin-bottom: 16px;">🌍</div>
+            <div class="vee-card-icon" aria-hidden="true"><svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="16" cy="16" r="11"/><path d="M5 16h22M16 5c3.5 3.5 3.5 18 0 22M16 5c-3.5 3.5-3.5 18 0 22"/></svg></div>
             <h3 style="margin: 0 0 12px 0; font-size: 22px;">Community Marketplace</h3>
             <p style="color: var(--text-muted); font-size: 14px; line-height: 1.6;">Discover, fork, and remix thousands of simulations created by educators and students worldwide.</p>
           </div>
         </div>
 
         <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 30px; margin-bottom: 50px;">
-          <div style="background: linear-gradient(135deg, rgba(102, 126, 234, 0.1), rgba(6, 182, 212, 0.1)); border: 1px solid var(--border); border-radius: 12px; padding: 30px;">
-            <h3 style="margin: 0 0 16px 0;">🎨 Build Your Own</h3>
+          <div style="background: #FFF8EF; border: 1px solid var(--border); border-radius: 16px; padding: 30px;">
+            <h3 style="margin: 0 0 16px 0;">Build Your Own</h3>
             <p style="color: var(--text-muted); font-size: 14px; line-height: 1.6; margin-bottom: 20px;">
               Use our block-based programming engine to create custom physics simulations. Define objects, forces, and behaviors without writing code.
             </p>
             <a href="scratch-studio.html" class="primary-btn" style="display: inline-block; padding: 10px 24px; text-decoration: none;">Open Studio</a>
           </div>
           
-          <div style="background: linear-gradient(135deg, rgba(102, 126, 234, 0.1), rgba(6, 182, 212, 0.1)); border: 1px solid var(--border); border-radius: 12px; padding: 30px;">
-            <h3 style="margin: 0 0 16px 0;">🔍 Explore Community</h3>
+          <div style="background: #FFF8EF; border: 1px solid var(--border); border-radius: 16px; padding: 30px;">
+            <h3 style="margin: 0 0 16px 0;">Explore Community</h3>
             <p style="color: var(--text-muted); font-size: 14px; line-height: 1.6; margin-bottom: 20px;">
               Browse thousands of user-created simulations. Fork and remix existing projects to create your own variations.
             </p>
@@ -217,7 +229,7 @@
           </div>
         </div>
 
-        <div style="background: linear-gradient(135deg, rgba(102, 126, 234, 0.1), rgba(6, 182, 212, 0.1)); border: 1px solid var(--border); border-radius: 12px; padding: 40px; text-align: center;">
+        <div style="background: #FFF8EF; border: 1px solid var(--border); border-radius: 16px; padding: 40px; text-align: center;">
           <h2 style="margin: 0 0 16px 0;">Start Experimenting Today</h2>
           <p style="color: var(--text-muted); margin: 0 0 24px 0; max-width: 600px; margin-left: auto; margin-right: auto;">
             Join thousands of students and educators using interactive simulations to master STEM concepts. Create your free account and start exploring.
@@ -266,14 +278,14 @@
 
   
   <!-- VEELEARN-SIGNUP-CTA -->
-  <section style="margin:48px auto;max-width:900px;padding:34px 26px;border-radius:22px;background:linear-gradient(135deg,#2a1b6b,#5b34b8 55%,#8b45d8);color:#f3efff;font-family:'Segoe UI',system-ui,sans-serif;text-align:center;">
+  <section class="vee-cta">
     <h2 style="margin:0 0 10px;color:#fff;font-size:clamp(1.5rem,3vw,2.1rem);line-height:1.15;">Sign up to start learning now!</h2>
-    <p style="margin:0 auto 20px;max-width:640px;color:#ddd6fe;font-size:1rem;line-height:1.6;">Veelearn is a nonprofit, so every AI lesson, practice card and simulation is 100% free — and it stays that way. Fiscally sponsored by Hack Club.</p>
+    <p style="margin:0 auto 20px;max-width:640px;color:#E7D2BF;font-size:1rem;line-height:1.6;">Veelearn is a nonprofit, so every AI lesson, practice card and simulation is 100% free — and it stays that way. Fiscally sponsored by Hack Club.</p>
     <p style="margin:0 0 18px;">
-      <a href="/student-signup.html?from=site-cta" style="display:inline-block;padding:14px 26px;margin:4px;border-radius:999px;background:#fff;color:#4c1d95;font-weight:800;text-decoration:none;">Sign up to start learning now!</a>
+      <a href="/student-signup.html?from=site-cta" style="display:inline-block;padding:14px 26px;margin:4px;border-radius:999px;background:#fff;color:#9A3412;font-weight:800;text-decoration:none;">Sign up to start learning now!</a>
       <a href="/teacher-signup.html?from=site-cta" style="display:inline-block;padding:14px 26px;margin:4px;border-radius:999px;border:1px solid rgba(255,255,255,.4);color:#fff;font-weight:700;text-decoration:none;">I'm a teacher</a>
     </p>
-    <p style="margin:0;font-size:.88rem;color:#c4b5fd;">Keep it free for everyone: <a href="https://hcb.hackclub.com/veelearn" style="color:#fff;text-decoration:underline;">donate here</a> · <a href="/compare.html" style="color:#fff;text-decoration:underline;">compare Veelearn</a></p>
+    <p style="margin:0;font-size:.88rem;color:#D9C2AE;">Keep it free for everyone: <a href="https://hcb.hackclub.com/veelearn" style="color:#fff;text-decoration:underline;">donate here</a> · <a href="/compare.html" style="color:#fff;text-decoration:underline;">compare Veelearn</a></p>
   </section>
   <!-- /VEELEARN-SIGNUP-CTA -->
 <footer>

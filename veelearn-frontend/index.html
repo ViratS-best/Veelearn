@@ -223,6 +223,7 @@
     .vl-sponsor-tax { max-width: 760px; margin: 24px auto 0; font-size: 12px; line-height: 1.55; color: #7c6656 !important; }
     @media (max-width: 560px) { .vl-sponsor { padding: 42px 16px 48px; } }
   </style>
+  <link rel="stylesheet" href="vee-home.css?v=1" />
 </head>
 
 <body class="hub-home">
@@ -256,7 +257,7 @@
       <div
         style="background: linear-gradient(135deg, rgba(59, 130, 246, 0.15), rgba(6, 182, 212, 0.15)); border: 1px solid rgba(59, 130, 246, 0.3); border-radius: 8px; padding: 12px 16px; margin: 15px 0;">
         <p style="margin: 0; font-size: 0.9em; color: var(--text-muted, #64748b);">
-          <strong>⚠️ WARNING - Long Animations:</strong> Contains flashing lights, can get annoying, bright colors,
+          <strong>Warning: long animations.</strong> Contains flashing lights, can get annoying, bright colors,
           and rapid visual
           effects. May trigger photosensitive epilepsy or cause discomfort. If you have concerns, use Short
           Animations.
@@ -265,11 +266,11 @@
       <div style="margin: 20px 0; display: flex; gap: 10px;">
         <button onclick="setAnimationMode('short')" class="animation-mode-btn" id="short-anim-btn"
           style="flex: 1; padding: 12px; border: 2px solid transparent; border-radius: 6px; cursor: pointer; font-weight: 600;">
-          ⚡ Short Animations
+          Short animations
         </button>
         <button onclick="setAnimationMode('long')" class="animation-mode-btn" id="long-anim-btn"
           style="flex: 1; padding: 12px; border: 2px solid transparent; border-radius: 6px; cursor: pointer; font-weight: 600;">
-          🎬 Long Animations (Epic!)
+          Long animations
         </button>
       </div>
       <p style="text-align: center; color: var(--text-muted, #64748b); font-size: 0.85em; margin-top: 15px;">
@@ -311,98 +312,284 @@
   <main>
     <!-- LANDING PAGE SECTION -->
     <section id="landing-page">
-      <div class="hero">
-        <span class="kicker">AI-powered STEM learning</span>
-        <h1>Free AI-Powered STEM Learning <span class="hl">for K-12 &amp; College Students</span></h1>
-        <p>Veelearn writes a lesson for every skill you open, then coaches you through practice — one question at a time — until it's mastered. Maths, physics, chemistry and biology for K-12 and college, with exam sprints, mastery tracking, and volunteer hours for students who create courses.</p>
-        <ul class="trust">
-          <li>Free to use</li>
-          <li>Lesson-first tutoring</li>
-          <li>No paywall, ever</li>
-        </ul>
-        <div class="hero-actions">
-          <button id="get-started-btn" class="primary-btn">Get Started for Free</button>
-          <button id="view-courses-btn" class="secondary-btn">Browse Courses</button>
-          <a href="https://hcb.hackclub.com/veelearn" target="_blank" rel="noopener noreferrer"
-            class="primary-btn"
-            style="background: linear-gradient(135deg, #f59e0b, #ef4444); text-decoration: none; display: inline-flex; align-items: center; gap: 6px;">
-            💛 Donate
+      <div class="vh-hero">
+        <div class="vh-hero-copy">
+          <h1>Learn it once.<br /><span class="vh-em">Own it for good.</span></h1>
+          <p class="vh-lede">Vee is a tutor with a face and a name. She writes the lesson for the exact skill you open, works every example out in front of you, then hands you a problem and lets you try first. Maths, physics, chemistry and biology stay free for every student.</p>
+          <div class="vh-hero-actions">
+            <button id="get-started-btn" class="primary-btn vh-btn-primary" type="button">Start learning free</button>
+            <button id="view-courses-btn" class="secondary-btn vh-btn-ghost" type="button">Browse courses</button>
+          </div>
+          <ul class="vh-trust">
+            <li><span class="vh-tick" aria-hidden="true"></span>Free, always</li>
+            <li><span class="vh-tick" aria-hidden="true"></span>Nonprofit, backed by Hack Club</li>
+            <li><span class="vh-tick" aria-hidden="true"></span>Works on a school Chromebook</li>
+          </ul>
+        </div>
+
+        <div class="vh-demo" id="vh-demo" role="group" aria-label="Sample lesson: expand two brackets with Vee">
+          <div class="vh-demo-top">
+            <span class="vh-demo-label">Sample lesson &middot; Algebra</span>
+            <span class="vh-demo-count" id="vh-demo-step">Step 1 of 2</span>
+          </div>
+
+          <p class="vh-demo-prompt" id="vh-prompt">Expand <strong>(x + 4)(x + 2)</strong>. Every term in the first bracket multiplies every term in the second.</p>
+
+          <div class="vh-grid-wrap">
+            <svg class="vh-grid-svg" viewBox="0 0 440 246" role="img" aria-label="Area model for multiplying two brackets. Rows are labelled x and a, columns are labelled x and b.">
+              <text x="182" y="32" class="vh-axis-label">x</text>
+              <text id="vh-top-b" x="355" y="32" class="vh-axis-label">2</text>
+              <text x="46" y="112" class="vh-axis-label">x</text>
+              <text id="vh-left-a" x="46" y="199" class="vh-axis-label">4</text>
+
+              <rect x="84" y="48" width="196" height="104" rx="12" fill="#FCE3D2" stroke="#E8C7AE" stroke-width="1.5"></rect>
+              <text x="182" y="112" class="vh-cell-label">x&sup2;</text>
+
+              <rect id="vh-cell-1-rect" x="288" y="48" width="134" height="104" rx="12" fill="#FFFDF9" stroke="#C2410C" stroke-width="1.8" stroke-dasharray="7 6"></rect>
+              <text id="vh-cell-1" x="355" y="112" class="vh-cell-label is-empty">?</text>
+
+              <rect id="vh-cell-2-rect" x="84" y="160" width="196" height="62" rx="12" fill="#FFFDF9" stroke="#C2410C" stroke-width="1.8" stroke-dasharray="7 6"></rect>
+              <text id="vh-cell-2" x="182" y="199" class="vh-cell-label is-empty">?</text>
+
+              <rect x="288" y="160" width="134" height="62" rx="12" fill="#FFF1E0" stroke="#F0D5BD" stroke-width="1.5"></rect>
+              <text id="vh-cell-c" x="355" y="199" class="vh-cell-label">8</text>
+            </svg>
+          </div>
+
+          <p class="vh-demo-q">Which pair fills the two empty boxes?</p>
+          <div class="vh-opts" role="group" aria-label="Answer choices">
+            <button type="button" class="vh-opt">2x and 4x</button>
+            <button type="button" class="vh-opt">8x and 2</button>
+            <button type="button" class="vh-opt">6x and 8</button>
+            <button type="button" class="vh-opt">x and 8</button>
+          </div>
+          <p class="vh-feedback" id="vh-feedback" role="status" aria-live="polite"></p>
+          <p class="vh-result" id="vh-result" aria-live="polite" hidden></p>
+          <button type="button" class="vh-next" id="vh-next" hidden>Try a similar one</button>
+
+          <div class="vh-demo-foot">
+            <div class="vh-vee" id="vh-vee">
+              <svg class="vh-vee-svg" viewBox="0 0 128 128" aria-hidden="true">
+                <defs>
+                  <linearGradient id="vhBodyGrad" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="0" stop-color="#FFB65C"></stop>
+                    <stop offset="1" stop-color="#EE7B14"></stop>
+                  </linearGradient>
+                  <linearGradient id="vhHeadGrad" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="0" stop-color="#FFD492"></stop>
+                    <stop offset="1" stop-color="#F7972B"></stop>
+                  </linearGradient>
+                </defs>
+                <ellipse cx="64" cy="121" rx="30" ry="5" fill="#2A1B12" opacity="0.13"></ellipse>
+                <path id="vh-arm-l" d="M32 86 Q22 90 20 99" fill="none" stroke="#B4450B" stroke-width="6.5" stroke-linecap="round"></path>
+                <path id="vh-arm-r" d="M96 86 Q108 88 114 79" fill="none" stroke="#B4450B" stroke-width="6.5" stroke-linecap="round"></path>
+                <path d="M31 86 C31 68 44 59 64 59 C84 59 97 68 97 86 C97 104 84 114 64 114 C44 114 31 104 31 86 Z" fill="url(#vhBodyGrad)"></path>
+                <path d="M50 17 Q56 7 63 15 Q70 6 77 16 Q64 12 50 17 Z" fill="#F7972B"></path>
+                <circle cx="64" cy="47" r="36" fill="url(#vhHeadGrad)"></circle>
+                <ellipse cx="35" cy="57" rx="6.5" ry="3.8" fill="#FF7A59" opacity="0.42"></ellipse>
+                <ellipse cx="93" cy="57" rx="6.5" ry="3.8" fill="#FF7A59" opacity="0.42"></ellipse>
+                <ellipse id="vh-eye-l" cx="50" cy="46" rx="7.6" ry="8.8" fill="#FFF8EF"></ellipse>
+                <ellipse id="vh-eye-r" cx="78" cy="46" rx="7.6" ry="8.8" fill="#FFF8EF"></ellipse>
+                <circle class="vh-pupil" cx="50" cy="46" r="4.3" fill="#2A1B12"></circle>
+                <circle class="vh-pupil" cx="78" cy="46" r="4.3" fill="#2A1B12"></circle>
+                <circle cx="51.6" cy="44.4" r="1.3" fill="#FFF8EF" opacity="0.9"></circle>
+                <circle cx="79.6" cy="44.4" r="1.3" fill="#FFF8EF" opacity="0.9"></circle>
+                <path id="vh-smile-l" d="M43 47 Q50 39 57 47" fill="none" stroke="#2A1B12" stroke-width="3.2" stroke-linecap="round" style="opacity:0"></path>
+                <path id="vh-smile-r" d="M71 47 Q78 39 85 47" fill="none" stroke="#2A1B12" stroke-width="3.2" stroke-linecap="round" style="opacity:0"></path>
+                <path id="vh-brow-l" d="M43 33 Q50 30 56 33" fill="none" stroke="#8A4208" stroke-width="2.6" stroke-linecap="round"></path>
+                <path id="vh-brow-r" d="M72 33 Q78 30 85 33" fill="none" stroke="#8A4208" stroke-width="2.6" stroke-linecap="round"></path>
+                <path id="vh-mouth" d="M54 61 Q64 68 74 61" fill="none" stroke="#2A1B12" stroke-width="3" stroke-linecap="round"></path>
+              </svg>
+              <span class="vh-vee-name">Vee</span>
+            </div>
+            <div class="vh-vee-bubble">
+              <span class="vh-name">Vee</span>
+              <p id="vh-vee-say">Let us fill the two empty boxes. One is x times 2, the other is 4 times x. Which pair is it?</p>
+            </div>
+          </div>
+
+          <svg class="vh-ink" id="vh-ink" aria-hidden="true">
+            <path class="vh-ink-path" id="vh-ink-path" d=""></path>
+            <circle class="vh-ink-ring" id="vh-ink-ring" cx="0" cy="0" r="16"></circle>
+          </svg>
+        </div>
+      </div>
+
+      <section class="vh-section" aria-labelledby="vh-arc-title">
+        <div class="vh-section-head">
+          <h2 id="vh-arc-title">A lesson with Vee has a shape.</h2>
+          <p>Most apps hand you a video and a quiz. Vee teaches the way a good tutor does, in four moves that repeat for every skill.</p>
+        </div>
+        <ol class="vh-arc-list">
+          <li>
+            <span class="vh-arc-num">01</span>
+            <h3>She explains the idea</h3>
+            <p>A short, plain-language explanation built for the exact skill you opened. Vee draws the key picture on the board with code, not clip art.</p>
+          </li>
+          <li>
+            <span class="vh-arc-num">02</span>
+            <h3>She solves examples</h3>
+            <p>Two or three worked examples, every step written out and explained. Nothing is skipped and nothing is hidden behind &ldquo;clearly&rdquo;.</p>
+          </li>
+          <li>
+            <span class="vh-arc-num">03</span>
+            <h3>She hands you one</h3>
+            <p>You try a fresh problem first. A wrong answer gets a hint, a second try, then the full solution on a new example. Vee never just hands over the answer.</p>
+          </li>
+          <li>
+            <span class="vh-arc-num">04</span>
+            <h3>She makes it stick</h3>
+            <p>Checks adapt to what you missed, re-teach differently, and bring the skill back later so it is still there in exam week.</p>
+          </li>
+        </ol>
+      </section>
+
+      <section class="vh-section" aria-labelledby="vh-subjects-title">
+        <div class="vh-section-head">
+          <h2 id="vh-subjects-title">Pick a subject. Start where you are.</h2>
+          <p>Open a hub, choose a skill, and Vee builds the lesson around it. Everything links back to the same warm, one-question-at-a-time practice loop.</p>
+        </div>
+        <div class="vh-bento">
+          <a class="vh-tile vh-tile-math" href="math.html">
+            <div class="vh-tile-art">
+              <svg viewBox="0 0 300 190" role="img" aria-label="A parabola plotted on a coordinate grid">
+                <g stroke="#F1DFCE" stroke-width="1">
+                  <path d="M30 30 H280 M30 62 H280 M30 94 H280 M30 126 H280 M30 158 H280"></path>
+                  <path d="M60 16 V170 M100 16 V170 M140 16 V170 M180 16 V170 M220 16 V170 M260 16 V170"></path>
+                </g>
+                <path d="M24 126 H286 M132 176 V14" fill="none" stroke="#5C4738" stroke-width="2" stroke-linecap="round"></path>
+                <path d="M132 14 l-5 9 M132 14 l5 9 M286 126 l-9 -5 M286 126 l-9 5" fill="none" stroke="#5C4738" stroke-width="2" stroke-linecap="round"></path>
+                <path d="M22 32 Q150 286 278 32" fill="none" stroke="#C2410C" stroke-width="3.4" stroke-linecap="round"></path>
+                <path d="M100 126 H196" fill="none" stroke="#C2410C" stroke-width="1.4" stroke-dasharray="4 5" opacity="0.55"></path>
+                <circle cx="132" cy="126" r="4.5" fill="#FFFDF9" stroke="#C2410C" stroke-width="2.6"></circle>
+                <circle cx="90" cy="126" r="4.5" fill="#C2410C"></circle>
+                <circle cx="174" cy="126" r="4.5" fill="#C2410C"></circle>
+                <circle cx="196" cy="64" r="4.5" fill="#C2410C"></circle>
+                <text x="150" y="42" text-anchor="middle" font-family="Bricolage Grotesque, Segoe UI, sans-serif" font-size="12.5" font-weight="650" fill="#85705F">y = x&#178; &#8722; 4</text>
+              </svg>
+            </div>
+            <div>
+              <h3>Maths</h3>
+              <p>Algebra, geometry, calculus, statistics, linear algebra and differential equations &mdash; each with worked examples and adaptive checks.</p>
+              <span class="vh-tile-link">Open the math hub &rarr;</span>
+            </div>
           </a>
-        </div>
-      </div>
-
-      <div class="home-section-head">
-        <h2>Everything you need to master a skill</h2>
-        <p>One system for lessons, practice, mastery tracking and classroom progress.</p>
-      </div>
-
-      <div class="features-grid">
-        <div class="feature-card">
-          <div class="feature-icon">🧠</div>
-          <h3>An AI Tutor That Teaches, Then Coaches</h3>
-          <p>Every skill opens with a written lesson built for it — the idea, worked examples at the difficulty of your card, and the traps to avoid. Vee then asks one question at a time, gives a specific hint when you're stuck, and draws the situation on the board when a picture helps.</p>
-        </div>
-        <div class="feature-card">
-          <div class="feature-icon">📈</div>
-          <h3>Mastery Tracking &amp; Exam Sprints</h3>
-          <p>Every answer updates mastery for that skill. When an exam is close, Vee builds a short sprint plan around the skills you need most.</p>
-        </div>
-        <div class="feature-card">
-          <div class="feature-icon">∑</div>
-          <h3>Advanced LaTeX Math Support</h3>
-          <p>Professional mathematical notation for complex equations. Perfect for calculus, algebra, physics formulas, and advanced STEM coursework.</p>
-        </div>
-        <div class="feature-card">
-          <div class="feature-icon">🃏</div>
-          <h3>Flashcards, Notes &amp; Read-Aloud</h3>
-          <p>Turn missed questions into flashcards, save a session as searchable notes, and have any lesson read aloud in the browser.</p>
-        </div>
-        <div class="feature-card">
-          <div class="feature-icon">👪</div>
-          <h3>Teacher &amp; Parent Progress Reports</h3>
-          <p>Teachers assign sessions and see per-student mastery. Parents can opt into a weekly progress digest by email.</p>
-        </div>
-        <div class="feature-card">
-          <div class="feature-icon">📝</div>
-          <h3>Create & Publish Educational Content</h3>
-          <p>Design and publish your own STEM courses with lessons, question sets, and assessments. Share them with the community and earn volunteer hours.</p>
-        </div>
-        <div class="feature-card">
-          <div class="feature-icon">🏫</div>
-          <h3>School Admin & Teacher Accounts</h3>
-          <p>Schools can create admin accounts to manage teachers, students, and classrooms. Teachers can assign courses, track progress, and provide personalized feedback. Complete classroom management in one platform.</p>
-        </div>
-        <div class="feature-card">
-          <div class="feature-icon">🎯</div>
-          <h3>Drag-and-Drop Student Organization</h3>
-          <p>School admins can quickly organize students by dragging and dropping names into different classes or groups. Intuitive interface for efficient classroom management and student assignment.</p>
-        </div>
-      </div>
-
-      <div class="how-it-works how-it-works-v2">
-        <div class="hiw-head">
-          <span class="hiw-eyebrow">How it works</span>
-          <h2>How Veelearn Transforms STEM Education</h2>
-          <p class="hiw-sub">Three steps from your first sign-in to a skill you actually own.</p>
-        </div>
-        <div class="steps-grid">
-          <div class="step">
-            <span class="step-num" aria-hidden="true">01</span>
-            <h4>Create Your Free Account</h4>
-            <p>Sign up in seconds as a student or educator — no credit card, no catch.</p>
-          </div>
-          <div class="step">
-            <span class="step-num" aria-hidden="true">02</span>
-            <h4>Open a Skill and Learn It</h4>
-            <p>Pick a course and open any skill. Vee writes the lesson first: the idea, worked examples, and the traps to avoid.</p>
-          </div>
-          <div class="step">
-            <span class="step-num" aria-hidden="true">03</span>
-            <h4>Practice Until It's Mastered</h4>
-            <p>Answer one question at a time, get a specific hint when you're stuck, and watch mastery climb toward your goals.</p>
+          <a class="vh-tile" href="physics.html">
+            <div class="vh-tile-art">
+              <svg viewBox="0 0 200 110" role="img" aria-label="A projectile following a curved path above the ground">
+                <path d="M12 92 H188" stroke="#D9C3AE" stroke-width="2" stroke-linecap="round"></path>
+                <path d="M16 92 Q100 -22 184 92" fill="none" stroke="#C2410C" stroke-width="3" stroke-dasharray="1 8" stroke-linecap="round"></path>
+                <path d="M16 92 Q100 -22 184 92" fill="none" stroke="#C2410C" stroke-width="2" opacity="0.35"></path>
+                <circle cx="16" cy="92" r="5" fill="#C2410C"></circle>
+                <circle cx="66" cy="34" r="4" fill="#E9A178"></circle>
+                <circle cx="100" cy="20" r="4" fill="#E9A178"></circle>
+                <circle cx="134" cy="34" r="4" fill="#E9A178"></circle>
+                <circle cx="184" cy="92" r="5" fill="#2A1B12"></circle>
+                <path d="M42 92 Q64 70 86 78" fill="none" stroke="#85705F" stroke-width="1.6" stroke-linecap="round"></path>
+                <text x="100" y="105" text-anchor="middle" font-family="Bricolage Grotesque, Segoe UI, sans-serif" font-size="11" font-weight="650" fill="#85705F">range depends on angle</text>
+              </svg>
+            </div>
+            <div>
+              <h3>Physics</h3>
+              <p>Forces, motion, energy, circuits and waves, with simulations you can change and predict before you run.</p>
+              <span class="vh-tile-link">Open the physics hub &rarr;</span>
+            </div>
+          </a>
+          <a class="vh-tile" href="chemistry.html">
+            <div class="vh-tile-art">
+              <svg viewBox="0 0 200 110" role="img" aria-label="A balanced scale with equal numbers of particles on each side">
+                <path d="M100 24 V86 M76 90 H124" fill="none" stroke="#2A1B12" stroke-width="3" stroke-linecap="round"></path>
+                <path d="M100 24 L40 38 M100 24 L160 38" fill="none" stroke="#2A1B12" stroke-width="3" stroke-linecap="round"></path>
+                <path d="M40 38 V64 M160 38 V64" fill="none" stroke="#B9A390" stroke-width="1.6"></path>
+                <path d="M22 64 H58 Q40 86 22 64 Z" fill="#FCE3D2" stroke="#C2410C" stroke-width="1.8" stroke-linejoin="round"></path>
+                <path d="M142 64 H178 Q160 86 142 64 Z" fill="#FCE3D2" stroke="#C2410C" stroke-width="1.8" stroke-linejoin="round"></path>
+                <circle cx="32" cy="69" r="3.4" fill="#C2410C"></circle>
+                <circle cx="40" cy="73" r="3.4" fill="#C2410C"></circle>
+                <circle cx="48" cy="69" r="3.4" fill="#C2410C"></circle>
+                <circle cx="152" cy="69" r="3.4" fill="#C2410C"></circle>
+                <circle cx="160" cy="73" r="3.4" fill="#C2410C"></circle>
+                <circle cx="168" cy="69" r="3.4" fill="#C2410C"></circle>
+                <circle cx="100" cy="24" r="5" fill="#2A1B12"></circle>
+              </svg>
+            </div>
+            <div>
+              <h3>Chemistry</h3>
+              <p>Atoms, bonding, reactions, stoichiometry and acids &mdash; balances and particle pictures that make the maths visible.</p>
+              <span class="vh-tile-link">Open the chemistry hub &rarr;</span>
+            </div>
+          </a>
+          <div class="vh-tile vh-tile-more">
+            <div>
+              <h3>More ways in</h3>
+              <p>Not sure where to start? Read a guide, browse the library, or see how Veelearn compares with the big names.</p>
+            </div>
+            <div class="vh-links">
+              <a href="guides/how-to-study-for-exams.html">Study guides</a>
+              <a href="blog.html">Blog</a>
+              <a href="blog/biology-learning-resources.html">Biology</a>
+              <a href="simulators.html">Simulations</a>
+              <a href="compare.html">Compare</a>
+            
+            </div>
           </div>
         </div>
-      </div>
+      </section>
+
+      <section class="vh-section" aria-labelledby="vh-more-title">
+        <div class="vh-more-grid">
+          <div>
+            <div class="vh-section-head" style="margin-bottom: 14px;">
+              <h2 id="vh-more-title">Help that stays after the lesson.</h2>
+              <p>Vee is one character across the whole site: the same face, the same name badge, the same promise to make you think before she tells you.</p>
+            </div>
+            <ul class="vh-feature-list">
+              <li>
+                <strong>Teach-back board</strong>
+                Vee draws graphs, balances, number lines and flow diagrams from code, and points at the exact part she is talking about while she explains it.
+              </li>
+              <li>
+                <strong>Ask Vee mid-lesson</strong>
+                Stuck on a sentence? Type a question right beside the lesson. Vee answers in context and points at what she means.
+              </li>
+              <li>
+                <strong>Hint ladder, not spoilers</strong>
+                Wrong answers get a nudge, then a simpler question, then a full re-teach on a fresh example. Never a bare answer key.
+              </li>
+              <li>
+                <strong>Practice that remembers</strong>
+                Missed skills come back in reviews and exam sprints. Flashcards, read-aloud and a scratch pad sit beside every question.
+              </li>
+              <li>
+                <strong>Courses you can build</strong>
+                Make your own course or simulator, get it reviewed, and earn verified volunteer hours for work that helps other students.
+              </li>
+              <li>
+                <strong>Built to stay up</strong>
+                Lightweight pages with checkpoints, fast on old laptops and school Wi-Fi. No install, no account needed to look around.
+              </li>
+            </ul>
+          </div>
+          <aside class="vh-roles" aria-label="Who Veelearn is for">
+            <h3>Who it is for</h3>
+            <a href="for-students.html">Students<span>Free lessons, practice, and volunteer hours for course builders.</span></a>
+            <a href="for-teachers.html">Teachers<span>Assign sessions, watch mastery per student, bring Vee to class.</span></a>
+            <a href="parent-signup.html">Parents<span>See what your child practised and where they got stuck.</span></a>
+            <a href="school-admin-signup.html">School admins<span>Roll out Veelearn across a class, club or whole school.</span></a>
+            <a href="compare.html">Comparing tools?<span>An honest look at Veelearn beside Khan Academy, Brilliant and Aristotle.</span></a>
+          </aside>
+        </div>
+      </section>
+
+      <section class="vh-free" aria-labelledby="vh-free-title">
+        <div>
+          <h2 id="vh-free-title">Free is the whole business model.</h2>
+          <p>Veelearn is a fiscally sponsored project of The Hack Foundation, a 501(c)(3) nonprofit. Grants and donations pay for the servers, so every lesson, check and simulation stays free for students.</p>
+        </div>
+        <div class="vh-free-actions">
+          <a class="vh-btn-primary" href="student-signup.html">Create a free account</a>
+          <a class="vh-btn-ghost-light" href="https://hcb.hackclub.com/veelearn" target="_blank" rel="noopener noreferrer">Donate</a>
+        </div>
+      </section>
     </section>
 
     <!-- AUTH SECTION -->
@@ -477,10 +664,10 @@
           Only register for these if your school has told you to.
         </p>
         <p style="font-size: 0.9em;">
-          <a href="school-admin-signup.html" style="color: var(--accent);">🏫 School Admin</a> | 
-          <a href="teacher-signup.html" style="color: var(--accent);">👨‍🏫 Teacher</a> | 
-          <a href="student-signup.html" style="color: var(--accent);">🎓 Student</a> | 
-          <a href="parent-signup.html" style="color: var(--accent);">👨‍👩‍👧 Parent</a>
+          <a href="school-admin-signup.html" style="color: var(--accent);">School Admin</a> | 
+          <a href="teacher-signup.html" style="color: var(--accent);">Teacher</a> | 
+          <a href="student-signup.html" style="color: var(--accent);">Student</a> | 
+          <a href="parent-signup.html" style="color: var(--accent);">Parent</a>
         </p>
         <p>
           Already have an account? <a href="#" id="show-login">Login here</a>
@@ -494,7 +681,7 @@
         <div>
           <h1>Your Dashboard</h1>
           <p class="subtext" style="font-size: 16px;">Welcome to Veelearn, <span id="user-email"
-              style="font-weight: 600; color: var(--primary);"></span>! 👋</p>
+              style="font-weight: 600; color: var(--primary);"></span>!</p>
         </div>
       </div>
       <!-- SUPERADMIN DASHBOARD -->
@@ -618,7 +805,7 @@
           <div id="my-classes-list"></div>
           <h5>Create Assignment</h5>
           <input type="text" id="assignmentCourseSearch" placeholder="🔍 Search courses..."
-            style="width: 100%; padding: 10px; margin-bottom: 10px; background: #222; color: #fff; border: 1px solid #667eea; border-radius: 4px;" />
+            style="width: 100%; padding: 10px; margin-bottom: 10px; background: #222; color: #fff; border: 1px solid #C2410C; border-radius: 4px;" />
           <select id="assignment-course-select"
             style="width: 100%; padding: 10px; margin-bottom: 10px; background: #222; color: #fff; border: 1px solid #555; border-radius: 4px;">
             <option value="">Select a course...</option>
@@ -1158,7 +1345,7 @@
           target="_blank">latex4technics.com</a></p>
 
       <button type="button" id="close-latex-help-btn"
-        style="padding: 8px 16px; background: #667eea; color: white; border: none; border-radius: 4px; cursor: pointer;">Close</button>
+        style="padding: 8px 16px; background: #C2410C; color: white; border: none; border-radius: 4px; cursor: pointer;">Close</button>
     </div>
   </div>
 
@@ -1345,8 +1532,8 @@
         <button type="button" id="study-coach-send" class="primary-btn" style="padding:10px 14px; white-space:nowrap;">Send</button>
       </div>
     </div>
-    <button type="button" id="study-coach-fab" title="Study coach"
-      style="width:56px;height:56px;border-radius:50%;border:none;cursor:pointer;background:linear-gradient(135deg,#667eea,#764ba2);color:#fff;font-size:14px;font-weight:800;box-shadow:0 4px 16px rgba(102,126,234,.5);">AI</button>
+    <button type="button" id="study-coach-fab" title="Ask Vee"
+      style="width:56px;height:56px;border-radius:50%;border:none;cursor:pointer;background:#C2410C;color:#FFF8F0;font-size:13px;font-weight:700;font-family:'Bricolage Grotesque',sans-serif;box-shadow:0 6px 18px rgba(194,65,12,.38);">Vee</button>
   </div>
 
   <script src="logger.js" defer></script>
@@ -1388,6 +1575,7 @@
     </div>
   </div>
 
+  <script src="vee-home.js?v=1" defer></script>
   <script src="script.js?v=40" defer></script>
   <script src="session-panels.js?v=3" defer></script>
   <script src="course-editor-ux.js?v=1" defer></script>

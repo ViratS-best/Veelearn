@@ -1,15 +1,21 @@
 /**
- * The study buddy as a rig.
+ * Vee: the study buddy as a rig.
  *
- * Four behaviours, no game engine:
- *   1. eyes follow the cursor (damped pupil vector, clamped inside the iris)
- *   2. it moves alongside what it is explaining and looks at it
- *   3. it can point, hold a pencil and fall asleep
- *   4. it never covers the answer options
+ * Vee is a character, not a chat box. She has a face, a name and a voice, and
+ * every move has a cause:
+ *   1. her eyes follow the pointer and the thing she is explaining
+ *   2. she walks to the nearest free spot beside what she points at
+ *   3. a pointer stroke draws from her hand to the exact words, with a ring
+ *      on the target, then fades
+ *   4. her speech bubble has her name, types its words while her mouth moves,
+ *      and follows her if she walks again
+ *   5. she reacts: a hop and a cheer when the learner is right, a small droop
+ *      and a think when they are not
+ *   6. she never covers the answer options, and can be dragged out of the way
  *
- * One rAF loop for the whole character. Rects are cached on resize/scroll; the
- * pointermove handler only writes two numbers. Everything degrades to a static
- * pose under prefers-reduced-motion or on low-core devices.
+ * One rAF loop for the whole character. Rects are refreshed while the page is
+ * live; the pointermove handler only writes two numbers. Everything degrades to
+ * a static pose under prefers-reduced-motion or on low-core devices.
  */
 (function (global) {
   'use strict';
@@ -17,9 +23,10 @@
   const R_MAX = 9; // rig units of pupil travel inside the iris
   const FAR = 620; // px at which pupils are fully deflected (eye-relative)
   const BOB_MS = 3000; // idle bob period
-  const IDLE_DRIFT_MS = 12000;
+  const IDLE_DRIFT_MS = 14000;
   const DRAG_KEY = 'veelearnMascotPos';
   const DRAG_SLOP = 4; // px before a press counts as a drag, not a click
+  const WALK_MS = 440;
 
   const MOUTH = {
     idle: 'M54 61.5 Q64 68 74 61.5',
@@ -71,7 +78,7 @@
     parts: {},
     pointer: { x: 0, y: 0, t: 0 },
     pupils: { l: { x: 0, y: 0 }, r: { x: 0, y: 0 } },
-    target: { x: 0, y: 0 }, // dock transform target (px, relative to stage)
+    target: { x: 0, y: 0 }, // dock position (px, relative to stage)
     targetFlip: 1,
     rects: { l: null, r: null, stage: null },
     rectsDirty: false,
@@ -79,16 +86,31 @@
     last: 0,
     lastNarration: performance.now(),
     rectsAt: 0,
-    manual: false, // the learner placed Vee here: the tutor stops moving it
+    manual: false, // the learner placed Vee here: the tutor stops moving her
     dragging: false,
     dragAt: 0,
     bubbleEl: null,
     bubbleTimer: null,
+    bubbleTypeTimer: null,
+    resolveBubble: null,
+    bubbleText: '',
     blinkAt: 0,
     reduced: false,
     lite: false,
     onMove: null,
-    onScroll: null
+    onScroll: null,
+    onResize: null,
+    resizeTimer: null,
+    walkTimer: null,
+    waveTimer: null,
+    pointerSvg: null,
+    pointerPath: null,
+    pointerRing: null,
+    pointerFade: null,
+    pointerStart: null,
+    lastAnchor: null,
+    placement: null,
+    aim: null
   };
 
   // ------------------------------------------------------------------ helpers
@@ -97,6 +119,8 @@
   }
 
   function stageRect() {
+    const host = state.host && state.host.getBoundingClientRect && state.host.getBoundingClientRect();
+    if (host && host.width > 0) return host;
     const stage = document.querySelector('.sx-stage') || document.body;
     return stage.getBoundingClientRect();
   }
@@ -154,14 +178,17 @@
     if (!state.dock) return;
     state.target = { x, y };
     if (flip) state.targetFlip = flip;
-    state.dock.style.transition = instant || state.reduced ? 'none' : 'transform 340ms cubic-bezier(.22,.72,.24,1)';
-    state.dock.style.transform = `translate(${x}px, ${y}px) scaleX(${state.targetFlip === -1 ? -1 : 1})`;
+    state.dock.style.transition =
+      instant || state.reduced ? 'none' : `transform ${WALK_MS}ms cubic-bezier(.22,.68,.12,1)`;
+    state.dock.style.transform = `translate(${x}px, ${y}px)`;
+    state.dock.classList.toggle('is-flipped', state.targetFlip === -1);
+    if (state.bubbleEl && !state.bubbleEl.hidden) placeBubble();
   }
 
   /**
    * Drag Vee out of the way. A press only becomes a drag after a few pixels, so
-   * the click that opens the board still works; once dragged, the tutor stops
-   * moving the mascot and the spot is remembered across sessions.
+   * the click that opens help still works; once dragged, the tutor stops moving
+   * Vee and the spot is remembered across sessions.
    */
   function enableDrag(dock) {
     let start = null;
@@ -193,7 +220,8 @@
       const y = clamp(start.y + dy, 8, Math.max(8, stage.height - size - 8));
       state.manual = true;
       state.target = { x, y };
-      dock.style.transform = `translate(${x}px, ${y}px) scaleX(${state.targetFlip === -1 ? -1 : 1})`;
+      dock.style.transform = `translate(${x}px, ${y}px)`;
+      if (state.bubbleEl && !state.bubbleEl.hidden) placeBubble();
     });
 
     const finish = () => {
@@ -206,6 +234,7 @@
       state.dragAt = Date.now();
       state.lastNarration = Date.now();
       rememberPos(state.target.x, state.target.y, state.rects.stage || stageRect());
+      hidePointer();
       hideBubble();
     };
     dock.addEventListener('pointerup', finish);
@@ -219,7 +248,6 @@
     state.dragAt = 0;
     if (state.lastAnchor) moveTo(state.lastAnchor, state.placement);
     else park();
-
   }
 
   function readRects() {
@@ -229,8 +257,8 @@
     // looks, so measuring it feeds its own offset back into the aim.
     const l = state.parts.eyeL && state.parts.eyeL.getBoundingClientRect();
     const r = state.parts.eyeR && state.parts.eyeR.getBoundingClientRect();
-    state.rects.l = l;
-    state.rects.r = r;
+    state.rects.l = l && l.width ? l : null;
+    state.rects.r = r && r.width ? r : null;
     const target = state.lastAnchor;
     const anchor = target && target.isConnected && target.getClientRects().length ? target.getBoundingClientRect() : null;
     state.aim = anchor ? { x: anchor.left + anchor.width / 2, y: anchor.top + anchor.height / 2 } : null;
@@ -249,6 +277,7 @@
     if (!state.root) return;
 
     state.root.setAttribute('data-mood', mood);
+    state.dock.setAttribute('data-vee-mood', mood);
 
     const mouth = state.parts.mouth;
     if (mouth) mouth.setAttribute('d', MOUTH[mood]);
@@ -271,8 +300,8 @@
     if (state.parts.browR) state.parts.browR.style.transform = brow[1];
 
     // arms: up for cheer, out for pointing, tucked otherwise
-    const armL = { cheer: 'rotate(78deg)' }[mood] || 'rotate(0deg)';
-    const armR = { cheer: 'rotate(-78deg)', pointing: 'rotate(-48deg)', writing: 'rotate(-30deg)' }[mood] || 'rotate(0deg)';
+    const armL = { cheer: 'rotate(78deg)', happy: 'rotate(24deg)' }[mood] || 'rotate(0deg)';
+    const armR = { cheer: 'rotate(-78deg)', pointing: 'rotate(-52deg)', writing: 'rotate(-30deg)' }[mood] || 'rotate(0deg)';
     if (state.parts.armL) state.parts.armL.style.transform = armL;
     if (state.parts.armR) state.parts.armR.style.transform = armR;
 
@@ -294,13 +323,98 @@
     setTimeout(() => body.classList.remove('rig-hop'), 520);
   }
 
+  /** A small hello: open smile, one wave, a hop, then back to idle. */
+  function greet() {
+    if (!state.ready) return;
+    setMood('happy');
+    hop();
+    if (!state.reduced) {
+      state.dock.classList.remove('is-waving');
+      void state.dock.offsetWidth;
+      state.dock.classList.add('is-waving');
+    }
+    clearTimeout(state.waveTimer);
+    state.waveTimer = setTimeout(() => {
+      state.dock.classList.remove('is-waving');
+      if (state.mood === 'happy') setMood('idle');
+    }, 1400);
+  }
+
+  /** A short body reaction, used by grading: 'right' cheers, 'wrong' droops. */
+  function react(kind) {
+    if (!state.ready) return;
+    if (kind === 'right') {
+      setMood('cheer');
+      hop();
+      return;
+    }
+    if (kind === 'wrong') {
+      setMood('oops');
+      if (!state.reduced) {
+        state.dock.classList.remove('is-drooping');
+        void state.dock.offsetWidth;
+        state.dock.classList.add('is-drooping');
+        setTimeout(() => state.dock.classList.remove('is-drooping'), 700);
+      }
+      return;
+    }
+    if (kind === 'think') setMood('thinking');
+    if (kind === 'point') setMood('pointing');
+  }
+
   // -------------------------------------------------------------- movement
   function mascotSize() {
-    return state.dock.offsetWidth || 58;
+    return state.dock.offsetWidth || 72;
   }
 
   function homePosition(stage) {
     return { x: Math.max(8, stage.width - mascotSize() - 8), y: 8 };
+  }
+
+  function overlaps(a, b, pad) {
+    const p = pad || 0;
+    return !(a.x + a.w + p <= b.x || b.x + b.w + p <= a.x || a.y + a.h + p <= b.y || b.y + b.h + p <= a.y);
+  }
+
+  /**
+   * Pick where Vee stands so she is beside the target, never on top of it, and
+   * inside the stage. The card reserves a right-hand gutter on wide screens, so
+   * that is tried first; on narrow screens the nearest free side wins.
+   */
+  function pickSpot(target, stage, size) {
+    const s = { x: 0, y: 0, w: stage.width, h: stage.height };
+    const t = {
+      x: target.left - stage.left,
+      y: target.top - stage.top,
+      w: target.width,
+      h: target.height
+    };
+    const margin = 8;
+    const maxX = Math.max(margin, s.w - size - margin);
+    const maxY = Math.max(margin, s.h - size - margin);
+    const centerY = t.y + t.h / 2;
+    const options = q('#sx-options');
+    let optionsBox = null;
+    if (options && !options.hidden && options.getClientRects && options.getClientRects().length) {
+      const r = options.getBoundingClientRect();
+      const insideOptions = target.closest && target.closest('#sx-options');
+      if (!insideOptions) optionsBox = { x: r.left - stage.left, y: r.top - stage.top, w: r.width, h: r.height };
+    }
+    const candidates = [
+      { x: s.w - size - margin, y: centerY - size / 2 },
+      { x: t.x + t.w + 14, y: centerY - size / 2 },
+      { x: t.x - size - 14, y: centerY - size / 2 },
+      { x: t.x + t.w / 2 - size / 2, y: t.y - size - 10 },
+      { x: t.x + t.w / 2 - size / 2, y: t.y + t.h + 10 }
+    ];
+    for (const c of candidates) {
+      if (c.x < margin - 0.5 || c.y < margin - 0.5 || c.x > maxX + 0.5 || c.y > maxY + 0.5) continue;
+      const box = { x: c.x, y: c.y, w: size, h: size };
+      if (overlaps(box, t, 6)) continue;
+      if (optionsBox && overlaps(box, optionsBox, 4)) continue;
+      return { x: clamp(c.x, margin, maxX), y: clamp(c.y, margin, maxY) };
+    }
+    return null;
   }
 
   function moveTo(anchorEl, opts = {}) {
@@ -312,85 +426,242 @@
     state.placement = { near: opts.near };
     state.lastNarration = performance.now();
     invalidate();
-    if (state.dragging) return Promise.resolve();
 
     const stage = stageRect();
     const size = mascotSize();
-    const fallback = target.closest('#sx-intro') ? q('#sx-intro-skill') : q('#sx-stem');
-    const coach = target.closest('.sx-coach');
-    const nearby = size < 70 && (q(opts.near) || (coach && coach.querySelector('.sx-coach-head')) || fallback);
-    const rect = (nearby || target).getBoundingClientRect();
-    const x = Math.max(8, stage.width - size - 8);
-    const y = clamp(rect.top - stage.top + Math.min(rect.height / 2, 28) - size / 2, 8, Math.max(8, stage.height - size - 8));
     const anchor = target.getBoundingClientRect();
-    const flip = anchor.left + anchor.width / 2 > stage.left + (state.manual ? state.target.x : x) + size / 2 ? 1 : -1;
-    if (state.manual) {
-      setDock(state.target.x, state.target.y, flip, true);
+    const spot = pickSpot(anchor, stage, size);
+    const fallback = homePosition(stage);
+    const dest = spot || fallback;
+    const dockCenter = dest.x + size / 2;
+    // Face the thing being explained: arm on the side nearest the target.
+    const flip = anchor.left + anchor.width / 2 >= stage.left + dockCenter ? 1 : -1;
+
+    if (state.manual || state.dragging) {
+      state.targetFlip = flip;
+      if (state.dock) state.dock.classList.toggle('is-flipped', flip === -1);
       return Promise.resolve();
     }
-    if (!opts.instant && Math.abs(y - state.target.y) > 36) hop();
-    setDock(x, y, flip, opts.instant);
-    return opts.instant || state.reduced ? Promise.resolve() : new Promise((resolve) => setTimeout(resolve, 340));
+
+    const dist = Math.hypot(dest.x - state.target.x, dest.y - state.target.y);
+    const moved = dist > 10;
+    if (moved && !opts.instant && !state.reduced) {
+      if (dist > 48) hop();
+      clearTimeout(state.walkTimer);
+      state.dock.classList.add('is-walking');
+      state.walkTimer = setTimeout(() => state.dock.classList.remove('is-walking'), WALK_MS + 60);
+    }
+    setDock(dest.x, dest.y, flip, opts.instant);
+    return opts.instant || state.reduced ? Promise.resolve() : new Promise((resolve) => setTimeout(resolve, Math.min(WALK_MS, 140 + dist * 0.6)));
+  }
+
+  // --------------------------------------------------------------- pointer ink
+  function ensurePointer() {
+    if (state.pointerSvg || !state.host) return;
+    const NS = 'http://www.w3.org/2000/svg';
+    const svg = document.createElementNS(NS, 'svg');
+    svg.setAttribute('class', 'vee-pointer');
+    svg.setAttribute('aria-hidden', 'true');
+    const ring = document.createElementNS(NS, 'circle');
+    ring.setAttribute('class', 'vee-pointer-ring');
+    ring.setAttribute('r', '10');
+    const path = document.createElementNS(NS, 'path');
+    path.setAttribute('class', 'vee-pointer-line');
+    svg.append(ring, path);
+    state.host.appendChild(svg);
+    state.pointerSvg = svg;
+    state.pointerPath = path;
+    state.pointerRing = ring;
+  }
+
+  function hidePointer() {
+    clearTimeout(state.pointerFade);
+    if (!state.pointerSvg) return;
+    state.pointerSvg.classList.remove('is-in', 'is-out');
+  }
+
+  /** Draw a curved stroke from Vee's pointing hand to the target, then fade. */
+  function drawPointer(target) {
+    if (!state.ready || !state.dock || !state.pointerPath) return;
+    const stage = stageRect();
+    const size = mascotSize();
+    const rect = target.getBoundingClientRect();
+    if (!rect.width && !rect.height) return;
+    const handX = state.targetFlip === 1 ? state.target.x + size * 0.78 : state.target.x + size * 0.22;
+    const handY = state.target.y + size * 0.64;
+    // Aim at the point on the target closest to Vee's hand. Pointing at the
+    // middle of a full-width paragraph would drag the ring across half the page.
+    const rLeft = rect.left - stage.left;
+    const rTop = rect.top - stage.top;
+    const nx = clamp(handX, rLeft + 14, Math.max(rLeft + 14, rLeft + rect.width - 14));
+    const ny = clamp(handY, rTop + 8, Math.max(rTop + 8, rTop + rect.height - 8));
+    const txClamped = clamp(nx, 6, stage.width - 6);
+    const ty = clamp(ny, 10, stage.height - 10);
+    const distance = Math.hypot(txClamped - handX, ty - handY);
+    if (distance < 18) return;
+    // A gentle arc: the control point lifts above the straight line.
+    const mx = (handX + txClamped) / 2;
+    const my = (handY + ty) / 2;
+    const lift = clamp(distance * 0.18, 12, 46);
+    const cy = my - lift;
+    state.pointerPath.setAttribute('d', `M ${handX} ${handY} Q ${mx} ${cy} ${txClamped} ${ty}`);
+    state.pointerRing.setAttribute('cx', txClamped);
+    state.pointerRing.setAttribute('cy', ty);
+    state.pointerStart = { x: handX, y: handY };
+    state.pointerSvg.classList.remove('is-out');
+    state.pointerSvg.classList.add('is-in');
+    if (state.pointerPath.getTotalLength) {
+      const len = state.pointerPath.getTotalLength();
+      state.pointerPath.style.strokeDasharray = String(len);
+      if (state.reduced) {
+        state.pointerPath.style.strokeDashoffset = '0';
+      } else {
+        state.pointerPath.style.transition = 'none';
+        state.pointerPath.style.strokeDashoffset = String(len);
+        void state.pointerPath.getBoundingClientRect();
+        state.pointerPath.style.transition = 'stroke-dashoffset 380ms cubic-bezier(.3,.7,.2,1)';
+        state.pointerPath.style.strokeDashoffset = '0';
+      }
+    }
+    clearTimeout(state.pointerFade);
+    state.pointerFade = setTimeout(() => {
+      if (state.pointerSvg) state.pointerSvg.classList.add('is-out');
+    }, state.reduced ? 900 : 2000);
   }
 
   // --------------------------------------------------------------- bubble
-  function say(text, ms) {
+  function placeBubble() {
+    const bubble = state.bubbleEl;
+    if (!bubble) return;
+    const stage = stageRect();
+    const size = mascotSize();
+    const bw = bubble.offsetWidth || 220;
+    const bh = bubble.offsetHeight || 64;
+    const dockCx = state.target.x + size / 2;
+    // Prefer above-right of Vee, flip side if it would leave the stage.
+    let left = state.targetFlip === 1 ? state.target.x + size * 0.55 : state.target.x - bw + size * 0.45;
+    left = clamp(left, 8, Math.max(8, stage.width - bw - 8));
+    let top = state.target.y - bh - 12;
+    let side = 'top';
+    if (top < 6) {
+      top = state.target.y + size + 8;
+      side = 'bottom';
+    }
+    top = clamp(top, 6, Math.max(6, stage.height - bh - 6));
+    bubble.style.left = `${left}px`;
+    bubble.style.top = `${top}px`;
+    bubble.style.setProperty('--vee-bubble-tail', `${clamp(dockCx - left - 10, 18, bw - 34)}px`);
+    bubble.dataset.side = side;
+  }
+
+  /**
+   * Say a line in Vee's bubble: her name above, words typed out while her
+   * mouth moves, the bubble anchored to her and held long enough to read.
+   */
+  function say(text, ms, opts) {
     if (!state.ready) return Promise.resolve();
     const clean = String(text == null ? '' : text).trim();
     if (!clean) return Promise.resolve();
+    const options = opts || {};
 
     // 140 chars per bubble, per the spec; longer copy is split, never truncated.
     const chunks = [];
     let rest = clean;
-    while (rest.length > 140) {
-      const cut = rest.lastIndexOf(' ', 140);
-      chunks.push(rest.slice(0, cut > 40 ? cut : 140));
-      rest = rest.slice(cut > 40 ? cut + 1 : 140);
+    while (rest.length > 150) {
+      const cut = rest.lastIndexOf(' ', 150);
+      chunks.push(rest.slice(0, cut > 50 ? cut : 150));
+      rest = rest.slice(cut > 50 ? cut + 1 : 150);
     }
     if (rest) chunks.push(rest);
 
     const bubble = state.bubbleEl;
     if (!bubble) return Promise.resolve();
-
     hideBubble();
-    bubble.hidden = false;
-    bubble.textContent = chunks[0];
-    bubble.classList.add('is-in');
-    const stage = stageRect();
-    const size = mascotSize();
-    const top = state.target.y + size - 8;
-    bubble.style.left = `${clamp(state.target.x - bubble.offsetWidth + size, 8, Math.max(8, stage.width - bubble.offsetWidth - 8))}px`;
-    bubble.style.top = `${clamp(top, 8, Math.max(8, stage.height - bubble.offsetHeight - 8))}px`;
 
-    const hold = ms || Math.max(1400, chunks[0].length * 34);
+    let index = 0;
     return new Promise((resolve) => {
       state.resolveBubble = resolve;
-      state.bubbleTimer = setTimeout(() => {
-        state.resolveBubble = null;
-        bubble.classList.remove('is-in');
-        bubble.hidden = true;
-        if (chunks.length > 1) say(chunks.slice(1).join(' '), ms).then(resolve);
-        else resolve();
-      }, hold);
+      const next = () => {
+        if (!state.resolveBubble) return;
+        const chunk = chunks[index];
+        if (!chunk) {
+          hideBubble();
+          if (state.bubbleEl) state.bubbleEl.hidden = true;
+          if (state.mood === 'talking') setMood('idle');
+          const done = state.resolveBubble;
+          state.resolveBubble = null;
+          if (done) done();
+          return;
+        }
+        bubble.hidden = false;
+        bubble.innerHTML = '';
+        const name = document.createElement('span');
+        name.className = 'vee-bubble-name';
+        name.textContent = options.name || 'Vee';
+        const body = document.createElement('span');
+        body.className = 'vee-bubble-text';
+        bubble.append(name, body);
+        bubble.classList.add('is-in');
+        placeBubble();
+        state.dock.classList.add('is-talking');
+        if (state.mood !== 'cheer' && state.mood !== 'happy') setMood('talking');
+
+        const full = chunk;
+        let shown = 0;
+        const step = state.reduced ? full.length : Math.max(1, Math.round(full.length / Math.min(90, full.length * 0.9)));
+        clearInterval(state.bubbleTypeTimer);
+        const paint = () => {
+          shown = Math.min(full.length, shown + step);
+          body.textContent = full.slice(0, shown);
+          placeBubble();
+          if (shown >= full.length) {
+            clearInterval(state.bubbleTypeTimer);
+            state.bubbleTypeTimer = null;
+          }
+        };
+        if (state.reduced) {
+          body.textContent = full;
+          placeBubble();
+        } else {
+          state.bubbleTypeTimer = setInterval(paint, 26);
+        }
+
+        const hold = ms || Math.max(1900, full.length * 38);
+        clearTimeout(state.bubbleTimer);
+        state.bubbleTimer = setTimeout(() => {
+          state.dock.classList.remove('is-talking');
+          bubble.classList.remove('is-in');
+          index += 1;
+          state.bubbleTimer = setTimeout(next, 180);
+        }, hold + (state.reduced ? 0 : full.length * 26));
+      };
+      next();
     });
   }
 
   function hideBubble() {
-    if (!state.bubbleEl) return;
     clearTimeout(state.bubbleTimer);
-    if (state.resolveBubble) state.resolveBubble();
+    clearInterval(state.bubbleTypeTimer);
+    if (state.dock) state.dock.classList.remove('is-talking');
+    if (state.bubbleEl) {
+      state.bubbleEl.classList.remove('is-in');
+      state.bubbleEl.hidden = true;
+    }
+    const done = state.resolveBubble;
     state.resolveBubble = null;
-    state.bubbleEl.classList.remove('is-in');
-    state.bubbleEl.hidden = true;
+    if (done) done();
   }
 
   // --------------------------------------------------------------- pointing
   function pointAt(anchorEl, opts) {
     const options = opts || {};
-    setMood(options.mood || 'pointing');
     const target = q(anchorEl);
+    if (!target) return Promise.resolve();
+    setMood(options.mood || 'pointing');
     return moveTo(target, options).then(() => {
-      if (options.text && target === state.lastAnchor) return say(options.text, options.ms);
+      if (state.lastAnchor !== target) return undefined;
+      drawPointer(target);
+      if (options.text) return say(options.text, options.ms);
       return undefined;
     });
   }
@@ -400,6 +671,7 @@
     state.lastAnchor = null;
     state.aim = null;
     state.placement = null;
+    hidePointer();
     if (state.manual || !state.dock) return;
     const home = homePosition(stageRect());
     setDock(home.x, home.y, -1);
@@ -413,16 +685,14 @@
 
     if (state.rectsDirty) readRects();
     // The mascot walks and hops: its eyes move with it, so a cached rect makes the
-    // pupils point at where it used to stand. Refresh while the page is live.
+    // pupils point at where she used to stand. Refresh while the page is live.
     if (now - state.rectsAt > 220) {
       readRects();
       state.rectsAt = now;
     }
 
-    // eyes
     updatePupils(easeFactor(dt));
 
-    // bob + blink
     if (!state.reduced && !state.lite) {
       if (state.bobEl) {
         const phase = (now % BOB_MS) / BOB_MS;
@@ -430,10 +700,10 @@
         state.bobEl.style.transform = `translateY(${bob.toFixed(2)}px)`;
       }
       if (now > state.blinkAt) {
-        state.blinkAt = now + 4000 + Math.random() * 2000;
+        state.blinkAt = now + 3800 + Math.random() * 2200;
         blink();
       }
-      if (state.mood === 'idle' && now - state.lastNarration > IDLE_DRIFT_MS) {
+      if (state.mood === 'idle' && (!state.bubbleEl || state.bubbleEl.hidden) && now - state.lastNarration > IDLE_DRIFT_MS) {
         drift();
       }
     }
@@ -442,7 +712,7 @@
   }
 
   /**
-   * Move both pupils toward the last known cursor.
+   * Move both pupils toward the last known cursor (or the aim point).
    * @param {number} a ease factor: 1 snaps, <1 eases.
    */
   function updatePupils(a) {
@@ -457,9 +727,8 @@
       const cur = state.pupils[key];
       cur.x += (t.x - cur.x) * factor;
       cur.y += (t.y - cur.y) * factor;
-      // The dock flips with scaleX(-1) when the mascot faces left, and that mirror
-      // applies to the pupils too. Negating the horizontal offset keeps the eyes
-      // pointing at the cursor instead of the opposite side of the card.
+      // Only the SVG flips when Vee faces left, so the pupils inside it flip too.
+      // Negating the horizontal offset keeps her eyes on the target.
       const flip = state.targetFlip === -1 ? -1 : 1;
       pupil.style.transform = `translate(${(cur.x * flip).toFixed(2)}px, ${cur.y.toFixed(2)}px)`;
     });
@@ -477,6 +746,7 @@
     [eyeL, eyeR].forEach((eye) => {
       eye.style.transform = 'scaleY(0.12)';
       eye.style.transformOrigin = 'center';
+      eye.style.transformBox = 'fill-box';
     });
     setTimeout(() => {
       [eyeL, eyeR].forEach((eye) => {
@@ -486,7 +756,7 @@
   }
 
   function drift() {
-    if (state.manual) return;
+    if (state.manual || state.lastAnchor) return;
     const stage = state.rects.stage || stageRect();
     state.lastNarration = performance.now();
     const rest = homePosition(stage);
@@ -509,30 +779,46 @@
 
     const dock = document.createElement('button');
     dock.type = 'button';
-    dock.className = 'sx-mascot-dock';
-    dock.setAttribute('aria-label', 'Get help from Vee');
+    dock.className = 'sx-mascot-dock is-flipped';
+    dock.setAttribute('aria-label', 'Ask Vee for help');
     const bob = document.createElement('span');
     bob.className = 'sx-mascot-bob';
     const holder = document.createElement('span');
     holder.setAttribute('aria-hidden', 'true');
     holder.className = 'sx-mascot-svg';
     bob.appendChild(holder);
+    const tag = document.createElement('span');
+    tag.className = 'vee-name-tag';
+    tag.setAttribute('aria-hidden', 'true');
+    tag.textContent = 'Vee';
+    bob.appendChild(tag);
     dock.appendChild(bob);
     mount.appendChild(dock);
 
+    // The bubble lives on the stage, not inside Vee's host: the host sits below
+    // the answer options in the stacking order (so clicks reach buttons), and a
+    // bubble inside it would be painted under the options it is talking about.
     const bubble = document.createElement('div');
     bubble.className = 'sx-mascot-bubble';
     bubble.hidden = true;
     bubble.setAttribute('role', 'status');
-    mount.appendChild(bubble);
+    (mount.parentElement || mount).appendChild(bubble);
 
     state.dock = dock;
     state.bobEl = bob;
     state.bubbleEl = bubble;
+    // The bubble wraps its text as it types: re-place it when its size changes so
+    // it stays inside the stage and never drifts off the right edge.
+    if (window.ResizeObserver) {
+      if (state.bubbleRO) state.bubbleRO.disconnect();
+      state.bubbleRO = new ResizeObserver(() => {
+        if (state.bubbleEl && !state.bubbleEl.hidden) placeBubble();
+      });
+      state.bubbleRO.observe(bubble);
+    }
+    ensurePointer();
     enableDrag(dock);
 
-    // Crossing the split-screen threshold re-homes the mascot instead of
-    // leaving it parked at coordinates from the other width.
     if (!state.onResize) {
       state.onResize = () => {
         invalidate();
@@ -540,14 +826,17 @@
         clearTimeout(state.resizeTimer);
         state.resizeTimer = setTimeout(() => {
           invalidate();
+          if (state.dragging) return;
           if (state.manual) {
             const kept = restorePos(stageRect());
             if (kept) setDock(kept.x, kept.y);
             return;
           }
           if (state.lastAnchor && state.lastAnchor.getClientRects().length) {
-            moveTo(state.lastAnchor, { ...state.placement, instant: true });
+            moveTo(state.lastAnchor, Object.assign({}, state.placement, { instant: true }));
           } else park();
+          if (state.bubbleEl && !state.bubbleEl.hidden) placeBubble();
+          hidePointer();
         }, 180);
       };
       global.addEventListener('resize', state.onResize);
@@ -589,6 +878,7 @@
         const restored = restorePos(stage);
         state.manual = Boolean(restored);
         const initial = restored || homePosition(stage);
+        state.targetFlip = -1;
         setDock(initial.x, initial.y, -1, true);
         state.ready = true;
         setMood(options.mood || 'idle');
@@ -598,7 +888,10 @@
           state.pointer.y = e.clientY;
           state.pointer.t = performance.now();
         };
-        state.onScroll = invalidate;
+        state.onScroll = () => {
+          invalidate();
+          if (state.pointerSvg && state.pointerSvg.classList.contains('is-in')) hidePointer();
+        };
         window.addEventListener('pointermove', state.onMove, { passive: true });
         window.addEventListener('resize', invalidate);
         window.addEventListener('scroll', state.onScroll, { passive: true });
@@ -613,7 +906,7 @@
       .catch(() => {
         // No rig (offline, 404): fall back to the flat mascot, parked in its corner
         // so it can never sit on top of the answer options.
-        holder.innerHTML = `<img src="assets/learner/mascot.svg" alt="" width="112" height="112">`;
+        holder.innerHTML = `<img src="assets/learner/mascot.svg" alt="" width="96" height="96">`;
         state.ready = true;
         state.reduced = true;
         readRects();
@@ -621,6 +914,7 @@
         const kept = restorePos(stageBox);
         state.manual = Boolean(kept);
         const initial = kept || homePosition(stageBox);
+        state.targetFlip = -1;
         setDock(initial.x, initial.y, -1, true);
         return api;
       });
@@ -635,7 +929,24 @@
     if (state.onResize) window.removeEventListener('resize', state.onResize);
     state.onResize = null;
     clearTimeout(state.resizeTimer);
+    clearTimeout(state.walkTimer);
+    clearTimeout(state.waveTimer);
     hideBubble();
+    hidePointer();
+    if (state.pointerSvg) {
+      state.pointerSvg.remove();
+      state.pointerSvg = null;
+      state.pointerPath = null;
+      state.pointerRing = null;
+    }
+    if (state.bubbleRO) {
+      state.bubbleRO.disconnect();
+      state.bubbleRO = null;
+    }
+    if (state.bubbleEl) {
+      state.bubbleEl.remove();
+      state.bubbleEl = null;
+    }
     if (state.host) state.host.innerHTML = '';
     state.ready = false;
   }
@@ -657,6 +968,8 @@
   const api = {
     attach,
     destroy,
+    greet,
+    react,
     hop,
     mood: setMood,
     moveTo,
@@ -664,6 +977,7 @@
     pointAt,
     say,
     hideBubble,
+    hidePointer,
     writing,
     invalidate,
     poseOnce,
@@ -672,7 +986,7 @@
     moods: Object.keys(MOUTH),
     isReady: () => state.ready,
     isManual: () => state.manual,
-    // A drag ends in a click event: the page must not read that as "open the board".
+    // A drag ends in a click event: the page must not read that as "open help".
     wasDragged: () => Date.now() - state.dragAt < 400,
     resetPosition,
     isReduced: () => state.reduced || prefersReduced(),

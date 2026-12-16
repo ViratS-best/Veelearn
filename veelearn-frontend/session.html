@@ -17,7 +17,7 @@
     </script>
     <script defer src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-svg.js"></script>
     <link rel="stylesheet" href="styles-learner-shell.css?v=23">
-    <link rel="stylesheet" href="session.css?v=19">
+    <link rel="stylesheet" href="session.css?v=20">
     <script>
       // Match the dashboard theme the learner bought in the gem store.
       (function () {
@@ -58,11 +58,26 @@
             <section class="sx-stage" id="sx-stage" aria-live="polite">
                 <div class="sx-loading" id="sx-loading">Loading your session…</div>
 
-                <article class="sx-card" id="sx-intro" hidden>
+                <article class="sx-card sx-card-lesson" id="sx-intro" hidden>
                     <p class="sx-kicker" id="sx-intro-kicker">Learning</p>
                     <h2 class="sx-skill" id="sx-intro-skill"></h2>
                     <div class="sx-intro" id="sx-intro-text"></div>
                     <div class="sx-teach-status" id="sx-teach-status" hidden>Vee is writing this lesson…</div>
+                    <section class="sx-ask sx-ask-lesson" id="sx-lesson-ask" aria-label="Ask Vee about this lesson">
+                        <label class="sx-ask-label" for="sx-lesson-ask-input">Ask Vee about any step</label>
+                        <div class="sx-ask-row">
+                            <span class="vee-mini-avatar" aria-hidden="true"><svg viewBox="0 0 64 64" width="40" height="40"><circle cx="32" cy="32" r="30" fill="#F7914B"/><path d="M32 6 q6 -5 10 1 q-6 0 -8 4" fill="#FBC08C"/><ellipse cx="22" cy="30" rx="7" ry="8" fill="#FFFDF9"/><ellipse cx="42" cy="30" rx="7" ry="8" fill="#FFFDF9"/><circle cx="23.5" cy="31" r="3.4" fill="#2A1B12"/><circle cx="43.5" cy="31" r="3.4" fill="#2A1B12"/><path d="M24 44 q8 7 16 0" fill="none" stroke="#2A1B12" stroke-width="3" stroke-linecap="round"/></svg></span>
+                            <input id="sx-lesson-ask-input" class="sx-ask-input" type="text" maxlength="400"
+                                   placeholder="Why does the sign flip here? Try 'another example'." autocomplete="off" />
+                            <button type="button" class="sx-ghost" id="sx-lesson-ask-btn">Ask Vee</button>
+                        </div>
+                        <div class="sx-ask-quick" id="sx-lesson-ask-quick">
+                            <button type="button" data-ask="I'm confused. Explain this more simply, with a different example.">I'm confused</button>
+                            <button type="button" data-ask="Show me another solved example, step by step.">Another solved example</button>
+                            <button type="button" data-ask="Why does this method work? Give me the idea behind it.">Why it works</button>
+                        </div>
+                        <div class="sx-ask-log" id="sx-lesson-ask-log" hidden></div>
+                    </section>
                     <div class="sx-intro-actions">
                         <button type="button" class="sx-btn sx-primary" id="sx-intro-start">Start practice</button>
                         <button type="button" class="sx-ghost" id="sx-intro-teach">Explain it again</button>
@@ -143,12 +158,14 @@
     </div>
 
     <script src="session/learning-map.js"></script>
-    <script src="mascot.js?v=9"></script>
+    <script src="vee-diagram.js?v=1"></script>
+    <script src="vee-lesson.js?v=1"></script>
+    <script src="mascot.js?v=10"></script>
     <script src="annotate.js?v=2"></script>
     <script src="board.js?v=8"></script>
     <script src="celebrate.js"></script>
     <script src="qbank-provenance.js?v=3"></script>
-    <script src="session/session-app.js?v=27"></script>
+    <script src="session/session-app.js?v=28"></script>
   <script src="mobile-responsive.js?v=2" defer></script>
 </body>
 </html>

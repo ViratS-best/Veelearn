@@ -142,6 +142,14 @@
         .empty { color: var(--muted); font-size: 14px; padding: 10px 0; }
     </style>
   <link rel="stylesheet" href="responsive.css?v=1" />
+    <style>
+        /* Self-hosted brand fonts for the course outline. */
+        @font-face { font-family: 'Bricolage Grotesque'; src: url('assets/fonts/bricolage-grotesque-latin.woff2') format('woff2'); font-weight: 200 800; font-style: normal; font-display: swap; }
+        @font-face { font-family: 'Atkinson Hyperlegible'; src: url('assets/fonts/atkinson-hyperlegible-400-latin.woff2') format('woff2'); font-weight: 400; font-style: normal; font-display: swap; }
+        @font-face { font-family: 'Atkinson Hyperlegible'; src: url('assets/fonts/atkinson-hyperlegible-700-latin.woff2') format('woff2'); font-weight: 700; font-style: normal; font-display: swap; }
+        body { font-family: 'Atkinson Hyperlegible', 'Segoe UI', system-ui, sans-serif; }
+        .brand, h1, h2, h3, .btn, button, select { font-family: 'Bricolage Grotesque', 'Segoe UI', system-ui, sans-serif; }
+    </style>
 </head>
 <body class="outline-page">
     <div class="bar">
@@ -393,11 +401,11 @@
 
             // The review state has its own line so a save message never hides it.
             function reviewLine() {
-                if (!review.canEdit) return '👀 Review mode · read-only';
+                if (!review.canEdit) return 'Review mode · read-only';
 
                 if (review.status === 'pending') return '⏳ Waiting for a superadmin to review';
-                if (review.status === 'approved') return '✅ Approved';
-                if (review.status === 'rejected') return '✋ Rejected · ' + (review.feedback || 'edit the map and submit again');
+                if (review.status === 'approved') return 'Approved';
+                if (review.status === 'rejected') return 'Rejected · ' + (review.feedback || 'edit the map and submit again');
                 return 'Draft · not submitted yet';
             }
 
