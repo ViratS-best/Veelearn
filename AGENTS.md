@@ -6,7 +6,7 @@
 
 ### 🎬 MOTION PASS + TUTOR POINTING / DIAGRAM / BUBBLE FIXES
 
-**Status**: DONE & VERIFIED LOCALLY (not committed or pushed) — 2026-12-16. `docs/` byte-identical to `veelearn-frontend/` (`diff -rq` exit 0). Backend tests: `test-ai-session.js` 290, `test-visual-teaching.js` 122, `test-session-core.js` 73, `test-bank-provenance.js` 139. `npm run build:site` green (80 posts, 112 URLs, 51 legacy warnings). Note: C: drive hit 100% full and blocked writes; only stale temp Chrome/Playwright/test profiles and >1 MB temp files were deleted (≈1 GB freed).
+**Status**: SHIPPED 2026-12-16 — master `3ed0282`, gh-pages `dc218b1`, `docs/` byte-identical to `veelearn-frontend/` (`diff -rq` exit 0). Backend tests: `test-ai-session.js` 290, `test-visual-teaching.js` 122, `test-session-core.js` 73, `test-bank-provenance.js` 139. `npm run build:site` green (80 posts, 112 URLs, 51 legacy warnings). Note: C: drive hit 100% full and blocked writes; only stale temp Chrome/Playwright/test profiles and >1 MB temp files were deleted (≈1 GB freed).
 
 **Tutor**
 - `veelearn-backend/vee-teaching-skill.js`: restored full file, added `parseDiagramSpec`, `validDiagramSpec`, `methodSteps`, `ensureLessonDiagram`; prompt now requires 1–3 valid `diagram` blocks per lesson. `unit-pack.js` repairs cached lessons on read (writes back via `saveRow`) and fixes fresh lessons before save; no extra LLM call.
