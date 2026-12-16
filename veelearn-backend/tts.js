@@ -6,20 +6,24 @@
  * Hack Club proxies Replicate's HTTP API at
  *   https://ai.hackclub.com/proxy/v1/replicate
  * using the same HACKCLUBAI_KEY as every chat call. The speech model is
- * minimax/speech-2.8-turbo: one POST creates a prediction, `Prefer: wait` asks
- * Replicate to hold the response until the audio exists, and the output is a
- * short-lived MP3 URL. Clips are cached in memory by text + voice + speed so a
- * repeated line ("That is right...") is never billed twice, and identical
- * requests that arrive together share one prediction.
+ * qwen/qwen3-tts in custom_voice mode: one POST creates a prediction,
+ * `Prefer: wait` asks Replicate to hold the response until the audio exists,
+ * and the output is a short-lived WAV URL. Clips are cached in memory by
+ * model + input so a repeated line ("That is right...") is never billed twice,
+ * and identical requests that arrive together share one prediction.
  */
 
 const crypto = require('crypto');
 const axios = require('axios');
 
 const DEFAULT_REPLICATE_URL = 'https://ai.hackclub.com/proxy/v1/replicate';
-const DEFAULT_MODEL = 'minimax/speech-2.8-turbo';
-// A calm, friendly voice from the model's documented set.
-const DEFAULT_VOICE = 'Wise_Woman';
+const DEFAULT_MODEL = 'qwen/qwen3-tts';
+// Preset speakers from the model's documented set. Serena is a warm, friendly
+// female voice that suits a tutor.
+const SPEAKERS = ['Aiden', 'Dylan', 'Eric', 'Ono_anna', 'Ryan', 'Serena', 'Sohee', 'Uncle_fu', 'Vivian'];
+const DEFAULT_VOICE = 'Serena';
+const LANGUAGES = ['auto', 'Chinese', 'English', 'Japanese', 'Korean', 'French', 'German', 'Italian', 'Spanish', 'Portuguese', 'Russian'];
+const DEFAULT_LANGUAGE = 'English';
 const MAX_CHARS = 1800;
 const CACHE_TTL_MS = 45 * 60 * 1000; // Replicate output URLs expire after ~1 hour
 const CACHE_MAX = 300;
@@ -40,30 +44,42 @@ function getBaseUrl() {
 }
 
 function getModel() {
-    return String(process.env.VEELEARN_TTS_MODEL || '').trim() || DEFAULT_MODEL;
+    return DEFAULT_MODEL;
+}
+
+function normalizeSpeaker(value) {
+    const wanted = String(value == null ? '' : value).trim().toLowerCase();
+    if (!wanted) return DEFAULT_VOICE;
+    const found = SPEAKERS.find((name) => name.toLowerCase() === wanted);
+    return found || DEFAULT_VOICE;
+}
+
+function normalizeLanguage(value) {
+    const wanted = String(value == null ? '' : value).trim().toLowerCase();
+    if (!wanted) return DEFAULT_LANGUAGE;
+    const found = LANGUAGES.find((name) => name.toLowerCase() === wanted);
+    return found || DEFAULT_LANGUAGE;
 }
 
 function getVoice() {
-    return String(process.env.VEELEARN_TTS_VOICE || '').trim() || DEFAULT_VOICE;
+    return normalizeSpeaker(process.env.VEELEARN_TTS_VOICE || DEFAULT_VOICE);
 }
 
-function clampSpeed(value) {
-    const n = Number(value);
-    if (!Number.isFinite(n)) return 1;
-    return Math.min(2, Math.max(0.5, n));
+function getLanguage() {
+    return normalizeLanguage(process.env.VEELEARN_TTS_LANGUAGE || DEFAULT_LANGUAGE);
 }
 
-/** The input object sent to minimax/speech-2.8-turbo. */
+/** The input object sent to qwen/qwen3-tts. */
 function speechInput(text, opts = {}) {
-    return {
+    const input = {
         text: String(text == null ? '' : text),
-        voice_id: String(opts.voice || '').trim() || getVoice(),
-        speed: clampSpeed(opts.speed),
-        emotion: String(opts.emotion || '').trim() || 'auto',
-        english_normalization: true,
-        audio_format: 'mp3',
-        channel: 'mono'
+        mode: 'custom_voice',
+        speaker: normalizeSpeaker(opts.voice || getVoice()),
+        language: normalizeLanguage(opts.language || getLanguage())
     };
+    const style = String(opts.style || opts.styleInstruction || '').trim();
+    if (style) input.style_instruction = style;
+    return input;
 }
 
 /** Replicate file outputs arrive as a URL string, an array, or { url }. */
@@ -92,6 +108,17 @@ function predictionMessage(data) {
     if (typeof data.error === 'string' && data.error) return data.error;
     if (data.error && typeof data.error.message === 'string') return data.error.message;
     if (typeof data.detail === 'string' && data.detail) return data.detail;
+    if (Array.isArray(data.detail)) {
+        const parts = data.detail
+            .map((item) => {
+                if (typeof item === 'string') return item;
+                if (item && typeof item.msg === 'string') return item.msg;
+                if (item && typeof item.message === 'string') return item.message;
+                return '';
+            })
+            .filter(Boolean);
+        if (parts.length) return parts.join('; ');
+    }
     return '';
 }
 
@@ -106,13 +133,12 @@ const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
  * route POST /models/:owner/:model/predictions and polls GET /predictions/:id
  * when the synchronous wait still returns a running job.
  */
-async function runPrediction(text, opts = {}) {
+async function runPrediction(input) {
     const key = getKey();
     if (!key) throw ttsError('Voice needs HACKCLUBAI_KEY', 'TTS_NOT_CONFIGURED', 503);
 
     const base = getBaseUrl();
     const model = getModel();
-    const input = speechInput(text, opts);
     const headers = {
         Authorization: `Bearer ${key}`,
         'Content-Type': 'application/json',
@@ -176,8 +202,8 @@ async function runPrediction(text, opts = {}) {
 }
 
 /**
- * Speak text and return a playable URL. `opts.speed` / `opts.voice` are
- * optional; everything else comes from the environment.
+ * Speak text and return a playable URL. `opts.voice`, `opts.language` and
+ * `opts.style` are optional; everything else comes from the environment.
  */
 async function speak(text, opts = {}) {
     const clean = String(text == null ? '' : text)
@@ -189,7 +215,7 @@ async function speak(text, opts = {}) {
     const input = speechInput(clean, opts);
     const key = crypto
         .createHash('sha256')
-        .update(JSON.stringify([getModel(), input.voice_id, input.speed, input.emotion, clean]))
+        .update(JSON.stringify([getModel(), input]))
         .digest('hex');
 
     const hit = cache.get(key);
@@ -205,7 +231,7 @@ async function speak(text, opts = {}) {
         return { url: out.url, cached: true };
     }
 
-    const work = runPrediction(clean, opts).finally(() => inflight.delete(key));
+    const work = runPrediction(input).finally(() => inflight.delete(key));
     inflight.set(key, work);
     const out = await work;
     cache.set(key, { url: out.url, expiresAt: Date.now() + CACHE_TTL_MS });
@@ -220,9 +246,15 @@ module.exports = {
     getBaseUrl,
     getModel,
     getVoice,
+    getLanguage,
+    normalizeSpeaker,
+    normalizeLanguage,
     DEFAULT_MODEL,
     DEFAULT_VOICE,
+    DEFAULT_LANGUAGE,
     DEFAULT_REPLICATE_URL,
+    SPEAKERS,
+    LANGUAGES,
     MAX_CHARS,
     _cacheClear: () => cache.clear()
 };

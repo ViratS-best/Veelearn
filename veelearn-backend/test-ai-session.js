@@ -1751,6 +1751,46 @@ ok('a finished item advances even if the model asks to stay', createSessionAI.de
         );
     }
 
+    // ------------------------------------------------------------ Vee's voice
+    {
+        const tts = require('./tts');
+        const savedVoice = process.env.VEELEARN_TTS_VOICE;
+        const savedLanguage = process.env.VEELEARN_TTS_LANGUAGE;
+        delete process.env.VEELEARN_TTS_VOICE;
+        delete process.env.VEELEARN_TTS_LANGUAGE;
+        const input = tts.speechInput('Hello there');
+        ok('voice uses qwen/qwen3-tts', tts.DEFAULT_MODEL === 'qwen/qwen3-tts' && tts.getModel() === 'qwen/qwen3-tts', tts.getModel());
+        ok(
+            'voice asks qwen for a preset speaker in English',
+            JSON.stringify(input) ===
+                JSON.stringify({ text: 'Hello there', mode: 'custom_voice', speaker: 'Serena', language: 'English' }),
+            JSON.stringify(input)
+        );
+        ok(
+            'voice sends speaker, language and style options in the qwen schema',
+            JSON.stringify(tts.speechInput('Hola', { voice: 'vivian', language: 'Spanish', style: 'speak slowly' })) ===
+                JSON.stringify({
+                    text: 'Hola',
+                    mode: 'custom_voice',
+                    speaker: 'Vivian',
+                    language: 'Spanish',
+                    style_instruction: 'speak slowly'
+                })
+        );
+        ok(
+            'an unknown qwen speaker or language falls back to the defaults',
+            tts.normalizeSpeaker('Wise_Woman') === 'Serena' && tts.normalizeLanguage('Klingon') === 'English'
+        );
+        ok(
+            'voice reads the WAV URL from a qwen output string',
+            tts.outputUrl('https://example.com/output.wav') === 'https://example.com/output.wav'
+        );
+        if (savedVoice === undefined) delete process.env.VEELEARN_TTS_VOICE;
+        else process.env.VEELEARN_TTS_VOICE = savedVoice;
+        if (savedLanguage === undefined) delete process.env.VEELEARN_TTS_LANGUAGE;
+        else process.env.VEELEARN_TTS_LANGUAGE = savedLanguage;
+    }
+
     // ------------------------------------------------------------- the report
     if (failures.length) {
         console.error(`\n${failures.length} FAILED of ${pass + failures.length}:`);

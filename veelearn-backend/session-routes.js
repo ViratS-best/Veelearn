@@ -276,8 +276,8 @@ function createSessionRoutes({
         /**
          * POST /api/session/:sessionId/tts { text }
          *
-         * Vee's voice. Hack Club AI's Replicate proxy runs minimax/speech-2.8-turbo
-         * and returns a short-lived MP3 URL. Only the learner who owns the session
+         * Vee's voice. Hack Club AI's Replicate proxy runs qwen/qwen3-tts
+         * and returns a short-lived WAV URL. Only the learner who owns the session
          * may ask for speech, and the text is capped so one request stays small.
          */
         async tts(req, res) {

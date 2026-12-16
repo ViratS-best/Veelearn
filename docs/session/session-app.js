@@ -2198,7 +2198,7 @@
 
 
   // ------------------------------------------------------------- Vee's voice
-  // Speech comes from Hack Club AI's Replicate proxy (minimax/speech-2.8-turbo)
+  // Speech comes from Hack Club AI's Replicate proxy (qwen/qwen3-tts)
   // through this session's /tts endpoint. Every path here is optional: a failed
   // request, a muted toggle or a blocked autoplay never stops the lesson.
   const VOICE_KEY = 'veelearnVoice';
