@@ -25,10 +25,12 @@
     return node;
   }
 
-  /** **bold** and `code`; $...$ stays untouched for MathJax. */
+  /** **bold**, `code` and *italic*; $...$ stays untouched for MathJax. */
   function renderInline(node, text) {
     const raw = String(text || '');
-    const re = /(\*\*[^*]{1,300}\*\*|`[^`]{1,200}`)/g;
+    // Single-asterisk emphasis (the model writes *Check:* in traps and asks) must
+    // not show as raw asterisks. The bold branch runs first so ** stays bold.
+    const re = /(\*\*[^*]{1,300}\*\*|`[^`]{1,200}`|\*(?!\s)[^*\n]{0,300}[^\s*]\*)/g;
     let last = 0;
     let m;
     while ((m = re.exec(raw)) !== null) {
@@ -36,8 +38,10 @@
       const token = m[0];
       if (token.startsWith('**')) {
         node.appendChild(el('strong', null, token.slice(2, -2)));
-      } else {
+      } else if (token.startsWith('`')) {
         node.appendChild(el('code', 'vee-inline-code', token.slice(1, -1)));
+      } else {
+        node.appendChild(el('em', null, token.slice(1, -1)));
       }
       last = m.index + token.length;
     }

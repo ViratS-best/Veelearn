@@ -765,7 +765,7 @@ function createSessionEngine({ query, qbank, log, chatStream, impact } = {}) {
      * written from that same lesson. An ask is a teaching turn about the card the
      * learner is looking at (`current_question_id`), not a three-sentence caption.
      */
-    async function teach(userId, sessionId, { onDelta, question, askMode, fresh } = {}) {
+    async function teach(userId, sessionId, { onDelta, question, askMode, fresh, scope } = {}) {
         const session = await sessionRow(userId, sessionId);
         if (!session) return { error: 404, message: 'Session not found' };
         await touch(session);
@@ -791,6 +791,9 @@ function createSessionEngine({ query, qbank, log, chatStream, impact } = {}) {
         const title = item.skill_name || (rows[0] && rows[0].name) || 'this unit';
         const frame = parseJson(session.turn_buffer, null);
         const asked = String(question || '').trim().slice(0, 400);
+        // An ask typed while the learner reads the lesson must not treat the prefetched
+        // practice card as the card on screen: that card has not been opened yet.
+        const askingFromLesson = String(scope || '') === 'lesson';
 
         // Asking needs the card in front of the learner: without it Vee answered a
         // generic question about the unit and never saw what the learner was on.
@@ -806,7 +809,7 @@ function createSessionEngine({ query, qbank, log, chatStream, impact } = {}) {
             const qids = parseJson(item.question_ids, []);
             const currentId =
                 Number(item.current_question_id || 0) || (qids.length ? Number(qids[qids.length - 1]) : 0);
-            const onCard = currentId ? await qbank.getRaw(currentId) : null;
+            const onCard = !askingFromLesson && currentId ? await qbank.getRaw(currentId) : null;
             if (onCard) {
                 const choices = parseJson(onCard.options, [])
                     .map((o) => `${o.k}. ${o.t}`)
@@ -842,7 +845,9 @@ function createSessionEngine({ query, qbank, log, chatStream, impact } = {}) {
         // written, say so plainly and keep the traps the unit was built around —
         // showing the brief's own instructions was worse than no lesson at all.
         const fallback = asked
-            ? `The card is asking you to use ${title} on the numbers it gives. Write down what it gives you, what it wants, and the rule that links them, then apply that rule one step at a time.`
+            ? askingFromLesson
+                ? `Here is a way to think about ${title}: write down what you know, name what you want to find, and apply the rule that links them one step at a time.`
+                : `The card is asking you to use ${title} on the numbers it gives. Write down what it gives you, what it wants, and the rule that links them, then apply that rule one step at a time.`
             : [
                   `## ${title}`,
                   '',
@@ -864,30 +869,41 @@ function createSessionEngine({ query, qbank, log, chatStream, impact } = {}) {
         // fact was why "help me solve this problem" came back about velocity with a
         // question thrown back at the learner. It now works a twin example and then
         // applies it to the card — without naming the option until they have answered.
+        const askCommon = [
+            'Use the Socratic move where it helps: predict-then-check, compare two cases, or ask for the idea in their own words. When the learner asks you a direct question, answer it fully first.',
+            'If the learner says they are confused or stuck, go one level simpler with a fresh, small example. Never repeat the same words louder.',
+            'After a full solution, give one fresh parallel problem at the same level so they can show the idea stuck.',
+            'Use the diagram rules below when a picture helps: shapes come only from a fenced diagram block, never from emojis or ASCII characters.',
+            '150 to 350 words. Use $...$ for math. Markdown tables are drawn for the learner; random code fences are not.',
+            'Never end with a question back at the learner — they asked you, so answer them.',
+            'Write only the words the learner should read: no planning, no counting words, no drafts in quotes, and never say what you are about to do.'
+        ];
         const askRules = !asked
             ? ''
             : [
                   'Answer as a tutor, in this order:',
-                  '1. Say what this card is asking for, in one sentence.',
+                  askingFromLesson
+                      ? "1. Answer the learner's question directly, in the first sentence."
+                      : '1. Say what this card is asking for, in one sentence.',
                   '2. Name the rule or method it needs, and why that rule applies here.',
-                  '3. Work a TWIN example — the same kind of question with different numbers — completely, in numbered steps.',
-                  "4. Apply that method to the learner's card, step by step, up to the last step.",
-                  answeredCard
-                      ? '5. The learner has already answered this card, so you may now name the correct option and say why the tempting one is wrong.'
-                      : '5. Do NOT name the correct option and never say "the answer is". Stop at the last step, so the learner makes the final call.',
-                  askMode === 'step'
+                  askingFromLesson
+                      ? '3. Work a complete example with small numbers, in numbered steps.'
+                      : '3. Work a TWIN example — the same kind of question with different numbers — completely, in numbered steps.',
+                  askingFromLesson
+                      ? '4. Connect the example back to the idea in the lesson. The learner is reading the lesson and has not opened a practice card, so never mention a card, choices or options.'
+                      : "4. Apply that method to the learner's card, step by step, up to the last step.",
+                  askingFromLesson
+                      ? ''
+                      : answeredCard
+                        ? '5. The learner has already answered this card, so you may now name the correct option and say why the tempting one is wrong.'
+                        : '5. Do NOT name the correct option and never say "the answer is". Stop at the last step, so the learner makes the final call.',
+                  !askingFromLesson && askMode === 'step'
                       ? 'The learner asked for the next step only: go deeper on that one step, with a tiny example, and stop there.'
                       : '',
-                  askMode === 'example'
+                  !askingFromLesson && askMode === 'example'
                       ? 'The learner asked for a similar example: give one complete worked example, then one sentence connecting it to their card.'
                       : '',
-                  'Use the Socratic move where it helps: predict-then-check, compare two cases, or ask for the idea in their own words. When the learner asks you a direct question, answer it fully first.',
-                  'If the learner says they are confused or stuck, go one level simpler with a fresh, small example. Never repeat the same words louder.',
-                  'After a full solution, give one fresh parallel problem at the same level so they can show the idea stuck.',
-                  'Use the diagram rules below when a picture helps: shapes come only from a fenced diagram block, never from emojis or ASCII characters.',
-                  '150 to 350 words. Use $...$ for math. Markdown tables are drawn for the learner; random code fences are not.',
-                  'Never end with a question back at the learner — they asked you, so answer them.',
-                  'Write only the words the learner should read: no planning, no counting words, no drafts in quotes, and never say what you are about to do.'
+                  ...askCommon
               ]
                   .filter(Boolean)
                   .join('\n');

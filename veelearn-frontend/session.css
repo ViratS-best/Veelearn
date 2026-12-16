@@ -178,6 +178,8 @@
 }
 
 .sx-rail-actions { display: flex; flex-direction: column; gap: 8px; }
+/* A hidden rail button must not paint: .sx-ghost sets its own display. */
+.sx-rail-actions [hidden] { display: none !important; }
 
 /* --------------------------------------------------------------- controls */
 .sx-btn,

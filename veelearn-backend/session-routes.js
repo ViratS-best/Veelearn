@@ -157,6 +157,9 @@ function createSessionRoutes({
                     // "Teach me this step" and "Show me a similar example" are asks with
                     // a preset question; "Explain it again" asks for a fresh lesson.
                     askMode: req.body && req.body.askMode,
+                    // 'lesson' while the learner reads the lesson, 'card' on practice:
+                    // a lesson ask must not treat the prefetched card as on screen.
+                    scope: req.body && req.body.scope,
                     fresh: !!(req.body && req.body.fresh)
                 });
                 if (out.error) send('error', { message: out.message });

@@ -495,6 +495,18 @@ ok(
     'the buttons send a teaching ask, not a typed question',
     /askVee\('Teach me this step', 'step'\)/.test(sessionAppSrc) && /askMode \? \{ question, askMode \}/.test(sessionAppSrc)
 );
+const routesSrc = fs.readFileSync(path.join(__dirname, 'session-routes.js'), 'utf8');
+ok(
+    'asks say whether they come from the lesson or the practice card',
+    /payload\.scope = isLesson \? 'lesson' : 'card'/.test(sessionAppSrc) &&
+        /scope: req\.body && req\.body\.scope/.test(routesSrc) &&
+        /askingFromLesson/.test(engineSrc)
+);
+const veeLessonSrc = fs.readFileSync(path.join(__dirname, '..', 'veelearn-frontend', 'vee-lesson.js'), 'utf8');
+ok(
+    'single-asterisk emphasis renders as italic, not raw stars',
+    /el\('em', null, token\.slice\(1, -1\)\)/.test(veeLessonSrc) && /\*\(\?!\\s\)/.test(veeLessonSrc)
+);
 ok(
     'explain it again asks for a different lesson',
     /streamTeach\(el\('sx-intro-text'\), \{ fresh: taught \}\)/.test(sessionAppSrc)
@@ -1168,7 +1180,7 @@ ok('a finished item advances even if the model asks to stay', createSessionAI.de
     // It also used to close on three tier-1 corrects — a unit showed a tick at 2 of
     // 4 dots and moved the learner on. The gate is now four corrects AND level 3 of
     // 4 mastery, and a unit below the gate keeps asking.
-    function unitHarness({ level, p }) {
+    function unitHarness({ level, p, chatStream } = {}) {
         const db = {
             session: {
                 id: 700,
@@ -1304,7 +1316,41 @@ ok('a finished item advances even if the model asks to stay', createSessionAI.de
                 return [...rows.values()].find((r) => r.skill_id === skillId && !skip.has(Number(r.id))) || null;
             }
         };
-        return { db, engine: sessionEngine({ query, qbank, log: { info() {} } }) };
+        return { db, engine: sessionEngine({ query, qbank, log: { info() {} }, chatStream }) };
+    }
+
+    {
+        // Ask Vee while reading the lesson: the prefetched practice card is not on
+        // screen yet, so the ask must not describe it or its choices.
+        const calls = [];
+        const { engine } = unitHarness({
+            level: 3,
+            p: 0.8,
+            chatStream: async (messages) => {
+                calls.push(messages);
+                return 'Subtracting the same number from both sides keeps the equation balanced.';
+            }
+        });
+        const briefOf = (messages) => (messages || []).map((m) => (typeof m.content === 'string' ? m.content : '')).join('\n');
+        const lessonAsk = await engine.teach(3, 700, { question: 'Why subtract 2 from both sides?', scope: 'lesson' });
+        const lessonBrief = briefOf(calls[0]);
+        ok(
+            'a lesson ask does not hand Vee a card the learner has not opened',
+            lessonAsk.ok &&
+                !/looking at this question right now/.test(lessonBrief) &&
+                /asking while reading the lesson/.test(lessonBrief) &&
+                !/Apply that method to the learner's card/.test(lessonBrief) &&
+                /never mention a card, choices or options/.test(lessonBrief),
+            lessonBrief.slice(0, 300)
+        );
+        await engine.teach(3, 700, { question: 'Why subtract 2 from both sides?', scope: 'card' });
+        const cardBrief = briefOf(calls[1]);
+        ok(
+            'a card ask still sees the card on screen',
+            /looking at this question right now/.test(cardBrief) &&
+                /Apply that method to the learner's card/.test(cardBrief),
+            cardBrief.slice(0, 300)
+        );
     }
 
     {

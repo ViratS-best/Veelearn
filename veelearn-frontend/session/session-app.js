@@ -2172,13 +2172,16 @@
     let typesetAt = 0;
     let lastPaint = 0;
     try {
+      // A preset ask ("Teach me this step", "Show me a similar example") tells the
+      // server what kind of teaching turn it is. `scope` says where the learner is:
+      // a lesson ask must not treat the prefetched practice card as the card on screen.
+      const payload = askMode ? { question, askMode } : { question };
+      payload.scope = isLesson ? 'lesson' : 'card';
       const res = await fetch(`${API_BASE_URL}/api/session/${state.id}/teach`, {
         method: 'POST',
         headers: Object.assign({ 'Content-Type': 'application/json' }, token ? { Authorization: `Bearer ${token}` } : {}),
         credentials: 'include',
-        // A preset ask ("Teach me this step", "Show me a similar example") tells the
-        // server what kind of teaching turn it is; a typed question does not need to.
-        body: JSON.stringify(askMode ? { question, askMode } : { question })
+        body: JSON.stringify(payload)
       });
       if (!res.ok || !res.body) throw new Error('unavailable');
       const reader = res.body.getReader();
