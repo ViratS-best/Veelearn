@@ -6,7 +6,7 @@
 
 ### ✅ ON-PAGE SEO PASS: 16 PAGES RETITLED OR EXPANDED, NEW ONLINE STEM COURSES HUB (113 URLS)
 
-**Status**: SHIPPED 2026-12-16 — master `b714fe7`, gh-pages `58590ff`, `docs/` byte-identical to `veelearn-frontend/` (`diff -rq` exit 0). `npm run build:site` green (80 posts validated, 113 sitemap URLs, 44 legacy warnings). `.seo-tmp/check-post.mjs` PASS on all 7 edited posts; ad hoc SEO validator `14 pages checked, 0 failed`. Live check: `https://veelearn.org/online-stem-courses.html` returns 200 with the new title, and the live sitemap lists 113 URLs including the new page.
+**Status**: SHIPPED 2026-12-16 — master `adea745` (SEO commit `b714fe7`, `blog.html` FAQ schema fix `adea745`), gh-pages `0105c6d`, `docs/` byte-identical to `veelearn-frontend/` (`diff -rq` exit 0). `npm run build:site` green (80 posts validated, 113 sitemap URLs, 44 legacy warnings). `.seo-tmp/check-post.mjs` PASS on all 7 edited posts; ad hoc SEO validator `14 pages checked, 0 failed`. `blog.html` was outside that 14-page validator; its pre-existing FAQPage JSON-LD was replaced with the exact visible six Q&As (`.seo-tmp/check-faq.mjs` PASS). Live check: `https://veelearn.org/online-stem-courses.html` returns 200 with the new title, and the live sitemap lists 113 URLs including the new page.
 
 **New landing page**: `online-stem-courses.html` (2,496 words, 10 FAQs, CollectionPage + BreadcrumbList + FAQPage; `compare.html` layout). Added to `tools/build-sitemap.js` (priority 0.9, weekly) and `sitemap.xml` (113 URLs).
 
