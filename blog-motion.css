@@ -1,0 +1,144 @@
+/* ==========================================================================
+   Motion layer for the blog index and blog articles.
+   Loaded last on blog pages. One authored entrance per surface; no scattered
+   scroll reveals and no pointer spotlight. Content is visible without JS and
+   with reduced motion on.
+   ========================================================================== */
+
+@keyframes vlEnter {
+  from { opacity: 0; transform: translateY(14px); }
+  to { opacity: 1; transform: none; }
+}
+
+body.blog-page .vl-mast-copy,
+body.blog-page .vl-library {
+  animation: vlEnter 620ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+body.blog-page .vl-library { animation-delay: 90ms; }
+
+body.blog-article main > .hero .wrap,
+body.blog-article main > article {
+  animation: vlEnter 560ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+/* link and control feedback */
+body.blog-page .vl-subject-btn,
+body.blog-page .vl-tab,
+body.blog-page .vl-read,
+body.blog-page .vl-lead,
+body.blog-page .vl-side-item,
+body.blog-page .vl-entry h3 a,
+body.blog-page .vl-side-item h3 a,
+body.blog-article main a,
+body.blog-article main .card,
+body.blog-article main .table-card,
+body.blog-article main .panel {
+  transition: color 160ms ease, border-color 180ms ease, background-color 180ms ease, text-decoration-color 160ms ease;
+}
+
+/* FAQ and ToC open smoothly where the browser supports it */
+@supports (interpolate-size: allow-keywords) {
+  body.blog-page .vl-faq-grid details,
+  body.blog-article main details:not(.vl-toc),
+  body.blog-article .vl-toc {
+    interpolate-size: allow-keywords;
+  }
+
+  body.blog-page .vl-faq-grid details::details-content,
+  body.blog-article main details:not(.vl-toc)::details-content,
+  body.blog-article .vl-toc::details-content {
+    block-size: 0;
+    overflow: hidden;
+    transition: block-size 280ms cubic-bezier(0.16, 1, 0.3, 1), content-visibility 280ms allow-discrete;
+  }
+
+  body.blog-page .vl-faq-grid details[open]::details-content,
+  body.blog-article main details:not(.vl-toc)[open]::details-content,
+  body.blog-article .vl-toc[open]::details-content {
+    block-size: auto;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  body.blog-page .vl-mast-copy,
+  body.blog-page .vl-library,
+  body.blog-article main > .hero .wrap,
+  body.blog-article main > article {
+    animation: none !important;
+  }
+
+  body.blog-page .vl-subject-btn,
+  body.blog-page .vl-tab,
+  body.blog-page .vl-read,
+  body.blog-page .vl-lead,
+  body.blog-page .vl-side-item,
+  body.blog-page .vl-entry h3 a,
+  body.blog-page .vl-side-item h3 a,
+  body.blog-article main a,
+  body.blog-article main .card,
+  body.blog-article main .table-card,
+  body.blog-article main .panel,
+  body.blog-page .vl-read span {
+    transition: none !important;
+  }
+
+  body.blog-page .vl-subject-btn:hover { padding-left: 2px; }
+  body.blog-page .vl-read:hover span { transform: none !important; }
+
+  body.blog-page details,
+  body.blog-page summary,
+  body.blog-page summary::after,
+  body.blog-article details,
+  body.blog-article summary,
+  body.blog-article summary::after,
+  body.blog-page .vl-faq-grid details::details-content,
+  body.blog-article main details:not(.vl-toc)::details-content,
+  body.blog-article .vl-toc::details-content {
+    transition: none !important;
+  }
+}
+
+@media print {
+  body.blog-page .site-head,
+  body.blog-article .site-head,
+  .vl-progress,
+  .mobile-cta,
+  .vl-toc,
+  .cta-band,
+  .vee-cta,
+  .site-foot,
+  body.blog-article > footer,
+  .vl-library,
+  .vl-featured,
+  .vl-filter-tabs,
+  .vl-faq-section {
+    display: none !important;
+  }
+
+  body.blog-page,
+  body.blog-article {
+    background: #fff !important;
+    color: #111 !important;
+  }
+
+  body.blog-page .vl-mast,
+  body.blog-article main > .hero,
+  body.blog-article main > .section,
+  body.blog-article main > article {
+    padding: 0 !important;
+    border: 0 !important;
+  }
+
+  body.blog-page .vl-mast-copy,
+  body.blog-page .vl-library,
+  body.blog-article main > .hero .wrap,
+  body.blog-article main > article {
+    animation: none !important;
+  }
+
+  body.blog-article main a { color: #111 !important; text-decoration: underline !important; }
+  body.blog-article main .table-card { border: 1px solid #999 !important; }
+  body.blog-article main table.cmp { min-width: 0 !important; }
+  body.blog-article main .table-scroll { overflow: visible !important; }
+}

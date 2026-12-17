@@ -1,0 +1,368 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <link rel="icon" type="image/png" href="/VEELEARN.png" loading="lazy">
+  <link rel="shortcut icon" href="/VEELEARN.png" loading="lazy">
+  <meta name="description"
+    content="Run 120+ free online science simulations and virtual labs for physics, chemistry, biology and math. No install, works on a Chromebook, and always free." />
+  <title>Free Online Science Simulations and Virtual Labs</title>
+  <link rel="preload" href="styles.css" as="style">
+  <link rel="preload" href="styles-redesign.css" as="style">
+  <link rel="preload" href="script.js" as="script">
+  <link rel="prefetch" href="physics.html">
+  <link rel="prefetch" href="chemistry.html">
+  <link rel="prefetch" href="math.html">
+  <link rel="prefetch" href="blog.html">
+  <link rel="prefetch" href="index.html">
+  <link rel="stylesheet" href="styles.css" />
+  <link rel="stylesheet" href="styles-redesign.css" />
+  <link rel="stylesheet" href="loading-states.css" />
+  <link rel="stylesheet" href="error-handler.css" />
+  <link rel="stylesheet" href="validation.css" />
+  <link rel="stylesheet" href="keyboard-shortcuts.css" />
+  <meta name="keywords" content="free online science simulations, virtual labs, physics lab simulator, online experiment simulation, science experiments simulation, STEM simulations, PhET simulation, simulation free" />
+  <meta name="author" content="Veelearn by Virat" />
+  <meta name="robots" content="index, follow" />
+  <link rel="canonical" href="https://veelearn.org/simulators.html" />
+
+  <meta property="og:type" content="website" />
+  <meta property="og:url" content="https://veelearn.org/simulators.html" />
+  <meta property="og:title" content="Free Online Science Simulations and Virtual Labs" />
+  <meta property="og:description" content="Run 120+ free online science simulations and virtual labs for physics, chemistry, biology and math. No install and no subscription." />
+  <meta property="og:image" content="https://veelearn.org/assets/og-image.png" />
+  <meta property="og:site_name" content="Veelearn" />
+  <meta property="og:locale" content="en_US" />
+
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:url" content="https://veelearn.org/simulators.html" />
+  <meta name="twitter:title" content="Free Online Science Simulations and Virtual Labs" />
+  <meta name="twitter:description" content="Run 120+ free online science simulations and virtual labs. Explore physics, chemistry, biology and math models in your browser." />
+  <meta name="twitter:image" content="https://veelearn.org/assets/og-image.png" />
+  
+  <script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "CollectionPage",
+  "name": "Free Online Science Simulations and Virtual Labs",
+  "description": "Run 120+ free online science simulations and virtual labs for physics, chemistry, biology and math. No install, works on a Chromebook, and always free.",
+  "url": "https://veelearn.org/simulators.html",
+  "dateModified": "2026-12-16",
+  "publisher": {
+    "@type": "Organization",
+    "name": "Veelearn",
+    "logo": "https://veelearn.org/VEELEARN.png"
+  }
+}
+</script>
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "BreadcrumbList",
+  "itemListElement": [
+    {
+      "@type": "ListItem",
+      "position": 1,
+      "name": "Home",
+      "item": "https://veelearn.org/index.html"
+    },
+    {
+      "@type": "ListItem",
+      "position": 2,
+      "name": "Simulators",
+      "item": "https://veelearn.org/simulators.html"
+    }
+  ]
+}
+</script>
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "FAQPage",
+  "mainEntity": [
+    {
+      "@type": "Question",
+      "name": "What are PhET simulations and why are they effective?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "PhET Interactive Simulations, developed by the University of Colorado Boulder, are research-based interactive simulations that make abstract STEM concepts visible and manipulable. Research shows that students learn more effectively when they can actively explore concepts by manipulating variables, observing cause-and-effect relationships, and conducting virtual experiments. These simulations are designed based on educational research to support conceptual understanding and scientific reasoning skills."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "How do I use the block-based programming simulator builder?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "Our block-based programming engine makes building custom physics simulations accessible to everyone without writing code. Simply drag and drop blocks to define objects, set initial conditions, add forces, and specify behaviors. You can create experiments with gravity, friction, collisions, and more. The intuitive interface is similar to Scratch but specifically designed for physics simulations. Once created, you can save, share, and even let others fork and remix your work."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "Can I use simulations in my courses and assignments?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "Yes, teachers can embed any PhET simulation directly into their courses alongside text, images, and quizzes. When students complete the simulation activity, their progress and quiz results are tracked automatically. You can assign specific simulations as homework, in-class activities, or lab exercises. The integration allows you to monitor student engagement and understanding, providing valuable data to inform your teaching strategies."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "What subjects and topics are covered by the simulations?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "Veelearn offers 120+ PhET simulations covering physics (mechanics, electricity, magnetism, waves, optics, quantum mechanics, thermodynamics), chemistry (atoms, molecules, reactions, acids and bases, periodic table), biology (genetics, natural selection, cell biology, ecosystems), and mathematics (graphing, arithmetic, algebra, calculus). Each simulation is designed to align with K-12 and college curriculum standards, making them suitable for classroom use at all levels."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "How does forking and remixing simulations work?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "When you find a simulation you like in the community marketplace, you can click \"Fork\" to create your own copy. You can then modify any aspect of the simulation—change parameters, add new elements, adjust the physics model—to create a custom version that meets your needs. When you publish your remix, it links back to the original simulation, giving credit to the creator. This collaborative approach allows the community to build upon each other's work and create increasingly sophisticated simulations."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "Are the simulations accessible on mobile devices?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "Yes, PhET simulations are designed to work on desktop computers, tablets, and mobile phones. The touch-optimized interface allows students to interact with simulations using touch gestures on tablets and smartphones. This flexibility means students can learn anywhere—on the bus, at home, or in the classroom—without being tied to a specific device. The responsive design ensures that simulations remain usable and educational across all screen sizes."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "What are the best free online science simulations?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "PhET Interactive Simulations and Veelearn are the strongest free choices. PhET is best for exploring a single physics, chemistry, biology or maths model, while Veelearn places 120+ simulations beside written lessons, hints and practice questions. CK-12 and LabXchange add reading, pathways and lab-style activities. All four work in a modern browser."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "Is there a free physics lab simulator online?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "Yes. Veelearn includes a free physics lab simulator with 50+ mechanics, electricity, waves and optics models, and PhET offers a similar free library. Use a worksheet or notebook to predict, record three data points and explain the result so the simulation becomes a lab rather than a demo."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "Can I run virtual labs without installing software?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "Yes. Every simulation on Veelearn runs in a modern web browser on a laptop, desktop, Chromebook, tablet or phone. You do not need to install an app or plugin. A larger screen is easier for controls and graphs; the site's responsive layout keeps the main controls usable on smaller screens."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "What is the best free physics simulation software?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "PhET is the best-known free physics simulation software, and Veelearn bundles 50+ physics simulations with lessons and practice. Both run in the browser at no cost. Gizmos is strong for school-aligned maths and science simulations but usually requires a paid school licence."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "Are Veelearn simulations free for teachers and students?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "Yes. Veelearn is a nonprofit, so every simulation, lesson, practice card and hint is free for students, teachers, parents and school admins. There is no paid tier and no trial window. Creating an account is also free; some simulations can be opened without one."
+      }
+    }
+  ]
+}
+  </script>
+  <link rel="stylesheet" href="responsive.css?v=1" />
+  <link rel="stylesheet" href="vee-warm.css?v=2" />
+  <style>
+    .site-head .wrap { display: flex; align-items: center; gap: 18px; flex-wrap: wrap; width: min(1180px, calc(100% - 32px)); margin: 0 auto; padding: 10px 0; }
+    .site-head .nav { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; margin-left: auto; }
+    .site-head .nav a { font-family: 'Bricolage Grotesque', 'Segoe UI', sans-serif; font-size: 14px; font-weight: 600; color: #5C4738; text-decoration: none; padding: 7px 12px; border-radius: 999px; }
+    .site-head .nav a:hover { background: #FCE3D2; color: #9A3412; }
+    .site-head .head-cta { display: flex; align-items: center; }
+    .site-head .head-cta .btn { display: inline-flex; align-items: center; padding: 10px 18px; border-radius: 999px; background: #C2410C; color: #FFF8F0 !important; font-family: 'Bricolage Grotesque', 'Segoe UI', sans-serif; font-size: 14px; font-weight: 650; text-decoration: none; }
+    @media (max-width: 700px) { .site-head .nav { margin-left: 0; } }
+  </style>
+</head>
+
+<body>
+    <header class="site-head">
+    <div class="wrap">
+      <a class="brand" href="index.html">Veelearn</a>
+      <nav class="nav" aria-label="Main">
+        <a href="math.html">Math</a>
+        <a href="physics.html">Physics</a>
+        <a href="chemistry.html">Chemistry</a>
+        <a href="compare.html">Compare</a>
+        <a href="blog.html">Blog</a>
+      </nav>
+      <span class="head-cta"><a class="btn btn-primary btn-sm" href="student-signup.html?from=simulators-nav">Start learning free</a></span>
+    </div>
+  </header>
+
+  <main>
+    <section id="simulators-hub" style="padding: 40px 20px;">
+      <div style="max-width: 1200px; margin: 0 auto;">
+        <div style="text-align: center; margin-bottom: 50px;">
+          <h1 style="font-size: clamp(2rem, 4.6vw, 3.1rem); margin-bottom: 16px;">Free online science simulations and virtual labs</h1>
+          <p style="color: var(--text-muted); font-size: 18px; max-width: 800px; margin: 0 auto; line-height: 1.6;">
+            Run 120+ free online science simulations and virtual labs for physics, chemistry, biology and math. Open a physics lab simulator, a virtual chemistry lab or a maths visualisation in your browser, or build your own experiment with our block-based programming engine. No install, no subscription, and it works on a Chromebook.
+          </p>
+        </div>
+
+        <div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 25px; margin-bottom: 50px;">
+          <div class="sim-card" style="background: var(--bg-card); border: 1px solid var(--border); border-radius: 12px; padding: 30px;">
+            <div class="vee-card-icon" aria-hidden="true"><svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="16" cy="16" r="2.4" fill="currentColor" stroke="none"/><ellipse cx="16" cy="16" rx="11.5" ry="4.6"/><ellipse cx="16" cy="16" rx="11.5" ry="4.6" transform="rotate(60 16 16)"/><ellipse cx="16" cy="16" rx="11.5" ry="4.6" transform="rotate(120 16 16)"/></svg></div>
+            <h3 style="margin: 0 0 12px 0; font-size: 22px;">PhET Physics Sims</h3>
+            <p style="color: var(--text-muted); font-size: 14px; line-height: 1.6;">50+ physics simulations from PhET Interactive Simulations covering mechanics, electricity, waves, optics, and quantum mechanics.</p>
+          </div>
+          
+          <div class="sim-card" style="background: var(--bg-card); border: 1px solid var(--border); border-radius: 12px; padding: 30px;">
+            <div class="vee-card-icon" aria-hidden="true"><svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 5h8M14 5v8l-7 11a2 2 0 0 0 1.7 3h14.6a2 2 0 0 0 1.7-3l-7-11V5"/><path d="M10.5 19h11"/></svg></div>
+            <h3 style="margin: 0 0 12px 0; font-size: 22px;">Virtual Chemistry Lab</h3>
+            <p style="color: var(--text-muted); font-size: 14px; line-height: 1.6;">30+ chemistry experiments including reactions, acids and bases, states of matter, and atomic structure simulations.</p>
+          </div>
+          
+          <div class="sim-card" style="background: var(--bg-card); border: 1px solid var(--border); border-radius: 12px; padding: 30px;">
+            <div class="vee-card-icon" aria-hidden="true"><svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M7 25C7 14 14 7 26 6c0 12-7 19-18 19z"/><path d="M7 25c4-7 9-11 15-14"/></svg></div>
+            <h3 style="margin: 0 0 12px 0; font-size: 22px;">Biology Experiments</h3>
+            <p style="color: var(--text-muted); font-size: 14px; line-height: 1.6;">20+ biology simulations covering natural selection, genetics, cell division, ecosystems, and molecular biology.</p>
+          </div>
+          
+          <div class="sim-card" style="background: var(--bg-card); border: 1px solid var(--border); border-radius: 12px; padding: 30px;">
+            <div class="vee-card-icon" aria-hidden="true"><svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M5 27V5M5 27h22"/><path d="M9 21l6-6 4 3 7-9"/></svg></div>
+            <h3 style="margin: 0 0 12px 0; font-size: 22px;">Math Visualizations</h3>
+            <p style="color: var(--text-muted); font-size: 14px; line-height: 1.6;">20+ math simulations for graphing, geometry, statistics, calculus, and algebra with interactive visual feedback.</p>
+          </div>
+          
+          <div class="sim-card" style="background: var(--bg-card); border: 1px solid var(--border); border-radius: 12px; padding: 30px;">
+            <div class="vee-card-icon" aria-hidden="true"><svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="5" y="6" width="9" height="9" rx="2"/><rect x="18" y="6" width="9" height="9" rx="2"/><rect x="5" y="19" width="9" height="7" rx="2"/><rect x="18" y="19" width="9" height="7" rx="2"/></svg></div>
+            <h3 style="margin: 0 0 12px 0; font-size: 22px;">Block-Based Builder</h3>
+            <p style="color: var(--text-muted); font-size: 14px; line-height: 1.6;">Create custom physics simulations using our visual drag-and-drop programming engine. No coding required.</p>
+          </div>
+          
+          <div class="sim-card" style="background: var(--bg-card); border: 1px solid var(--border); border-radius: 12px; padding: 30px;">
+            <div class="vee-card-icon" aria-hidden="true"><svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="16" cy="16" r="11"/><path d="M5 16h22M16 5c3.5 3.5 3.5 18 0 22M16 5c-3.5 3.5-3.5 18 0 22"/></svg></div>
+            <h3 style="margin: 0 0 12px 0; font-size: 22px;">Community Marketplace</h3>
+            <p style="color: var(--text-muted); font-size: 14px; line-height: 1.6;">Discover, fork, and remix thousands of simulations created by educators and students worldwide.</p>
+          </div>
+        </div>
+
+        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 30px; margin-bottom: 50px;">
+          <div style="background: #FFF8EF; border: 1px solid var(--border); border-radius: 16px; padding: 30px;">
+            <h3 style="margin: 0 0 16px 0;">Build Your Own</h3>
+            <p style="color: var(--text-muted); font-size: 14px; line-height: 1.6; margin-bottom: 20px;">
+              Use our block-based programming engine to create custom physics simulations. Define objects, forces, and behaviors without writing code.
+            </p>
+            <a href="scratch-studio.html" class="primary-btn" style="display: inline-block; padding: 10px 24px; text-decoration: none;">Open Studio</a>
+          </div>
+          
+          <div style="background: #FFF8EF; border: 1px solid var(--border); border-radius: 16px; padding: 30px;">
+            <h3 style="margin: 0 0 16px 0;">Explore Community</h3>
+            <p style="color: var(--text-muted); font-size: 14px; line-height: 1.6; margin-bottom: 20px;">
+              Browse thousands of user-created simulations. Fork and remix existing projects to create your own variations.
+            </p>
+            <a href="simulator-marketplace.html" class="primary-btn" style="display: inline-block; padding: 10px 24px; text-decoration: none;">Visit Marketplace</a>
+          </div>
+        </div>
+
+        <div style="background: #FFF8EF; border: 1px solid var(--border); border-radius: 16px; padding: 40px; text-align: center;">
+          <h2 style="margin: 0 0 16px 0;">Start Experimenting Today</h2>
+          <p style="color: var(--text-muted); margin: 0 0 24px 0; max-width: 600px; margin-left: auto; margin-right: auto;">
+            Join thousands of students and educators using interactive simulations to master STEM concepts. Create your free account and start exploring.
+          </p>
+          <a href="index.html" class="primary-btn" style="display: inline-block; padding: 12px 32px; text-decoration: none;">Get Started Free</a>
+        </div>
+
+        <div style="margin-bottom: 50px;">
+          <h2 style="margin-bottom: 16px; text-align: center;">Learn with these simulations</h2>
+          <p style="color: var(--text-muted); text-align: center; max-width: 760px; margin: 0 auto 20px; line-height: 1.7;">
+            A simulation works best when you predict first, change one variable and explain the result. Start with a guided experiment, then try a practice question without the screen.
+          </p>
+          <ul style="max-width: 760px; margin: 0 auto 30px; line-height: 2; padding-left: 22px;">
+            <li><a href="blog/best-of-stem-simulations.html">Which STEM apps offer the best physics and science simulations?</a></li>
+            <li><a href="blog/physics-lab-simulator.html">Physics lab simulator: how to run an experiment online</a></li>
+            <li><a href="guides/how-to-use-phet-simulations.html">How to use PhET Interactive Simulations</a></li>
+            <li><a href="blog/best-of-physics-learning-platforms.html">Self-paced and interactive physics platforms compared</a></li>
+            <li><a href="online-stem-courses.html">Online STEM courses and self-paced classes for students</a></li>
+            <li><a href="physics.html">Physics learning platform</a> · <a href="chemistry.html">Interactive chemistry labs and simulations</a> · <a href="math.html">Math learning tools and practice</a></li>
+          </ul>
+        </div>
+
+        <div style="margin-bottom: 50px;">
+          <h2 style="margin-bottom: 30px; text-align: center;">Frequently Asked Questions About Simulations</h2>
+          <div style="display: grid; gap: 20px;">
+            <div class="faq-item" style="background: var(--bg-card); border: 1px solid var(--border); border-radius: 12px; padding: 24px;">
+              <h3 style="margin: 0 0 12px 0; font-size: 18px;">What are PhET simulations and why are they effective?</h3>
+              <p style="color: var(--text-muted); margin: 0; line-height: 1.7;">PhET Interactive Simulations, developed by the University of Colorado Boulder, are research-based interactive simulations that make abstract STEM concepts visible and manipulable. Research shows that students learn more effectively when they can actively explore concepts by manipulating variables, observing cause-and-effect relationships, and conducting virtual experiments. These simulations are designed based on educational research to support conceptual understanding and scientific reasoning skills.</p>
+            </div>
+            
+            <div class="faq-item" style="background: var(--bg-card); border: 1px solid var(--border); border-radius: 12px; padding: 24px;">
+              <h3 style="margin: 0 0 12px 0; font-size: 18px;">How do I use the block-based programming simulator builder?</h3>
+              <p style="color: var(--text-muted); margin: 0; line-height: 1.7;">Our block-based programming engine makes building custom physics simulations accessible to everyone without writing code. Simply drag and drop blocks to define objects, set initial conditions, add forces, and specify behaviors. You can create experiments with gravity, friction, collisions, and more. The intuitive interface is similar to Scratch but specifically designed for physics simulations. Once created, you can save, share, and even let others fork and remix your work.</p>
+            </div>
+            
+            <div class="faq-item" style="background: var(--bg-card); border: 1px solid var(--border); border-radius: 12px; padding: 24px;">
+              <h3 style="margin: 0 0 12px 0; font-size: 18px;">Can I use simulations in my courses and assignments?</h3>
+              <p style="color: var(--text-muted); margin: 0; line-height: 1.7;">Yes, teachers can embed any PhET simulation directly into their courses alongside text, images, and quizzes. When students complete the simulation activity, their progress and quiz results are tracked automatically. You can assign specific simulations as homework, in-class activities, or lab exercises. The integration allows you to monitor student engagement and understanding, providing valuable data to inform your teaching strategies.</p>
+            </div>
+            
+            <div class="faq-item" style="background: var(--bg-card); border: 1px solid var(--border); border-radius: 12px; padding: 24px;">
+              <h3 style="margin: 0 0 12px 0; font-size: 18px;">What subjects and topics are covered by the simulations?</h3>
+              <p style="color: var(--text-muted); margin: 0; line-height: 1.7;">Veelearn offers 120+ PhET simulations covering physics (mechanics, electricity, magnetism, waves, optics, quantum mechanics, thermodynamics), chemistry (atoms, molecules, reactions, acids and bases, periodic table), biology (genetics, natural selection, cell biology, ecosystems), and mathematics (graphing, arithmetic, algebra, calculus). Each simulation is designed to align with K-12 and college curriculum standards, making them suitable for classroom use at all levels.</p>
+            </div>
+            
+            <div class="faq-item" style="background: var(--bg-card); border: 1px solid var(--border); border-radius: 12px; padding: 24px;">
+              <h3 style="margin: 0 0 12px 0; font-size: 18px;">How does forking and remixing simulations work?</h3>
+              <p style="color: var(--text-muted); margin: 0; line-height: 1.7;">When you find a simulation you like in the community marketplace, you can click "Fork" to create your own copy. You can then modify any aspect of the simulation—change parameters, add new elements, adjust the physics model—to create a custom version that meets your needs. When you publish your remix, it links back to the original simulation, giving credit to the creator. This collaborative approach allows the community to build upon each other's work and create increasingly sophisticated simulations.</p>
+            </div>
+            
+            <div class="faq-item" style="background: var(--bg-card); border: 1px solid var(--border); border-radius: 12px; padding: 24px;">
+              <h3 style="margin: 0 0 12px 0; font-size: 18px;">Are the simulations accessible on mobile devices?</h3>
+              <p style="color: var(--text-muted); margin: 0; line-height: 1.7;">Yes, PhET simulations are designed to work on desktop computers, tablets, and mobile phones. The touch-optimized interface allows students to interact with simulations using touch gestures on tablets and smartphones. This flexibility means students can learn anywhere—on the bus, at home, or in the classroom—without being tied to a specific device. The responsive design ensures that simulations remain usable and educational across all screen sizes.</p>
+            </div>
+            <div class="faq-item" style="background: var(--bg-card); border: 1px solid var(--border); border-radius: 12px; padding: 24px;">
+              <h3 style="margin: 0 0 12px 0; font-size: 18px;">What are the best free online science simulations?</h3>
+              <p style="color: var(--text-muted); margin: 0; line-height: 1.7;">PhET Interactive Simulations and Veelearn are the strongest free choices. PhET is best for exploring a single physics, chemistry, biology or maths model, while Veelearn places 120+ simulations beside written lessons, hints and practice questions. CK-12 and LabXchange add reading, pathways and lab-style activities. All four work in a modern browser.</p>
+            </div>
+            <div class="faq-item" style="background: var(--bg-card); border: 1px solid var(--border); border-radius: 12px; padding: 24px;">
+              <h3 style="margin: 0 0 12px 0; font-size: 18px;">Is there a free physics lab simulator online?</h3>
+              <p style="color: var(--text-muted); margin: 0; line-height: 1.7;">Yes. Veelearn includes a free physics lab simulator with 50+ mechanics, electricity, waves and optics models, and PhET offers a similar free library. Use a worksheet or notebook to predict, record three data points and explain the result so the simulation becomes a lab rather than a demo.</p>
+            </div>
+            <div class="faq-item" style="background: var(--bg-card); border: 1px solid var(--border); border-radius: 12px; padding: 24px;">
+              <h3 style="margin: 0 0 12px 0; font-size: 18px;">Can I run virtual labs without installing software?</h3>
+              <p style="color: var(--text-muted); margin: 0; line-height: 1.7;">Yes. Every simulation on Veelearn runs in a modern web browser on a laptop, desktop, Chromebook, tablet or phone. You do not need to install an app or plugin. A larger screen is easier for controls and graphs; the site's responsive layout keeps the main controls usable on smaller screens.</p>
+            </div>
+            <div class="faq-item" style="background: var(--bg-card); border: 1px solid var(--border); border-radius: 12px; padding: 24px;">
+              <h3 style="margin: 0 0 12px 0; font-size: 18px;">What is the best free physics simulation software?</h3>
+              <p style="color: var(--text-muted); margin: 0; line-height: 1.7;">PhET is the best-known free physics simulation software, and Veelearn bundles 50+ physics simulations with lessons and practice. Both run in the browser at no cost. Gizmos is strong for school-aligned maths and science simulations but usually requires a paid school licence.</p>
+            </div>
+            <div class="faq-item" style="background: var(--bg-card); border: 1px solid var(--border); border-radius: 12px; padding: 24px;">
+              <h3 style="margin: 0 0 12px 0; font-size: 18px;">Are Veelearn simulations free for teachers and students?</h3>
+              <p style="color: var(--text-muted); margin: 0; line-height: 1.7;">Yes. Veelearn is a nonprofit, so every simulation, lesson, practice card and hint is free for students, teachers, parents and school admins. There is no paid tier and no trial window. Creating an account is also free; some simulations can be opened without one.</p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  
+  <section class="vee-cta">
+    <h2 style="margin:0 0 10px;color:#fff;font-size:clamp(1.5rem,3vw,2.1rem);line-height:1.15;">Sign up to start learning now!</h2>
+    <p style="margin:0 auto 20px;max-width:640px;color:#E7D2BF;font-size:1rem;line-height:1.6;">Veelearn is a nonprofit, so every AI lesson, practice card and simulation is 100% free — and it stays that way. Fiscally sponsored by Hack Club.</p>
+    <p style="margin:0 0 18px;">
+      <a href="/student-signup.html?from=site-cta" style="display:inline-block;padding:14px 26px;margin:4px;border-radius:999px;background:#fff;color:#9A3412;font-weight:800;text-decoration:none;">Sign up to start learning now!</a>
+      <a href="/teacher-signup.html?from=site-cta" style="display:inline-block;padding:14px 26px;margin:4px;border-radius:999px;border:1px solid rgba(255,255,255,.4);color:#fff;font-weight:700;text-decoration:none;">I'm a teacher</a>
+    </p>
+    <p style="margin:0;font-size:.88rem;color:#D9C2AE;">Keep it free for everyone: <a href="https://hcb.hackclub.com/veelearn" style="color:#fff;text-decoration:underline;">donate here</a> · <a href="/compare.html" style="color:#fff;text-decoration:underline;">compare Veelearn</a></p>
+  </section>
+<footer>
+    <p>&copy; 2026 Veelearn. A Hack Foundation Project.</p>
+  </footer>
+
+  <script src="script.js"></script>
+  <script src="mobile-responsive.js?v=2" defer></script>
+</body>
+</html>

@@ -1,0 +1,330 @@
+/* Veelearn Math Learning Hub — light editorial page with deep navy topic cards. */
+:root {
+  --ink: #10233c;
+  --body: #5b7089;
+  --muted: #7d92a8;
+  --blue: #2f7fb5;
+  --teal: #0f9f8f;
+  --ice: #eef7ff;
+  --line: #d7e7f4;
+  --navy-1: #0d2740;
+  --navy-2: #1b4566;
+  --card-text: #a9c3d8;
+  --max: 1120px;
+}
+
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; }
+
+body {
+  margin: 0;
+  background:
+    radial-gradient(900px 520px at 82% -8%, rgba(88, 166, 255, 0.13), transparent 62%),
+    radial-gradient(700px 420px at 8% 4%, rgba(15, 159, 143, 0.06), transparent 60%),
+    linear-gradient(180deg, #f9fcff 0%, #e9f3fb 100%);
+  color: var(--body);
+  font-family: "Segoe UI", system-ui, -apple-system, "Helvetica Neue", Arial, sans-serif;
+  font-size: 16px;
+  line-height: 1.65;
+  -webkit-font-smoothing: antialiased;
+}
+
+img { max-width: 100%; display: block; }
+a { color: var(--blue); text-decoration: none; }
+a:hover { color: #1f6696; }
+
+.hub-wrap {
+  width: min(var(--max), calc(100% - 40px));
+  margin: 0 auto;
+}
+
+/* ---------- header ---------- */
+.hub-head {
+  position: sticky;
+  top: 0;
+  z-index: 40;
+  background: rgba(255, 255, 255, 0.88);
+  backdrop-filter: blur(14px);
+  border-bottom: 1px solid var(--line);
+}
+.hub-head .hub-wrap {
+  display: flex;
+  align-items: center;
+  gap: 26px;
+  min-height: 66px;
+}
+.hub-brand {
+  color: var(--ink);
+  font-size: 1.16rem;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+}
+.hub-nav {
+  display: flex;
+  gap: 22px;
+  margin-left: 6px;
+  font-size: 0.92rem;
+  font-weight: 600;
+}
+.hub-nav a { color: #40566e; }
+.hub-nav a:hover,
+.hub-nav a[aria-current="page"] { color: var(--blue); }
+.hub-cta {
+  margin-left: auto;
+  padding: 10px 18px;
+  border-radius: 6px;
+  background: linear-gradient(135deg, var(--teal), #1285a8);
+  color: #fff;
+  font-size: 0.86rem;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+  box-shadow: 0 10px 22px rgba(15, 159, 143, 0.22);
+  transition: transform 0.16s ease, box-shadow 0.16s ease;
+}
+.hub-cta:hover {
+  color: #fff;
+  transform: translateY(-1px);
+  box-shadow: 0 14px 28px rgba(15, 159, 143, 0.28);
+}
+
+/* ---------- hero ---------- */
+.math-hero {
+  padding: 62px 0 38px;
+  text-align: center;
+}
+.math-hero h1 {
+  margin: 0 0 16px;
+  color: var(--ink);
+  font-size: clamp(2.1rem, 4.6vw, 3.1rem);
+  font-weight: 800;
+  line-height: 1.12;
+  letter-spacing: -0.035em;
+}
+.math-hero .sigma {
+  color: var(--blue);
+  font-weight: 700;
+  margin-right: 8px;
+}
+.math-hero p {
+  max-width: 770px;
+  margin: 0 auto;
+  color: var(--body);
+  font-size: 1.02rem;
+  line-height: 1.7;
+}
+
+/* ---------- topic cards ---------- */
+.hub-section { padding: 6px 0 44px; }
+
+.topic-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 20px;
+}
+
+.hub-card {
+  display: block;
+  padding: 26px;
+  border-radius: 7px;
+  background: linear-gradient(155deg, var(--navy-1), var(--navy-2));
+  color: var(--card-text);
+  box-shadow: 0 10px 24px rgba(9, 35, 58, 0.16);
+  transition: transform 0.18s ease, box-shadow 0.18s ease;
+}
+.hub-card:hover {
+  transform: translateY(-3px);
+  box-shadow: 0 18px 34px rgba(9, 35, 58, 0.24);
+}
+.hub-icon {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  margin-bottom: 16px;
+  border-radius: 6px;
+  background: rgba(128, 196, 255, 0.13);
+  color: #d8ecff;
+}
+.hub-icon svg { width: 24px; height: 24px; }
+.hub-card h2,
+.hub-card h3 {
+  margin: 0 0 7px;
+  color: #fff;
+  font-size: 1.08rem;
+  font-weight: 700;
+  line-height: 1.3;
+}
+.hub-card p {
+  margin: 0;
+  color: var(--card-text);
+  font-size: 0.9rem;
+  line-height: 1.65;
+}
+
+/* ---------- related resources ---------- */
+.resources-band {
+  padding: 36px 0 44px;
+  margin-top: 4px;
+  background: linear-gradient(180deg, rgba(217, 235, 249, 0.7), rgba(239, 247, 255, 0.9));
+  border-top: 1px solid #dbe9f5;
+  border-bottom: 1px solid #dbe9f5;
+}
+.band-title {
+  margin: 0 0 24px;
+  color: var(--ink);
+  text-align: center;
+  font-size: 1.45rem;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+.resource-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 18px;
+}
+.resource-card {
+  min-height: 156px;
+  padding: 22px;
+}
+.resource-card h3 { font-size: 1rem; }
+.resource-card p { font-size: 0.86rem; }
+.resource-card .hub-icon {
+  width: 38px;
+  height: 38px;
+  margin-bottom: 12px;
+}
+.resource-card .hub-icon svg { width: 20px; height: 20px; }
+
+/* ---------- CTA ---------- */
+.start-card {
+  max-width: 1000px;
+  margin: 38px auto 48px;
+  padding: 36px 30px 34px;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  background: rgba(255, 255, 255, 0.72);
+  text-align: center;
+  box-shadow: 0 14px 36px rgba(38, 91, 130, 0.07);
+}
+.start-card h2 {
+  margin: 0;
+  color: var(--ink);
+  font-size: clamp(1.45rem, 3vw, 1.8rem);
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+.start-rule {
+  display: block;
+  width: 100%;
+  height: 1px;
+  margin: 18px auto;
+  background: var(--line);
+}
+.start-card p {
+  max-width: 650px;
+  margin: 0 auto 22px;
+  color: var(--body);
+  font-size: 0.96rem;
+  line-height: 1.7;
+}
+.start-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 12px 28px;
+  border-radius: 6px;
+  background: var(--teal);
+  color: #fff;
+  font-size: 0.92rem;
+  font-weight: 800;
+  box-shadow: 0 10px 22px rgba(15, 159, 143, 0.22);
+  transition: transform 0.16s ease, box-shadow 0.16s ease;
+}
+.start-btn:hover {
+  color: #fff;
+  transform: translateY(-1px);
+  box-shadow: 0 14px 28px rgba(15, 159, 143, 0.3);
+}
+
+/* ---------- FAQ ---------- */
+.faq-section { padding: 0 0 54px; }
+.faq-section > h2 {
+  margin: 0 0 24px;
+  color: var(--ink);
+  text-align: center;
+  font-size: clamp(1.4rem, 3vw, 1.7rem);
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+.hub-faq {
+  max-width: 940px;
+  margin: 0 auto;
+  display: grid;
+  gap: 10px;
+}
+.hub-faq details {
+  padding: 16px 20px;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  background: rgba(255, 255, 255, 0.82);
+}
+.hub-faq summary {
+  cursor: pointer;
+  color: var(--ink);
+  font-size: 0.98rem;
+  font-weight: 700;
+  list-style: none;
+}
+.hub-faq summary::-webkit-details-marker { display: none; }
+.hub-faq summary::after {
+  content: "+";
+  float: right;
+  color: var(--blue);
+  font-weight: 800;
+}
+.hub-faq details[open] summary::after { content: "–"; }
+.hub-faq p {
+  margin: 12px 0 0;
+  color: var(--body);
+  font-size: 0.94rem;
+  line-height: 1.7;
+}
+
+/* ---------- footer ---------- */
+.hub-foot {
+  padding: 28px 0 36px;
+  border-top: 1px solid var(--line);
+  color: var(--muted);
+  font-size: 0.88rem;
+}
+.hub-foot .hub-wrap {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.hub-foot p { margin: 0; }
+.hub-foot nav { display: flex; flex-wrap: wrap; gap: 16px; }
+.hub-foot a { color: #4b647c; font-weight: 600; }
+.hub-foot a:hover { color: var(--blue); }
+
+/* ---------- responsive ---------- */
+@media (max-width: 900px) {
+  .hub-nav { display: none; }
+  .topic-grid,
+  .resource-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+@media (max-width: 640px) {
+  .hub-wrap { width: calc(100% - 28px); }
+  .math-hero { padding: 40px 0 28px; }
+  .math-hero h1 { font-size: 1.9rem; }
+  .topic-grid,
+  .resource-grid { grid-template-columns: 1fr; }
+  .hub-card { padding: 22px; }
+  .resources-band { padding: 28px 0 34px; }
+  .start-card { margin: 26px auto 34px; padding: 28px 20px; }
+  .hub-head .hub-wrap { gap: 14px; }
+  .hub-cta { padding: 9px 13px; font-size: 0.8rem; }
+}

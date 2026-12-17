@@ -1,0 +1,31 @@
+/* Shared motion hooks for the pages that load site-motion.js (home and blog). */
+
+@view-transition { navigation: auto; }
+.site-head { view-transition-name: site-head; }
+.site-head.is-scrolled { box-shadow: none !important; }
+::view-transition-old(root) { animation: veePageOut 200ms cubic-bezier(.4, 0, 1, 1) both; }
+::view-transition-new(root) { animation: veePageIn 380ms cubic-bezier(.16, 1, .3, 1) both; }
+@keyframes veePageOut { to { opacity: 0; transform: translateY(-6px); } }
+@keyframes veePageIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+
+/* Hairline reading progress bar, injected by site-motion.js. */
+.vl-progress { position: fixed; top: 0; left: 0; right: 0; height: 3px; z-index: 9998; pointer-events: none; opacity: 0; transition: opacity 220ms ease; }
+.vl-progress.is-visible { opacity: 1; }
+.vl-progress span { display: block; height: 100%; background: var(--vee-accent, #C2410C); transform-origin: 0 50%; transform: scaleX(0); }
+
+/* Scroll reveals. Content stays visible without JS and in print. */
+.vl-reveal-ready .vl-reveal { opacity: 0; }
+.vl-reveal-ready .vl-reveal.is-in { opacity: 1; animation: veeRevealIn 680ms cubic-bezier(.16, 1, .3, 1) var(--vl-delay, 0ms) backwards; }
+@keyframes veeRevealIn { from { opacity: 0; translate: 0 18px; } to { opacity: 1; translate: none; } }
+
+@media (prefers-reduced-motion: reduce) {
+  .vl-reveal-ready .vl-reveal { opacity: 1 !important; animation: none !important; }
+  ::view-transition-old(root), ::view-transition-new(root) { animation: none !important; }
+  .site-head { transition: none !important; }
+}
+
+@media print {
+  .vl-progress { display: none !important; }
+  .vl-reveal-ready .vl-reveal { opacity: 1 !important; animation: none !important; translate: none !important; transform: none !important; }
+  ::view-transition-old(root), ::view-transition-new(root) { animation: none !important; }
+}

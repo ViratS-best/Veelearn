@@ -1,0 +1,189 @@
+/* Rebuilt "How Veelearn Transforms STEM Education": a real three-step
+   grid instead of full-width stacked blocks. Scoped to the landing page. */
+
+body #landing-page .how-it-works.how-it-works-v2 {
+  position: relative;
+  overflow: hidden;
+  padding: clamp(36px, 5vw, 64px) !important;
+  background:
+    radial-gradient(900px 380px at 10% 0%, rgba(245, 158, 11, 0.18), transparent 60%),
+    radial-gradient(700px 340px at 90% 100%, rgba(234, 88, 12, 0.14), transparent 60%),
+    linear-gradient(135deg, #241710 0%, #3a2518 55%, #2a1a12 100%) !important;
+  border: 1px solid rgba(253, 186, 116, 0.22) !important;
+  border-radius: 28px !important;
+  box-shadow: 0 26px 60px rgba(33, 26, 21, 0.3) !important;
+}
+
+#landing-page .how-it-works.how-it-works-v2::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background-image: radial-gradient(rgba(253, 186, 116, 0.14) 1px, transparent 1px);
+  background-size: 22px 22px;
+  opacity: 0.3;
+  pointer-events: none;
+  mask-image: linear-gradient(180deg, #000, transparent 72%);
+  -webkit-mask-image: linear-gradient(180deg, #000, transparent 72%);
+}
+
+#landing-page .how-it-works.how-it-works-v2 .hiw-head {
+  position: relative;
+  z-index: 1;
+  max-width: 720px;
+  margin: 0 auto clamp(28px, 4vw, 44px);
+  text-align: center;
+}
+
+#landing-page .how-it-works.how-it-works-v2 .hiw-eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 12px;
+  border-radius: 999px;
+  background: rgba(245, 158, 11, 0.12);
+  border: 1px solid rgba(245, 158, 11, 0.38);
+  color: #fcd34d !important;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  margin-bottom: 14px;
+}
+
+#landing-page .how-it-works.how-it-works-v2 .hiw-eyebrow::before {
+  content: "";
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #f59e0b;
+  box-shadow: 0 0 0 3px rgba(245, 158, 11, 0.18);
+}
+
+#landing-page .how-it-works.how-it-works-v2 h2 {
+  margin: 0 0 12px !important;
+  color: #fff7ed !important;
+  font-family: "Nunito", "Segoe UI", sans-serif !important;
+  font-size: clamp(1.8rem, 3.4vw, 2.6rem) !important;
+  line-height: 1.15 !important;
+  letter-spacing: -0.01em;
+  text-align: center !important;
+  border: 0 !important;
+}
+
+#landing-page .how-it-works.how-it-works-v2 .hiw-sub {
+  margin: 0 !important;
+  color: #e7ded3 !important;
+  font-size: 1rem !important;
+  line-height: 1.65 !important;
+  text-align: center;
+}
+
+#landing-page .how-it-works.how-it-works-v2 .steps-grid {
+  position: relative;
+  z-index: 1;
+  display: grid !important;
+  grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+  gap: 20px !important;
+  max-width: 1120px;
+  margin: 0 auto !important;
+  padding: 0 !important;
+}
+
+#landing-page .how-it-works.how-it-works-v2 .step {
+  position: relative;
+  display: flex !important;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 26px 24px !important;
+  background: linear-gradient(180deg, rgba(255, 248, 241, 0.1), rgba(255, 248, 241, 0.045)) !important;
+  border: 1px solid rgba(253, 186, 116, 0.22) !important;
+  border-radius: 18px !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06) !important;
+  backdrop-filter: blur(8px);
+  transition: transform 0.2s ease, border-color 0.2s ease, background 0.2s ease;
+}
+
+#landing-page .how-it-works.how-it-works-v2 .step:hover {
+  transform: translateY(-4px);
+  border-color: rgba(253, 186, 116, 0.46) !important;
+  background: linear-gradient(180deg, rgba(255, 248, 241, 0.135), rgba(255, 248, 241, 0.06)) !important;
+}
+
+#landing-page .how-it-works.how-it-works-v2 .step:not(:last-child)::after {
+  content: "\2192";
+  position: absolute;
+  top: 40px;
+  right: -12px;
+  transform: translateX(50%);
+  color: rgba(253, 186, 116, 0.55);
+  font-size: 16px;
+  font-weight: 800;
+  line-height: 1;
+  z-index: 2;
+}
+
+#landing-page .how-it-works.how-it-works-v2 .step-num {
+  display: inline-grid !important;
+  place-items: center;
+  width: 46px;
+  height: 46px;
+  margin: 0 0 4px !important;
+  border-radius: 14px;
+  background: linear-gradient(135deg, #f59e0b, #ea580c) !important;
+  color: #1f120b !important;
+  font-family: "Nunito", "Segoe UI", sans-serif !important;
+  font-size: 1rem !important;
+  font-weight: 900 !important;
+  line-height: 1 !important;
+  letter-spacing: 0.02em;
+  box-shadow: 0 10px 22px rgba(234, 88, 12, 0.3);
+}
+
+#landing-page .how-it-works.how-it-works-v2 .step h4 {
+  margin: 0 !important;
+  color: #fff7ed !important;
+  font-size: 1.12rem !important;
+  line-height: 1.3 !important;
+  font-weight: 800 !important;
+  text-align: left !important;
+}
+
+#landing-page .how-it-works.how-it-works-v2 .step p {
+  margin: 0 !important;
+  color: #e7ded3 !important;
+  opacity: 1 !important;
+  font-size: 0.94rem !important;
+  line-height: 1.65 !important;
+  text-align: left !important;
+}
+
+@media (max-width: 980px) {
+  #landing-page .how-it-works.how-it-works-v2 .steps-grid {
+    grid-template-columns: 1fr !important;
+    gap: 14px !important;
+  }
+
+  #landing-page .how-it-works.how-it-works-v2 .step:not(:last-child)::after {
+    display: none !important;
+  }
+
+  #landing-page .how-it-works.how-it-works-v2 .step {
+    padding: 22px 20px !important;
+  }
+}
+
+@media (max-width: 600px) {
+  body #landing-page .how-it-works.how-it-works-v2 {
+    padding: 26px 18px !important;
+    border-radius: 20px !important;
+  }
+
+  #landing-page .how-it-works.how-it-works-v2 h2 {
+    font-size: 1.65rem !important;
+  }
+
+  #landing-page .how-it-works.how-it-works-v2 .step {
+    padding: 20px 18px !important;
+  }
+}
