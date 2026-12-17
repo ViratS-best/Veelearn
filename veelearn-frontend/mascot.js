@@ -45,6 +45,8 @@
 
   const prefersReduced = () =>
     typeof global.matchMedia === 'function' && global.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  // Read the live setting so a change mid-session takes effect at the next move.
+  const reducedNow = () => state.reduced || state.fallback || prefersReduced();
 
   const lowEnd = () => (global.navigator && global.navigator.hardwareConcurrency ? global.navigator.hardwareConcurrency <= 4 : false);
 
@@ -65,6 +67,36 @@
   /** Frame-rate independent ease factor (~120 ms settle at 60 fps). */
   function easeFactor(dt) {
     return 1 - Math.pow(0.001, Math.max(0, Math.min(dt, 0.2)));
+  }
+
+  /**
+   * Where the raised pencil hand starts, in stage pixels. The pointing arm
+   * rotates about its shoulder, so this matches the rotated pencil tip and
+   * mirrors with Vee when she faces left. Pure so it can be tested offline.
+   */
+  function handPoint(dockX, dockY, size, flip) {
+    const s = Number(size) || 72;
+    return {
+      x: dockX + s * (flip === -1 ? 0.03 : 0.97),
+      y: dockY + s * 0.68
+    };
+  }
+
+  /**
+   * Pick the point inside a target box that a tutor would indicate. Compact
+   * controls get their centre; wide blocks and long paragraphs get the upper
+   * left third, where the first line or worked step actually sits.
+   */
+  function pointerAim(rect, stage) {
+    const left = rect.left - stage.left;
+    const top = rect.top - stage.top;
+    const wide = rect.width > 420;
+    const tall = rect.height > 160;
+    const nx = left + rect.width * (wide ? 0.34 : 0.5);
+    const ny = top + rect.height * (tall ? 0.24 : 0.5);
+    const maxX = Math.max(10, stage.width - 10);
+    const maxY = Math.max(10, stage.height - 10);
+    return { x: clamp(nx, 10, maxX), y: clamp(ny, 10, maxY) };
   }
 
   const state = {
@@ -98,6 +130,9 @@
     bubbleText: '',
     blinkAt: 0,
     reduced: false,
+    fallback: false,
+    reducedMQ: null,
+    onReduced: null,
     lite: false,
     onMove: null,
     onScroll: null,
@@ -108,6 +143,10 @@
     pointerSvg: null,
     pointerPath: null,
     pointerRing: null,
+    pointerGlow: null,
+    pointerFlow: null,
+    pointerHalo: null,
+    pointerGrad: null,
     pointerFade: null,
     pointerStart: null,
     lastAnchor: null,
@@ -176,12 +215,13 @@
   }
 
   /** Move the dock to an exact spot, without asking where an anchor is. */
-  function setDock(x, y, flip, instant) {
+  function setDock(x, y, flip, instant, ms) {
     if (!state.dock) return;
     state.target = { x, y };
     if (flip) state.targetFlip = flip;
+    const dur = Math.max(0, Number(ms) || WALK_MS);
     state.dock.style.transition =
-      instant || state.reduced ? 'none' : `transform ${WALK_MS}ms cubic-bezier(.22,.68,.12,1)`;
+      instant || reducedNow() ? 'none' : `transform ${dur}ms cubic-bezier(.22,.68,.12,1)`;
     state.dock.style.transform = `translate(${x}px, ${y}px)`;
     state.dock.classList.toggle('is-flipped', state.targetFlip === -1);
     if (state.bubbleEl && !state.bubbleEl.hidden) placeBubble();
@@ -303,11 +343,11 @@
 
     // arms: up for cheer, out for pointing, tucked otherwise
     const armL = { cheer: 'rotate(78deg)', happy: 'rotate(24deg)' }[mood] || 'rotate(0deg)';
-    const armR = { cheer: 'rotate(-78deg)', pointing: 'rotate(-52deg)', writing: 'rotate(-30deg)' }[mood] || 'rotate(0deg)';
+    const armR = { cheer: 'rotate(-78deg)', happy: 'rotate(-16deg)', pointing: 'rotate(-68deg)', writing: 'rotate(-34deg)' }[mood] || 'rotate(0deg)';
     if (state.parts.armL) state.parts.armL.style.transform = armL;
     if (state.parts.armR) state.parts.armR.style.transform = armR;
 
-    if (mood === 'cheer' && !state.reduced) {
+    if (mood === 'cheer' && !reducedNow()) {
       state.dock.classList.remove('is-dancing');
       void state.dock.offsetWidth;
       state.dock.classList.add('is-dancing');
@@ -317,7 +357,7 @@
   // ------------------------------------------------------------------- hop(s)
   function hop() {
     const body = state.parts.body;
-    if (!body || state.reduced) return;
+    if (!body || reducedNow()) return;
     body.classList.remove('rig-hop');
     // reflow so the animation can restart
     void body.getBoundingClientRect();
@@ -330,7 +370,7 @@
     if (!state.ready) return;
     setMood('happy');
     hop();
-    if (!state.reduced) {
+    if (!reducedNow()) {
       state.dock.classList.remove('is-waving');
       void state.dock.offsetWidth;
       state.dock.classList.add('is-waving');
@@ -352,7 +392,7 @@
     }
     if (kind === 'wrong') {
       setMood('oops');
-      if (!state.reduced) {
+      if (!reducedNow()) {
         state.dock.classList.remove('is-drooping');
         void state.dock.offsetWidth;
         state.dock.classList.add('is-drooping');
@@ -447,33 +487,75 @@
 
     const dist = Math.hypot(dest.x - state.target.x, dest.y - state.target.y);
     const moved = dist > 10;
-    if (moved && !opts.instant && !state.reduced) {
+    // Longer walks glide longer; the pointer waits for her to arrive so the ink
+    // starts at the hand instead of chasing her across the stage.
+    const walkMs = moved ? Math.round(clamp(320 + dist * 0.28, 340, 620)) : 0;
+    if (moved && !opts.instant && !reducedNow()) {
       if (dist > 48) hop();
       clearTimeout(state.walkTimer);
+      state.dock.style.setProperty('--vee-walk-ms', `${walkMs}ms`);
       state.dock.classList.add('is-walking');
-      state.walkTimer = setTimeout(() => state.dock.classList.remove('is-walking'), WALK_MS + 60);
+      state.walkTimer = setTimeout(() => state.dock.classList.remove('is-walking'), walkMs + 70);
     }
-    setDock(dest.x, dest.y, flip, opts.instant);
-    return opts.instant || state.reduced ? Promise.resolve() : new Promise((resolve) => setTimeout(resolve, Math.min(WALK_MS, 140 + dist * 0.6)));
+    setDock(dest.x, dest.y, flip, opts.instant, walkMs);
+    return opts.instant || reducedNow()
+      ? Promise.resolve()
+      : new Promise((resolve) => setTimeout(resolve, moved ? walkMs : 160));
   }
 
   // --------------------------------------------------------------- pointer ink
+  function svgEl(name, attrs) {
+    const node = document.createElementNS('http://www.w3.org/2000/svg', name);
+    if (attrs) Object.keys(attrs).forEach((key) => node.setAttribute(key, attrs[key]));
+    return node;
+  }
+
+  /**
+   * Vee's pointer ink: a warm four-stop gradient stroke, a soft under-glow, a
+   * travelling highlight, and a gradient ring with a halo on the destination.
+   * The gradient coordinates are set per stroke from hand to target.
+   */
   function ensurePointer() {
     if (state.pointerSvg || !state.host) return;
-    const NS = 'http://www.w3.org/2000/svg';
-    const svg = document.createElementNS(NS, 'svg');
-    svg.setAttribute('class', 'vee-pointer');
-    svg.setAttribute('aria-hidden', 'true');
-    const ring = document.createElementNS(NS, 'circle');
-    ring.setAttribute('class', 'vee-pointer-ring');
-    ring.setAttribute('r', '10');
-    const path = document.createElementNS(NS, 'path');
-    path.setAttribute('class', 'vee-pointer-line');
-    svg.append(ring, path);
+    const svg = svgEl('svg', { class: 'vee-pointer', 'aria-hidden': 'true', focusable: 'false' });
+    if (state.lite) svg.classList.add('is-lite');
+    const defs = svgEl('defs');
+    const grad = svgEl('linearGradient', {
+      id: 'veePointerGrad',
+      gradientUnits: 'userSpaceOnUse',
+      x1: '0',
+      y1: '0',
+      x2: '100',
+      y2: '100'
+    });
+    [
+      ['0%', '#F97316'],
+      ['38%', '#FBBF24'],
+      ['72%', '#F472B6'],
+      ['100%', '#A78BFA']
+    ].forEach(([offset, color]) => grad.appendChild(svgEl('stop', { offset, 'stop-color': color })));
+    const haloGrad = svgEl('radialGradient', { id: 'veePointerHalo', cx: '50%', cy: '50%', r: '50%' });
+    haloGrad.appendChild(svgEl('stop', { offset: '0%', 'stop-color': '#FBBF24', 'stop-opacity': '0.55' }));
+    haloGrad.appendChild(svgEl('stop', { offset: '55%', 'stop-color': '#F472B6', 'stop-opacity': '0.2' }));
+    haloGrad.appendChild(svgEl('stop', { offset: '100%', 'stop-color': '#F472B6', 'stop-opacity': '0' }));
+    const blur = svgEl('filter', { id: 'veePointerBlur', x: '-30%', y: '-30%', width: '160%', height: '160%' });
+    blur.appendChild(svgEl('feGaussianBlur', { stdDeviation: '3.4' }));
+    defs.append(grad, haloGrad, blur);
+
+    const halo = svgEl('circle', { class: 'vee-pointer-halo', r: '26' });
+    const glow = svgEl('path', { class: 'vee-pointer-glow', filter: 'url(#veePointerBlur)' });
+    const path = svgEl('path', { class: 'vee-pointer-line' });
+    const flow = svgEl('path', { class: 'vee-pointer-flow' });
+    const ring = svgEl('circle', { class: 'vee-pointer-ring', r: '11' });
+    svg.append(defs, halo, glow, path, flow, ring);
     state.host.appendChild(svg);
     state.pointerSvg = svg;
     state.pointerPath = path;
     state.pointerRing = ring;
+    state.pointerGlow = glow;
+    state.pointerFlow = flow;
+    state.pointerHalo = halo;
+    state.pointerGrad = grad;
   }
 
   function hidePointer() {
@@ -482,53 +564,64 @@
     state.pointerSvg.classList.remove('is-in', 'is-out');
   }
 
-  /** Draw a curved stroke from Vee's pointing hand to the target, then fade. */
+  /** Draw a curved gradient stroke from Vee's pointing hand to the target, then fade. */
   function drawPointer(target) {
     if (!state.ready || !state.dock || !state.pointerPath) return;
     const stage = stageRect();
     const size = mascotSize();
     const rect = target.getBoundingClientRect();
     if (!rect.width && !rect.height) return;
-    const handX = state.targetFlip === 1 ? state.target.x + size * 0.78 : state.target.x + size * 0.22;
-    const handY = state.target.y + size * 0.64;
-    // Aim at the centre of what Vee is explaining. Clamping to the hand's edge
-    // made the ring land on the margin of wide blocks, which read as random.
-    const rLeft = rect.left - stage.left;
-    const rTop = rect.top - stage.top;
-    const nx = rLeft + rect.width / 2;
-    const ny = rTop + rect.height / 2;
-    const txClamped = clamp(nx, 10, stage.width - 10);
-    const ty = clamp(ny, 10, stage.height - 10);
+    const hand = handPoint(state.target.x, state.target.y, size, state.targetFlip);
+    const handX = hand.x;
+    const handY = hand.y;
+    const aim = pointerAim(rect, stage);
+    const txClamped = aim.x;
+    const ty = aim.y;
     const distance = Math.hypot(txClamped - handX, ty - handY);
     if (distance < 18) return;
     // A gentle arc: the control point lifts above the straight line.
     const mx = (handX + txClamped) / 2;
     const my = (handY + ty) / 2;
-    const lift = clamp(distance * 0.18, 12, 46);
+    const lift = clamp(distance * 0.18, 12, 56);
     const cy = my - lift;
-    state.pointerPath.setAttribute('d', `M ${handX} ${handY} Q ${mx} ${cy} ${txClamped} ${ty}`);
-    state.pointerRing.setAttribute('cx', txClamped);
-    state.pointerRing.setAttribute('cy', ty);
+    const d = `M ${handX.toFixed(1)} ${handY.toFixed(1)} Q ${mx.toFixed(1)} ${cy.toFixed(1)} ${txClamped.toFixed(1)} ${ty.toFixed(1)}`;
+    [state.pointerPath, state.pointerGlow, state.pointerFlow].forEach((path) => {
+      if (path) path.setAttribute('d', d);
+    });
+    if (state.pointerGrad) {
+      state.pointerGrad.setAttribute('x1', handX.toFixed(1));
+      state.pointerGrad.setAttribute('y1', handY.toFixed(1));
+      state.pointerGrad.setAttribute('x2', txClamped.toFixed(1));
+      state.pointerGrad.setAttribute('y2', ty.toFixed(1));
+    }
+    [state.pointerRing, state.pointerHalo].forEach((node) => {
+      if (!node) return;
+      node.setAttribute('cx', txClamped);
+      node.setAttribute('cy', ty);
+    });
     state.pointerStart = { x: handX, y: handY };
     state.pointerSvg.classList.remove('is-out');
     state.pointerSvg.classList.add('is-in');
     if (state.pointerPath.getTotalLength) {
       const len = state.pointerPath.getTotalLength();
-      state.pointerPath.style.strokeDasharray = String(len);
-      if (state.reduced) {
-        state.pointerPath.style.strokeDashoffset = '0';
-      } else {
-        state.pointerPath.style.transition = 'none';
-        state.pointerPath.style.strokeDashoffset = String(len);
-        void state.pointerPath.getBoundingClientRect();
-        state.pointerPath.style.transition = 'stroke-dashoffset 380ms cubic-bezier(.3,.7,.2,1)';
-        state.pointerPath.style.strokeDashoffset = '0';
-      }
+      [state.pointerPath, state.pointerGlow].forEach((path) => {
+        if (!path) return;
+        path.style.strokeDasharray = String(len);
+        if (reducedNow()) {
+          path.style.strokeDashoffset = '0';
+        } else {
+          path.style.transition = 'none';
+          path.style.strokeDashoffset = String(len);
+          void path.getBoundingClientRect();
+          path.style.transition = 'stroke-dashoffset 460ms cubic-bezier(.22,.8,.2,1)';
+          path.style.strokeDashoffset = '0';
+        }
+      });
     }
     clearTimeout(state.pointerFade);
     state.pointerFade = setTimeout(() => {
       if (state.pointerSvg) state.pointerSvg.classList.add('is-out');
-    }, state.reduced ? 1400 : 3400);
+    }, reducedNow() ? 1400 : 3600);
   }
 
   // --------------------------------------------------------------- bubble
@@ -623,7 +716,7 @@
 
         const full = chunk;
         let shown = 0;
-        const step = state.reduced ? full.length : Math.max(1, Math.round(full.length / Math.min(90, full.length * 0.9)));
+        const step = reducedNow() ? full.length : Math.max(1, Math.round(full.length / Math.min(90, full.length * 0.9)));
         clearInterval(state.bubbleTypeTimer);
         const paint = () => {
           shown = Math.min(full.length, shown + step);
@@ -634,7 +727,7 @@
             state.bubbleTypeTimer = null;
           }
         };
-        if (state.reduced) {
+        if (reducedNow()) {
           body.textContent = full;
           placeBubble();
         } else {
@@ -644,7 +737,7 @@
         // Reading time, not a stopwatch: a learner needs about 58 ms per
         // character (roughly 180 words a minute) plus a beat to notice the
         // bubble. A caller's `ms` can ask for longer, never shorter.
-        const typeMs = state.reduced ? 0 : full.length * 26;
+        const typeMs = reducedNow() ? 0 : full.length * 26;
         const readMs = Math.max(2800, Math.round(full.length * 58) + 1200);
         const hold = Math.max(Number(ms) || 0, readMs);
         clearTimeout(state.bubbleTimer);
@@ -730,7 +823,7 @@
 
     updatePupils(easeFactor(dt));
 
-    if (!state.reduced && !state.lite) {
+    if (!reducedNow() && !state.lite) {
       if (state.bobEl) {
         const phase = (now % BOB_MS) / BOB_MS;
         const bob = Math.sin(phase * Math.PI * 2) * 2.2;
@@ -812,7 +905,22 @@
 
     state.host = mount;
     state.reduced = prefersReduced();
+    state.fallback = false;
     state.lite = lowEnd();
+
+    if (!state.onReduced && typeof window.matchMedia === 'function') {
+      state.reducedMQ = window.matchMedia('(prefers-reduced-motion: reduce)');
+      state.onReduced = (event) => {
+        state.reduced = event.matches;
+        if (!state.ready) return;
+        if (event.matches) {
+          if (state.dock) state.dock.classList.remove('is-walking', 'is-dancing', 'is-waving', 'is-drooping');
+          hidePointer();
+        }
+      };
+      if (state.reducedMQ.addEventListener) state.reducedMQ.addEventListener('change', state.onReduced);
+      else if (state.reducedMQ.addListener) state.reducedMQ.addListener(state.onReduced);
+    }
 
     mount.classList.add('sx-mascot-host');
     mount.innerHTML = '';
@@ -882,7 +990,7 @@
       global.addEventListener('resize', state.onResize);
     }
 
-    const src = options.src || 'assets/learner/mascot-rig.svg';
+            const src = options.src || 'assets/learner/mascot-rig.svg?v=2';
 
     return fetch(src, { credentials: 'same-origin' })
       .then((res) => (res.ok ? res.text() : Promise.reject(new Error(`mascot rig ${res.status}`))))
@@ -948,7 +1056,7 @@
         // so it can never sit on top of the answer options.
         holder.innerHTML = `<img src="assets/learner/mascot.svg" alt="" width="96" height="96">`;
         state.ready = true;
-        state.reduced = true;
+        state.fallback = true;
         readRects();
         const stageBox = state.rects.stage;
         const kept = restorePos(stageBox);
@@ -971,6 +1079,12 @@
     clearTimeout(state.resizeTimer);
     clearTimeout(state.walkTimer);
     clearTimeout(state.waveTimer);
+    if (state.reducedMQ && state.onReduced) {
+      if (state.reducedMQ.removeEventListener) state.reducedMQ.removeEventListener('change', state.onReduced);
+      else if (state.reducedMQ.removeListener) state.reducedMQ.removeListener(state.onReduced);
+      state.reducedMQ = null;
+      state.onReduced = null;
+    }
     hideBubble();
     hidePointer();
     if (state.pointerSvg) {
@@ -978,6 +1092,10 @@
       state.pointerSvg = null;
       state.pointerPath = null;
       state.pointerRing = null;
+      state.pointerGlow = null;
+      state.pointerFlow = null;
+      state.pointerHalo = null;
+      state.pointerGrad = null;
     }
     if (state.bubbleRO) {
       state.bubbleRO.disconnect();
@@ -996,7 +1114,7 @@
     const { pencil } = state.parts;
     if (!pencil) return;
     if (on) {
-      pencil.style.transition = 'transform 200ms ease';
+      pencil.style.transition = reducedNow() ? 'none' : 'transform 200ms ease';
       pencil.style.transform = 'rotate(-18deg) translateY(-2px)';
       setMood('writing');
     } else {
@@ -1028,13 +1146,15 @@
     poseOnce,
     pupilOffset,
     easeFactor,
+    handPoint,
+    pointerAim,
     moods: Object.keys(MOUTH),
     isReady: () => state.ready,
     isManual: () => state.manual,
     // A drag ends in a click event: the page must not read that as "open help".
     wasDragged: () => Date.now() - state.dragAt < 400,
     resetPosition,
-    isReduced: () => state.reduced || prefersReduced(),
+    isReduced: () => reducedNow(),
     position: () => ({ ...state.target }),
     parts: () => state.parts
   };

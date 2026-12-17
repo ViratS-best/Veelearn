@@ -86,6 +86,44 @@ ok('the ease is a fraction', Mascot.easeFactor(1 / 60) > 0 && Mascot.easeFactor(
 ok('a longer frame eases further', Mascot.easeFactor(0.05) > Mascot.easeFactor(0.01));
 ok('a long stall is capped', Mascot.easeFactor(10) < 1);
 
+// ------------------------------------------------------- the pointing maths
+const handRight = Mascot.handPoint(100, 50, 80, 1);
+close('the right hand starts near the raised pencil tip', handRight.x, 177.6, 0.001);
+close('the right hand sits at shoulder height', handRight.y, 104.4, 0.001);
+const handLeft = Mascot.handPoint(100, 50, 80, -1);
+close('the left-facing hand mirrors to the other side', handLeft.x, 102.4, 0.001);
+close('the mirrored hand keeps its height', handLeft.y, 104.4, 0.001);
+
+const wideAim = Mascot.pointerAim(
+    { left: 100, top: 200, width: 800, height: 300 },
+    { left: 0, top: 0, width: 1000, height: 800 }
+);
+close('a wide block is aimed at its upper-left third', wideAim.x, 372, 0.001);
+close('a tall block is aimed above its centre', wideAim.y, 272, 0.001);
+const compactAim = Mascot.pointerAim(
+    { left: 110, top: 200, width: 100, height: 40 },
+    { left: 100, top: 100, width: 600, height: 500 }
+);
+close('a compact control is aimed at its centre', compactAim.x, 60, 0.001);
+close('a compact control keeps its vertical centre', compactAim.y, 120, 0.001);
+const edgeAim = Mascot.pointerAim(
+    { left: 0, top: 0, width: 100, height: 40 },
+    { left: 0, top: 0, width: 320, height: 200 }
+);
+ok('the aim stays inside the stage', edgeAim.x >= 10 && edgeAim.y >= 10);
+
+const mascotSrc = fs.readFileSync(path.join(FRONTEND, 'mascot.js'), 'utf8');
+const rigSrc = fs.readFileSync(path.join(FRONTEND, 'assets', 'learner', 'mascot-rig.svg'), 'utf8');
+const sessionCssSrc = fs.readFileSync(path.join(FRONTEND, 'session.css'), 'utf8');
+const blogMotionSrc = fs.readFileSync(path.join(FRONTEND, 'blog-motion.css'), 'utf8');
+ok('the pointer ink uses a four-stop gradient', /linearGradient/.test(mascotSrc) && /#F97316/.test(mascotSrc) && /#A78BFA/.test(mascotSrc));
+ok('the pointer has glow, flow and halo layers', ['vee-pointer-glow', 'vee-pointer-flow', 'vee-pointer-halo'].every((c) => mascotSrc.includes(c)));
+ok('reduced motion is read live and follows OS changes', /const reducedNow = /.test(mascotSrc) && /addEventListener\('change', state\.onReduced\)/.test(mascotSrc));
+ok('low-power devices get the lighter pointer', /classList\.add\('is-lite'\)/.test(mascotSrc) && /\.vee-pointer\.is-lite/.test(sessionCssSrc));
+ok('reduced motion stops FAQ and ToC details transitions', /body\.blog-page details,[\s\S]*?transition: none !important;/.test(blogMotionSrc));
+ok('the pencil is grouped inside the pointing arm', /<g id="m-arm-r">[\s\S]*?<g id="m-pencil">[\s\S]*?<\/g>[\s\S]*?<\/g>/.test(rigSrc));
+ok('the rig ships a gradient arm stroke', /id="rigArmGrad"/.test(rigSrc));
+
 // ------------------------------------------------------------- the mood rig
 const MOODS = ['idle', 'happy', 'talking', 'pointing', 'writing', 'thinking', 'oops', 'cheer', 'sleepy'];
 MOODS.forEach((mood) => {
