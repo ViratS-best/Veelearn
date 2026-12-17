@@ -472,8 +472,8 @@ ok('the old three-sentence ask is gone', !/at most three short sentences/.test(e
 
 // The card on screen, not the last id in the served list.
 ok(
-    'the current card is tracked, not guessed from the list',
-    /SET current_question_id = \? WHERE id = \?/.test(engineSrc) &&
+    'the current card is served with its id in the list and tracked, not guessed from it',
+    /SET question_ids = \?, current_question_id = \? WHERE id = \?/.test(engineSrc) &&
         /item\.current_question_id \|\| 0\) \|\| \(qids\.length/.test(engineSrc) &&
         /current_question_id = \?,/.test(engineSrc)
 );
@@ -1227,7 +1227,7 @@ ok('a finished item advances even if the model asks to stay', createSessionAI.de
     // It also used to close on three tier-1 corrects — a unit showed a tick at 2 of
     // 4 dots and moved the learner on. The gate is now four corrects AND level 3 of
     // 4 mastery, and a unit below the gate keeps asking.
-    function unitHarness({ level, p, chatStream } = {}) {
+    function unitHarness({ level, p, chatStream, itemOverrides = {}, packQuestionIds = null } = {}) {
         const db = {
             session: {
                 id: 700,
@@ -1276,6 +1276,7 @@ ok('a finished item advances even if the model asks to stay', createSessionAI.de
             attempts: [],
             events: []
         };
+        Object.assign(db.items[0], itemOverrides);
         const query = async (sql, params = []) => {
             const s = String(sql).toLowerCase().replace(/\s+/g, ' ').trim();
             const par = params;
@@ -1307,10 +1308,13 @@ ok('a finished item advances even if the model asks to stay', createSessionAI.de
             if (s.startsWith('insert into skill_mastery')) return { affectedRows: 1 };
             if (s.includes('from review_queue')) return [];
             if (s.startsWith('insert into review_queue')) return { affectedRows: 1 };
-            // The pointer at the card on screen has its own two-parameter update.
-            if (s.startsWith('update session_focus_items set current_question_id')) {
-                const item = db.items.find((i) => Number(i.id) === Number(par[1]));
-                if (item) item.current_question_id = par[0];
+            // Serving a card records both the list and the pointer on screen.
+            if (s.startsWith('update session_focus_items set question_ids = ?, current_question_id = ?')) {
+                const item = db.items.find((i) => Number(i.id) === Number(par[2]));
+                if (item) {
+                    item.question_ids = par[0];
+                    item.current_question_id = par[1];
+                }
                 return { affectedRows: 1 };
             }
             if (s.startsWith('update session_focus_items')) {
@@ -1335,6 +1339,19 @@ ok('a finished item advances even if the model asks to stay', createSessionAI.de
                 if (s.includes('item_index = item_index + 1')) db.session.item_index += 1;
                 return { affectedRows: 1 };
             }
+            if (s.startsWith('select id, skill_id, learner_level')) {
+                return packQuestionIds
+                    ? [
+                          {
+                              id: 1,
+                              skill_id: par[0],
+                              learner_level: par[1],
+                              lesson_md: 'Lesson text',
+                              question_ids: JSON.stringify(packQuestionIds)
+                          }
+                      ]
+                    : [];
+            }
             if (s.startsWith('select xp, gems from users')) return [{ xp: 6, gems: 1 }];
             return [];
         };
@@ -1350,7 +1367,9 @@ ok('a finished item advances even if the model asks to stay', createSessionAI.de
             solution_steps: JSON.stringify(['2x = 6', 'x = 3']),
             visual: null
         });
-        const rows = new Map([901, 902, 903, 904, 905, 906].map((id) => [id, cardFor(id)]));
+        const rows = new Map(
+            [901, 902, 903, 904, 905, 906, ...(packQuestionIds || [])].map((id) => [id, cardFor(id)])
+        );
         const qbank = {
             getRaw: async (id) => rows.get(Number(id)) || null,
             toCard: (row) => ({ id: row.id, skillId: row.skill_id, tier: row.tier, stem: row.stem }),
@@ -1481,6 +1500,86 @@ ok('a finished item advances even if the model asks to stay', createSessionAI.de
             'the rail can say "not solid yet"',
             weakState && weakState.focus && weakState.focus[0].solid === false && weakState.focus[0].gate === 3,
             JSON.stringify(weakState && weakState.focus && weakState.focus[0])
+        );
+    }
+
+    {
+        // The realistic 409 path: every seeded card has been attempted, the
+        // last second miss has no variant, so the next refresh falls through to
+        // the unit pack. That pack card must join `question_ids` or grading it
+        // fails with 409 "That question is not the one being asked".
+        const { db, engine } = unitHarness({
+            level: 0,
+            p: 0.3,
+            itemOverrides: { question_ids: JSON.stringify([901, 902]), current_question_id: 901 },
+            packQuestionIds: [950, 951, 952, 953]
+        });
+        const seeded = await engine.answer(3, 700, { itemId: 55, questionId: 901, answer: 'A', ms: 1200, hints: 0 });
+        ok(
+            'a seeded card advances to the next seeded card',
+            seeded && seeded.question && Number(seeded.question.id) === 902,
+            JSON.stringify(seeded && seeded.question && seeded.question.id)
+        );
+        const miss = { itemId: 55, questionId: 902, answer: 'B', ms: 1200, hints: 0 };
+        await engine.answer(3, 700, miss);
+        const secondMiss = await engine.answer(3, 700, miss);
+        ok(
+            "a second miss with no variant leaves no card after the seeded list",
+            secondMiss && secondMiss.next === 'variant' && !secondMiss.question,
+            JSON.stringify(secondMiss)
+        );
+        const reopened = await engine.state(3, 700, { ensure: true });
+        ok(
+            'the open unit then serves a card from its own pack',
+            reopened && reopened.question && Number(reopened.question.id) === 950,
+            JSON.stringify(reopened && reopened.question && reopened.question.id)
+        );
+        const saved = JSON.parse(db.items[0].question_ids || '[]').map(Number);
+        ok(
+            'the pack card joins the served list without dropping seeded cards',
+            saved.includes(950) && saved.includes(901) && saved.includes(902),
+            String(db.items[0].question_ids)
+        );
+        const graded = await engine.answer(3, 700, { itemId: 55, questionId: 950, answer: 'A', ms: 1200, hints: 0 });
+        ok(
+            'the pack card grades instead of failing with a stale-question 409',
+            graded && !graded.error && graded.correct === true && graded.next === 'more',
+            JSON.stringify(graded)
+        );
+    }
+
+    {
+        // Sessions already open before the fix have the card on screen but its
+        // id missing from question_ids. That on-screen card must still grade,
+        // persist its id, and a different unserved card must still be rejected.
+        const legacy = unitHarness({
+            level: 0,
+            p: 0.3,
+            itemOverrides: { question_ids: '[]', current_question_id: 950 },
+            packQuestionIds: [950, 951, 952, 953]
+        });
+        const graded = await legacy.engine.answer(3, 700, { itemId: 55, questionId: 950, answer: 'A', ms: 1200, hints: 0 });
+        ok(
+            'a card already on screen can be graded even if its id is missing from the list',
+            graded && !graded.error && graded.correct === true,
+            JSON.stringify(graded)
+        );
+        ok(
+            'grading that card saves its id in the served list',
+            JSON.parse(legacy.db.items[0].question_ids || '[]').map(Number).includes(950),
+            String(legacy.db.items[0].question_ids)
+        );
+        const stale = unitHarness({
+            level: 0,
+            p: 0.3,
+            itemOverrides: { question_ids: '[]', current_question_id: 950 },
+            packQuestionIds: [950, 951, 952, 953]
+        });
+        const rejected = await stale.engine.answer(3, 700, { itemId: 55, questionId: 951, answer: 'A', ms: 1200, hints: 0 });
+        ok(
+            'a different card that is neither listed nor on screen still gets 409',
+            rejected && rejected.error === 409 && /not the one being asked/.test(rejected.message),
+            JSON.stringify(rejected)
         );
     }
 

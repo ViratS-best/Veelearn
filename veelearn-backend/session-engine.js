@@ -644,15 +644,22 @@ function createSessionEngine({ query, qbank, log, chatStream, impact, visualJobs
     /**
      * Remember the card the learner is on. Every later turn (ask, board, teach)
      * describes *this* card; `question_ids` is the list the unit has served, so
-     * its last entry was the previous question from the second card onward.
+     * grading accepts every card that was put on screen.
+     *
+     * Recording both belongs here, not at each caller: a pack card once went on
+     * screen without joining `question_ids`, so answering it returned 409.
      */
     async function serve(raw, item) {
+        const id = Number(raw.id);
+        const served = [...new Set([...parseJson(item.question_ids, []).map(Number).filter(Boolean), id])];
         try {
-            await query('UPDATE session_focus_items SET current_question_id = ? WHERE id = ?', [
-                Number(raw.id),
+            await query('UPDATE session_focus_items SET question_ids = ?, current_question_id = ? WHERE id = ?', [
+                JSON.stringify(served),
+                id,
                 item.id
             ]);
-            item.current_question_id = Number(raw.id);
+            item.question_ids = JSON.stringify(served);
+            item.current_question_id = id;
         } catch (e) {
             info(`[session] current card skipped: ${e.message}`);
         }
@@ -745,12 +752,6 @@ function createSessionEngine({ query, qbank, log, chatStream, impact, visualJobs
             if (fresh) {
                 const raw = await qbank.getRaw(fresh);
                 if (raw) {
-                    const served = [...ids.map(Number), Number(fresh)];
-                    await query('UPDATE session_focus_items SET question_ids = ? WHERE id = ?', [
-                        JSON.stringify(served),
-                        item.id
-                    ]);
-                    item.question_ids = JSON.stringify(served);
                     Promise.resolve(topUpReviewPool(item, null, userId)).catch(() => {});
                     return serve(raw, item);
                 }
@@ -778,10 +779,6 @@ function createSessionEngine({ query, qbank, log, chatStream, impact, visualJobs
         }
         if (!picked) return null;
 
-        await query('UPDATE session_focus_items SET question_ids = ? WHERE id = ?', [
-            JSON.stringify([Number(picked.id)]),
-            item.id
-        ]);
         return serve(picked, item);
     }
 
@@ -1659,7 +1656,13 @@ function createSessionEngine({ query, qbank, log, chatStream, impact, visualJobs
         if (!raw || (!Number(item.is_review) && Number(raw.skill_id) !== Number(item.skill_id))) {
             return { error: 400, message: 'Unknown question for this skill' };
         }
-        const servedIds = parseJson(item.question_ids, []).map(Number);
+        const servedIds = parseJson(item.question_ids, []).map(Number).filter(Boolean);
+        // The card on screen is always the one being asked, even in a session
+        // opened before its id was added to the served list.
+        const currentId = Number(item.current_question_id || 0);
+        if (currentId && currentId === Number(raw.id) && !servedIds.includes(currentId)) {
+            servedIds.push(currentId);
+        }
         if (!servedIds.includes(Number(raw.id))) {
             return { error: 409, message: 'That question is not the one being asked' };
         }
