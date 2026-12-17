@@ -1,7 +1,8 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128" role="img" aria-label="Veelearn study buddy">
   <!--
     Vee: a small round study buddy. Every moving part keeps its id so mascot.js can
-    drive pupils, brows, mouth, arms and pencil without swapping files.
+    drive pupils, brows, mouth, arms and pencil without swapping files. The right
+    arm carries its hand and pencil, so the pointing pose actually aims the pencil.
   -->
   <defs>
     <linearGradient id="rigGrad" x1="0.2" y1="0" x2="0.8" y2="1">
@@ -12,6 +13,10 @@
     <linearGradient id="rigGradDark" x1="0.2" y1="0" x2="0.8" y2="1">
       <stop offset="0%" stop-color="#FFB27A"/>
       <stop offset="100%" stop-color="#F97316"/>
+    </linearGradient>
+    <linearGradient id="rigArmGrad" gradientUnits="userSpaceOnUse" x1="18" y1="80" x2="112" y2="112">
+      <stop offset="0%" stop-color="#FFC08C"/>
+      <stop offset="100%" stop-color="#F58B4A"/>
     </linearGradient>
     <radialGradient id="rigCheek" cx="0.5" cy="0.5" r="0.5">
       <stop offset="0%" stop-color="#FB7185" stop-opacity="0.55"/>
@@ -26,15 +31,20 @@
     <ellipse id="m-shadow" cx="64" cy="119" rx="27" ry="4.4" fill="#1a1a1a" opacity="0.10"/>
 
     <g id="m-body">
-      <!-- little arms, rounded stubs -->
-      <g id="m-arm-l"><path d="M31 88 q-11 3 -13 12" stroke="#FCA46B" stroke-width="8" stroke-linecap="round" fill="none"/></g>
-      <g id="m-arm-r"><path d="M97 88 q11 3 13 12" stroke="#FCA46B" stroke-width="8" stroke-linecap="round" fill="none"/></g>
-
-      <!-- pencil in the right hand -->
-      <g id="m-pencil">
-        <rect x="107" y="98" width="4.2" height="17" rx="1.8" fill="#FBBF24"/>
-        <path d="M107 115 h4.2 l-2.1 4.2z" fill="#334155"/>
-        <rect x="107" y="98" width="4.2" height="3" rx="1.4" fill="#F59E0B"/>
+      <!-- little arms, rounded stubs with soft mitten hands -->
+      <g id="m-arm-l">
+        <path d="M31 86 q-11 3 -15 13" stroke="url(#rigArmGrad)" stroke-width="8" stroke-linecap="round" fill="none"/>
+        <circle cx="16" cy="99.5" r="4.7" fill="#FFC792"/>
+      </g>
+      <g id="m-arm-r">
+        <path d="M97 86 q11 3 15 13" stroke="url(#rigArmGrad)" stroke-width="8" stroke-linecap="round" fill="none"/>
+        <circle cx="112" cy="99.5" r="4.7" fill="#FFC792"/>
+        <!-- pencil travels with the right hand, so pointing aims it at the target -->
+        <g id="m-pencil">
+          <rect x="107" y="98" width="4.2" height="17" rx="1.8" fill="#FBBF24"/>
+          <path d="M107 115 h4.2 l-2.1 4.2z" fill="#334155"/>
+          <rect x="107" y="98" width="4.2" height="3" rx="1.4" fill="#F59E0B"/>
+        </g>
       </g>
 
       <!-- body: a soft bean, no legs or feet -->

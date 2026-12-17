@@ -17,7 +17,6 @@
   <link rel="prefetch" href="math.html">
   <link rel="stylesheet" href="compare.css" />
   <link rel="stylesheet" href="responsive.css?v=1" />
-  <link rel="stylesheet" href="blog-warm.css?v=9" />
   <meta name="keywords" content="AI-assisted learning, free STEM courses, volunteer hours students, STEM education blog, physics learning tips, chemistry tutorials, math education, interactive learning, educational technology" />
   <meta name="author" content="Veelearn by Virat" />
   <meta name="robots" content="index, follow" />
@@ -1186,11 +1185,13 @@
 }
 </script>
   <link rel="stylesheet" href="vee-warm.css?v=3" />
+  <link rel="stylesheet" href="blog-warm.css?v=11" />
   <link rel="stylesheet" href="site-motion.css?v=2" />
-  <link rel="stylesheet" href="blog-motion.css?v=1" />
+  <link rel="stylesheet" href="blog-motion.css?v=3" />
 </head>
 
 <body class="blog-page">
+  <a class="vl-skip" href="#main">Skip to content</a>
   <header class="site-head">
     <div class="wrap">
       <a class="brand" href="index.html">Veelearn</a>
@@ -1206,44 +1207,72 @@
     </div>
   </header>
 
-  <main>
-    <section class="hero">
-      <div class="wrap">
-        <span class="kicker">Veelearn Blog</span>
-        <h1>Free STEM study guides that make the next study session <span class="hl">actually count.</span></h1>
-        <p class="lede">Plain-language explainers, exam strategy and study systems for maths, physics, chemistry and biology — plus what really works when you learn with an AI tutor.</p>
-        <ul class="trust">
-          <li>Free to read</li>
-          <li>Written for students</li>
-          <li>No paywall, ever</li>
-        </ul>
+  <main id="main">
+    <section class="vl-mast">
+      <div class="wrap vl-mast-grid">
+        <div class="vl-mast-copy">
+          <h1>Free STEM study guides that make the next study session <span class="hl">actually count.</span></h1>
+          <p class="vl-lede">Plain-language explainers, exam strategy and study systems for maths, physics, chemistry and biology — plus what really works when you learn with an AI tutor.</p>
+          <ul class="vl-mast-meta">
+            <li><span data-post-total>81</span> guides and counting</li>
+            <li>Maths, physics, chemistry, education</li>
+            <li>Free to read, no paywall</li>
+          </ul>
+        </div>
+        <aside class="vl-library" aria-label="Browse by subject">
+          <div class="vl-library-head">
+            <h2 class="vl-library-title">The library</h2>
+            <span class="vl-library-stamp">Weekly</span>
+          </div>
+          <p class="vl-library-note">Pick a subject to narrow the shelf. Every guide is free, and new notes land every week.</p>
+          <ul class="vl-subject-list">
+            <li><button type="button" class="vl-subject-btn category-btn" data-category="all" aria-pressed="true"><span class="vl-subject-name">All guides</span><span class="vl-count" data-count="all">81</span></button></li>
+            <li><button type="button" class="vl-subject-btn category-btn" data-category="math" aria-pressed="false"><span class="vl-subject-name">Math</span><span class="vl-count" data-count="math">0</span></button></li>
+            <li><button type="button" class="vl-subject-btn category-btn" data-category="physics" aria-pressed="false"><span class="vl-subject-name">Physics</span><span class="vl-count" data-count="physics">0</span></button></li>
+            <li><button type="button" class="vl-subject-btn category-btn" data-category="chemistry" aria-pressed="false"><span class="vl-subject-name">Chemistry</span><span class="vl-count" data-count="chemistry">0</span></button></li>
+            <li><button type="button" class="vl-subject-btn category-btn" data-category="education" aria-pressed="false"><span class="vl-subject-name">Education</span><span class="vl-count" data-count="education">0</span></button></li>
+          </ul>
+          <p class="vl-library-foot">Reading time is shown on every guide. Start with the newest, or follow a subject.</p>
+        </aside>
       </div>
     </section>
 
-    <section class="section" id="blog-section">
+    <section class="vl-featured" id="featured" aria-labelledby="featured-title">
       <div class="wrap">
-        <div class="section-head">
-          <h2>All articles</h2>
-          <p>Browse by subject, or read everything. New guides are added every week.</p>
+        <div class="vl-featured-head">
+          <h2 class="vl-eyebrow" id="featured-title">Featured notes</h2>
+          <p class="vl-featured-note">Three good places to start this week.</p>
         </div>
-        <div class="blog-filters" role="group" aria-label="Filter articles by subject">
-          <button type="button" class="category-btn active" data-category="all">All Articles</button>
-          <button type="button" class="category-btn" data-category="physics">Physics</button>
-          <button type="button" class="category-btn" data-category="chemistry">Chemistry</button>
-          <button type="button" class="category-btn" data-category="math">Math</button>
-          <button type="button" class="category-btn" data-category="education">Education</button>
-        </div>
-        <div id="blog-grid" class="blog-grid"></div>
+        <div id="featured-grid" class="vl-feature-grid"></div>
       </div>
     </section>
 
-    <section class="section">
+    <section class="vl-index-section" id="blog-section" aria-labelledby="index-title">
       <div class="wrap">
-        <div class="section-head">
-          <h2>Frequently asked questions</h2>
+        <div class="vl-index-head">
+          <div class="vl-index-title-wrap">
+            <h2 class="vl-index-title" id="index-title">The notebook</h2>
+            <p class="vl-index-count" id="blog-count" aria-live="polite">Showing 81 guides</p>
+          </div>
+          <div class="vl-filter-tabs blog-filters" role="group" aria-label="Filter articles by subject">
+            <button type="button" class="vl-tab category-btn" data-category="all" aria-pressed="true">All <span class="vl-count" data-count="all">81</span></button>
+            <button type="button" class="vl-tab category-btn" data-category="math" aria-pressed="false">Math <span class="vl-count" data-count="math">0</span></button>
+            <button type="button" class="vl-tab category-btn" data-category="physics" aria-pressed="false">Physics <span class="vl-count" data-count="physics">0</span></button>
+            <button type="button" class="vl-tab category-btn" data-category="chemistry" aria-pressed="false">Chemistry <span class="vl-count" data-count="chemistry">0</span></button>
+            <button type="button" class="vl-tab category-btn" data-category="education" aria-pressed="false">Education <span class="vl-count" data-count="education">0</span></button>
+          </div>
+        </div>
+        <div id="blog-grid" class="vl-index"></div>
+      </div>
+    </section>
+
+    <section class="vl-faq-section" aria-labelledby="faq-title">
+      <div class="wrap">
+        <div class="vl-faq-head">
+          <h2 id="faq-title">Frequently asked questions</h2>
           <p>What the blog covers and how to use it.</p>
         </div>
-        <div class="faq">
+        <div class="vl-faq-grid faq">
           <details>
             <summary>How often do you publish new blog articles?</summary>
             <p>New articles go up weekly, covering physics, chemistry, mathematics, biology and educational technology. They range from quick tips to complete study guides.</p>
@@ -2112,38 +2141,12 @@
       }
     ];
 
-    function renderBlogPosts(category = 'all') {
-      const grid = document.getElementById('blog-grid');
-      const filteredPosts = category === 'all' 
-        ? blogPosts 
-        : blogPosts.filter(post => post.category === category);
-      
-      grid.innerHTML = filteredPosts.map((post, i) => `
-        <article class="blog-card" style="--i:${Math.min(i, 12)}">
-          <div class="blog-meta">
-            <span class="blog-tag">${post.category}</span>
-            <span>${post.date}</span>
-            <span>• ${post.readTime}</span>
-          </div>
-          <h3>${post.title}</h3>
-          <p>${post.excerpt}</p>
-          <a class="read-more" href="${post.url}">Read article <span aria-hidden="true">→</span></a>
-        </article>
-      `).join('');
-    }
+    window.VEE_BLOG_POSTS = blogPosts;
 
-    document.querySelectorAll('.category-btn').forEach(btn => {
-      btn.addEventListener('click', () => {
-        document.querySelectorAll('.category-btn').forEach(b => b.classList.remove('active'));
-        btn.classList.add('active');
-        renderBlogPosts(btn.dataset.category);
-      });
-    });
-
-    renderBlogPosts();
   </script>
 
+  <script src="blog-index.js?v=1" defer></script>
   <script src="mobile-responsive.js?v=2" defer></script>
-  <script src="site-motion.js" defer></script>
+  <script src="site-motion.js?v=2" defer></script>
 </body>
 </html>

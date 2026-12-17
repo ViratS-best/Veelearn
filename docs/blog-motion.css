@@ -1,123 +1,144 @@
 /* ==========================================================================
    Motion layer for the blog index and blog articles.
-   Loaded only on blog pages (blog.html + blog/*.html), after vee-warm.css.
-   Shared page hooks (progress bar, reveals, view transitions) live in
-   site-motion.css.
+   Loaded last on blog pages. One authored entrance per surface; no scattered
+   scroll reveals and no pointer spotlight. Content is visible without JS and
+   with reduced motion on.
    ========================================================================== */
 
-body.blog-page .site-head,
-body.blog-article .site-head { transition: box-shadow 220ms ease, border-color 220ms ease; }
-
-/* Hero entrance. */
-@keyframes veeHeroRise { from { opacity: 0; transform: translateY(16px); } to { opacity: 1; transform: none; } }
-.hero > .wrap > * { animation: veeHeroRise 680ms cubic-bezier(.16, 1, .3, 1) backwards; }
-.hero > .wrap > *:nth-child(2) { animation-delay: 80ms; }
-.hero > .wrap > *:nth-child(3) { animation-delay: 150ms; }
-.hero > .wrap > *:nth-child(4) { animation-delay: 220ms; }
-.hero > .wrap > *:nth-child(5) { animation-delay: 280ms; }
-body.blog-article main > article { animation: veeHeroRise 720ms cubic-bezier(.16, 1, .3, 1) 60ms backwards; }
-.hero { position: relative; overflow: hidden; }
-.hero::before {
-  content: '';
-  position: absolute;
-  z-index: 0;
-  width: 520px;
-  height: 520px;
-  right: -120px;
-  top: -180px;
-  border-radius: 50%;
-  pointer-events: none;
-  background: radial-gradient(circle, rgba(245, 158, 11, 0.14), transparent 68%);
-  animation: veeGlow 16s ease-in-out infinite alternate;
+@keyframes vlEnter {
+  from { opacity: 0; transform: translateY(14px); }
+  to { opacity: 1; transform: none; }
 }
-.hero > .wrap { position: relative; z-index: 1; }
-@keyframes veeGlow { from { transform: translate3d(0, 0, 0) scale(1); } to { transform: translate3d(-34px, 26px, 0) scale(1.08); } }
 
-/* Section headings: a short accent rule draws in. */
-.section-head h2, body.blog-article main > article > h2 { position: relative; }
-.section-head h2::after,
-body.blog-article main > article > h2::after {
-  content: '';
-  display: block;
-  width: 42px;
-  height: 3px;
-  margin-top: 7px;
-  border-radius: 999px;
-  background: var(--vee-accent, #C2410C);
-  transform-origin: left center;
-  transition: transform 720ms cubic-bezier(.16, 1, .3, 1) 120ms;
+body.blog-page .vl-mast-copy,
+body.blog-page .vl-library {
+  animation: vlEnter 620ms cubic-bezier(0.16, 1, 0.3, 1) both;
 }
-.vl-reveal-ready .section-head h2::after,
-body.blog-article main > article > h2.vl-reveal::after { transform: scaleX(0); }
-.vl-reveal-ready .section-head.is-in h2::after,
-.vl-reveal-ready .section-head h2.is-in::after,
-body.blog-article main > article > h2.vl-reveal.is-in::after { transform: scaleX(1); }
 
-/* Blog index: staggered cards, pointer light, filter pop, arrow slide. */
-@keyframes veeCardIn { from { opacity: 0; transform: translateY(16px) scale(.985); } to { opacity: 1; transform: none; } }
-.blog-card {
-  position: relative;
-  background-image: radial-gradient(420px circle at var(--mx, 50%) var(--my, 50%), rgba(234, 88, 12, 0.08), transparent 62%) !important;
-  animation: veeCardIn 520ms cubic-bezier(.16, 1, .3, 1) backwards;
-  animation-delay: calc(var(--i, 0) * 32ms);
+body.blog-page .vl-library { animation-delay: 90ms; }
+
+body.blog-article main > .hero .wrap,
+body.blog-article main > article {
+  animation: vlEnter 560ms cubic-bezier(0.16, 1, 0.3, 1) both;
 }
-.blog-card h3 { transition: color 160ms ease; }
-.blog-card:hover h3 { color: #9A3412; }
-.blog-card .read-more span { display: inline-block; transition: transform 220ms cubic-bezier(.16, 1, .3, 1); }
-.blog-card:hover .read-more span { transform: translateX(5px); }
-.category-btn.active { animation: veeFilterPop 320ms cubic-bezier(.2, .8, .2, 1) backwards; }
-@keyframes veeFilterPop { 0% { transform: scale(.94); } 60% { transform: scale(1.04); } 100% { transform: scale(1); } }
 
-/* FAQ and details: smooth open, gentle hover. */
-.faq details:hover, main details:hover { border-color: #E9C4A4 !important; }
+/* link and control feedback */
+body.blog-page .vl-subject-btn,
+body.blog-page .vl-tab,
+body.blog-page .vl-read,
+body.blog-page .vl-lead,
+body.blog-page .vl-side-item,
+body.blog-page .vl-entry h3 a,
+body.blog-page .vl-side-item h3 a,
+body.blog-article main a,
+body.blog-article main .card,
+body.blog-article main .table-card,
+body.blog-article main .panel {
+  transition: color 160ms ease, border-color 180ms ease, background-color 180ms ease, text-decoration-color 160ms ease;
+}
+
+/* FAQ and ToC open smoothly where the browser supports it */
 @supports (interpolate-size: allow-keywords) {
-  .faq details, main details { interpolate-size: allow-keywords; }
-  .faq details::details-content, main details::details-content {
+  body.blog-page .vl-faq-grid details,
+  body.blog-article main details:not(.vl-toc),
+  body.blog-article .vl-toc {
+    interpolate-size: allow-keywords;
+  }
+
+  body.blog-page .vl-faq-grid details::details-content,
+  body.blog-article main details:not(.vl-toc)::details-content,
+  body.blog-article .vl-toc::details-content {
     block-size: 0;
     overflow: hidden;
-    transition: block-size 320ms cubic-bezier(.16, 1, .3, 1), content-visibility 320ms allow-discrete;
+    transition: block-size 280ms cubic-bezier(0.16, 1, 0.3, 1), content-visibility 280ms allow-discrete;
   }
-  .faq details[open]::details-content, main details[open]::details-content { block-size: auto; }
-}
 
-/* Article polish: links, tables, cards. */
-body.blog-article main a:not(.btn):not(.read-more) { text-decoration-color: rgba(194, 65, 12, 0.35); text-underline-offset: 3px; text-decoration-thickness: 1.5px; transition: text-decoration-color 180ms ease, color 160ms ease; }
-body.blog-article main a:not(.btn):hover { text-decoration-color: currentColor; }
-body.blog-article main .table-card { transition: transform 220ms cubic-bezier(.16, 1, .3, 1), box-shadow 220ms ease, border-color 200ms ease; }
-body.blog-article main .table-card:hover { transform: translateY(-2px); border-color: #E2B697 !important; }
-body.blog-article main tbody tr { transition: background 140ms ease; }
-body.blog-article main tbody tr:hover td { background: #FFF6EC; }
-body.blog-article main .card { transition: transform 220ms cubic-bezier(.16, 1, .3, 1), border-color 200ms ease, box-shadow 220ms ease; }
-body.blog-article main .card:hover { transform: translateY(-3px); border-color: #E2B697 !important; box-shadow: 0 20px 40px -26px rgba(42, 27, 18, 0.34) !important; }
-
-/* Buttons: one passing sheen. */
-.btn-primary, .start-btn, .hub-cta { position: relative; overflow: hidden; }
-.btn-primary::after, .start-btn::after, .hub-cta::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  background: linear-gradient(110deg, transparent 32%, rgba(255, 255, 255, 0.3) 50%, transparent 68%);
-  transform: translateX(-120%);
-  transition: transform 560ms cubic-bezier(.3, .7, .2, 1);
-  pointer-events: none;
+  body.blog-page .vl-faq-grid details[open]::details-content,
+  body.blog-article main details:not(.vl-toc)[open]::details-content,
+  body.blog-article .vl-toc[open]::details-content {
+    block-size: auto;
+  }
 }
-.btn-primary:hover::after, .btn-primary:focus-visible::after,
-.start-btn:hover::after, .hub-cta:hover::after { transform: translateX(120%); }
 
 @media (prefers-reduced-motion: reduce) {
-  .hero > .wrap > *, body.blog-article main > article, .hero::before, .blog-card,
-  .category-btn.active, .btn-primary::after, .start-btn::after, .hub-cta::after { animation: none !important; }
-  .vl-reveal-ready .section-head h2::after, .vl-reveal-ready .section-head.is-in h2::after,
-  body.blog-article main > article > h2.vl-reveal::after, body.blog-article main > article > h2.vl-reveal.is-in::after { transform: none !important; transition: none !important; }
-  .faq details::details-content, main details::details-content { transition: none !important; }
-  body.blog-article main .table-card:hover, body.blog-article main .card:hover,
-  .blog-card:hover .read-more span { transform: none !important; }
-  .btn-primary::after, .start-btn::after, .hub-cta::after { display: none !important; }
+  body.blog-page .vl-mast-copy,
+  body.blog-page .vl-library,
+  body.blog-article main > .hero .wrap,
+  body.blog-article main > article {
+    animation: none !important;
+  }
+
+  body.blog-page .vl-subject-btn,
+  body.blog-page .vl-tab,
+  body.blog-page .vl-read,
+  body.blog-page .vl-lead,
+  body.blog-page .vl-side-item,
+  body.blog-page .vl-entry h3 a,
+  body.blog-page .vl-side-item h3 a,
+  body.blog-article main a,
+  body.blog-article main .card,
+  body.blog-article main .table-card,
+  body.blog-article main .panel,
+  body.blog-page .vl-read span {
+    transition: none !important;
+  }
+
+  body.blog-page .vl-subject-btn:hover { padding-left: 2px; }
+  body.blog-page .vl-read:hover span { transform: none !important; }
+
+  body.blog-page details,
+  body.blog-page summary,
+  body.blog-page summary::after,
+  body.blog-article details,
+  body.blog-article summary,
+  body.blog-article summary::after,
+  body.blog-page .vl-faq-grid details::details-content,
+  body.blog-article main details:not(.vl-toc)::details-content,
+  body.blog-article .vl-toc::details-content {
+    transition: none !important;
+  }
 }
 
 @media print {
-  .hero > .wrap > *, body.blog-article main > article, .blog-card { animation: none !important; }
-  .hero::before, .btn-primary::after, .start-btn::after, .hub-cta::after { display: none !important; }
-  .section-head h2::after, body.blog-article main > article > h2::after,
-  .vl-reveal-ready .section-head h2::after, body.blog-article main > article > h2.vl-reveal::after { transform: none !important; }
+  body.blog-page .site-head,
+  body.blog-article .site-head,
+  .vl-progress,
+  .mobile-cta,
+  .vl-toc,
+  .cta-band,
+  .vee-cta,
+  .site-foot,
+  body.blog-article > footer,
+  .vl-library,
+  .vl-featured,
+  .vl-filter-tabs,
+  .vl-faq-section {
+    display: none !important;
+  }
+
+  body.blog-page,
+  body.blog-article {
+    background: #fff !important;
+    color: #111 !important;
+  }
+
+  body.blog-page .vl-mast,
+  body.blog-article main > .hero,
+  body.blog-article main > .section,
+  body.blog-article main > article {
+    padding: 0 !important;
+    border: 0 !important;
+  }
+
+  body.blog-page .vl-mast-copy,
+  body.blog-page .vl-library,
+  body.blog-article main > .hero .wrap,
+  body.blog-article main > article {
+    animation: none !important;
+  }
+
+  body.blog-article main a { color: #111 !important; text-decoration: underline !important; }
+  body.blog-article main .table-card { border: 1px solid #999 !important; }
+  body.blog-article main table.cmp { min-width: 0 !important; }
+  body.blog-article main .table-scroll { overflow: visible !important; }
 }
