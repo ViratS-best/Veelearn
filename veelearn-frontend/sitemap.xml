@@ -38,7 +38,7 @@
   </url>
   <url>
     <loc>https://veelearn.org/simulator-marketplace.html</loc>
-    <lastmod>2026-11-30</lastmod>
+    <lastmod>2026-12-20</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.8</priority>
   </url>
@@ -116,25 +116,25 @@
   </url>
   <url>
     <loc>https://veelearn.org/student-signup.html</loc>
-    <lastmod>2026-12-15</lastmod>
+    <lastmod>2026-12-20</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.6</priority>
   </url>
   <url>
     <loc>https://veelearn.org/teacher-signup.html</loc>
-    <lastmod>2026-12-15</lastmod>
+    <lastmod>2026-12-20</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.6</priority>
   </url>
   <url>
     <loc>https://veelearn.org/parent-signup.html</loc>
-    <lastmod>2026-12-15</lastmod>
+    <lastmod>2026-12-20</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.6</priority>
   </url>
   <url>
     <loc>https://veelearn.org/school-admin-signup.html</loc>
-    <lastmod>2026-12-15</lastmod>
+    <lastmod>2026-12-20</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.6</priority>
   </url>
@@ -357,6 +357,12 @@
   <url>
     <loc>https://veelearn.org/blog/interactive-learning-vs-video-lectures.html</loc>
     <lastmod>2026-12-16</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.6</priority>
+  </url>
+  <url>
+    <loc>https://veelearn.org/blog/online-high-school-courses-nova-scotia.html</loc>
+    <lastmod>2026-12-25</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.6</priority>
   </url>
