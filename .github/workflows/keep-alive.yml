@@ -24,27 +24,27 @@ jobs:
         echo "🔄 Starting server keep-alive ping..."
         echo "⏰ Current time: $(date)"
         
-        RENDER_URL="https://api.veelearn.org/api/health"
-        echo "🌐 Pinging URL: $RENDER_URL"
+        API_URL="https://api.veelearn.org/api/health"
+        echo "🌐 Pinging URL: $API_URL"
         
-        response=$(curl -s -o /dev/null -w "%{http_code}" "$RENDER_URL")
+        response=$(curl -s -o /dev/null -w "%{http_code}" "$API_URL")
         
         if [ "$response" = "200" ]; then
-          echo "✅ Server is awake and healthy (HTTP $response)"
+          echo "✅ Server is healthy (HTTP $response)"
         else
-          echo "⚠️ Server responded with HTTP $response - attempting wake-up..."
+          echo "⚠️ Server responded with HTTP $response - retrying..."
           sleep 5
-          response2=$(curl -s -o /dev/null -w "%{http_code}" "$RENDER_URL")
+          response2=$(curl -s -o /dev/null -w "%{http_code}" "$API_URL")
           
           if [ "$response2" = "200" ]; then
-            echo "✅ Server successfully woke up (HTTP $response2)"
+            echo "✅ Server is healthy (HTTP $response2)"
           else
             echo "❌ Server still not responding (HTTP $response2)"
             exit 1
           fi
         fi
         
-        echo "📊 Response time: $(curl -o /dev/null -s -w '%{time_total}' "$RENDER_URL") seconds"
+        echo "📊 Response time: $(curl -o /dev/null -s -w '%{time_total}' "$API_URL") seconds"
         
     - name: Log Result
       if: always()

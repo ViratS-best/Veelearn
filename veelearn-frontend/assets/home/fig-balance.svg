@@ -1,0 +1,49 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 450" role="img" aria-labelledby="bt bd">
+  <title id="bt">A balanced scale showing 3x plus 5 equals 11</title>
+  <desc id="bd">Three blue weights marked x and a weight marked 5 sit on the left pan. A weight marked 11 sits on the right pan, and the beam is level. Beside the scale, 3x + 5 = 11 gives x = 2.</desc>
+  <rect width="800" height="450" fill="#F8FAFC"/>
+
+  <text x="64" y="68" font-family="Inter, 'Segoe UI', system-ui, sans-serif" font-size="23" font-weight="700" fill="#0F172A">Three x and a 5 balance an 11.</text>
+  <text x="64" y="96" font-family="Inter, 'Segoe UI', system-ui, sans-serif" font-size="14" fill="#64748B">Take 5 from both sides. Split the rest three ways.</text>
+
+  <rect x="290" y="196" width="20" height="178" fill="#CBD5E1"/>
+  <rect x="224" y="374" width="152" height="12" rx="6" fill="#94A3B8"/>
+  <rect x="140" y="184" width="320" height="9" rx="4.5" fill="#0F172A"/>
+  <circle cx="300" cy="188" r="10" fill="#1D5FD6"/>
+
+  <g stroke="#94A3B8" stroke-width="2.4" stroke-linecap="round">
+    <line x1="160" y1="192" x2="160" y2="236"/>
+    <line x1="440" y1="192" x2="440" y2="236"/>
+  </g>
+
+  <g fill="#CBD5E1">
+    <rect x="96" y="236" width="128" height="8" rx="4"/>
+    <rect x="376" y="236" width="128" height="8" rx="4"/>
+  </g>
+  <g fill="#E2E8F0" stroke="#CBD5E1" stroke-width="1.5">
+    <path d="M104 244h112c-8 15-30 23-56 23s-48-8-56-23z"/>
+    <path d="M384 244h112c-8 15-30 23-56 23s-48-8-56-23z"/>
+  </g>
+
+  <g fill="#1D5FD6" stroke="#174CAE" stroke-width="1.5" stroke-linejoin="round">
+    <path d="M119 236l13-22 13 22z"/>
+    <path d="M147 236l13-22 13 22z"/>
+    <path d="M133 213l13-22 13 22z"/>
+  </g>
+  <g font-family="Inter, 'Segoe UI', system-ui, sans-serif" font-size="13" font-weight="700" fill="#FFFFFF" text-anchor="middle">
+    <text x="132" y="231">x</text>
+    <text x="160" y="231">x</text>
+    <text x="146" y="208">x</text>
+  </g>
+
+  <rect x="180" y="210" width="28" height="26" rx="4" fill="#FFFFFF" stroke="#64748B" stroke-width="1.8"/>
+  <text x="194" y="228" text-anchor="middle" font-family="Inter, 'Segoe UI', system-ui, sans-serif" font-size="15" font-weight="700" fill="#0F172A">5</text>
+
+  <rect x="418" y="204" width="44" height="32" rx="5" fill="#FFFFFF" stroke="#64748B" stroke-width="1.8"/>
+  <text x="440" y="226" text-anchor="middle" font-family="Inter, 'Segoe UI', system-ui, sans-serif" font-size="17" font-weight="700" fill="#0F172A">11</text>
+
+  <rect x="552" y="150" width="196" height="150" rx="14" fill="#FFFFFF" stroke="#E2E8F0" stroke-width="1.5"/>
+  <text x="650" y="204" text-anchor="middle" font-family="Inter, 'Segoe UI', system-ui, sans-serif" font-size="24" font-weight="700" fill="#0F172A">3x + 5 = 11</text>
+  <rect x="596" y="228" width="108" height="42" rx="8" fill="#E8F0FF"/>
+  <text x="650" y="256" text-anchor="middle" font-family="Inter, 'Segoe UI', system-ui, sans-serif" font-size="23" font-weight="700" fill="#1D5FD6">x = 2</text>
+</svg>

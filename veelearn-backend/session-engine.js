@@ -440,7 +440,7 @@ function createSessionEngine({ query, qbank, log, chatStream, impact, visualJobs
      * A learner reading a lesson for ten minutes is not charged ten minutes, and
      * nobody is charged for the hours the tab was closed.
      */
-    async function touch(session) {
+    async function touch(session, { reread = true } = {}) {
         if (!session || session.status !== 'active') return session;
         try {
             await query(
@@ -453,9 +453,11 @@ function createSessionEngine({ query, qbank, log, chatStream, impact, visualJobs
                  WHERE id = ? AND status = 'active'`,
                 [CLOCK_GAP_CAP, session.id]
             );
-            const rows = await query('SELECT elapsed_s FROM sessions WHERE id = ? LIMIT 1', [session.id]);
-            const fresh = Number(rows && rows[0] ? rows[0].elapsed_s : NaN);
-            if (Number.isFinite(fresh)) session.elapsed_s = fresh;
+            if (reread) {
+                const rows = await query('SELECT elapsed_s FROM sessions WHERE id = ? LIMIT 1', [session.id]);
+                const fresh = Number(rows && rows[0] ? rows[0].elapsed_s : NaN);
+                if (Number.isFinite(fresh)) session.elapsed_s = fresh;
+            }
         } catch (e) {
             info(`[session] clock skipped: ${e.message}`);
         }
@@ -1828,30 +1830,25 @@ function createSessionEngine({ query, qbank, log, chatStream, impact, visualJobs
 
     // ------------------------------------------------------------- mastery io
     async function applyMastery(userId, skillId, { correct, tier, assistance }) {
-        const rows = await query(
-            'SELECT p, level, ease, seen, correct, last_seen FROM skill_mastery WHERE user_id = ? AND skill_id = ? LIMIT 1',
-            [userId, skillId]
-        );
+        // The mastery row and the review row are independent: read both at once, then
+        // write both at once. Grading waits on this, so two round trips beat four.
+        const [rows, reviewRows] = await Promise.all([
+            query(
+                'SELECT p, level, ease, seen, correct, last_seen FROM skill_mastery WHERE user_id = ? AND skill_id = ? LIMIT 1',
+                [userId, skillId]
+            ),
+            query('SELECT id FROM review_queue WHERE user_id = ? AND skill_id = ? LIMIT 1', [
+                userId,
+                skillId
+            ]).catch((e) => {
+                info(`[session] review schedule skipped: ${e.message}`);
+                return null;
+            })
+        ]);
         const before = rows[0] || { p: 0, level: 0, ease: 2.5, seen: 0, correct: 0 };
         const res = mastery.applyAttempt({ p: before.p, correct, tier, assistance });
         const levelAfter = mastery.levelFromP(res.p);
         const levelUp = levelAfter > Number(before.level || 0);
-
-        if (rows[0]) {
-            await query(
-                `UPDATE skill_mastery
-                 SET p = ?, level = ?, seen = COALESCE(seen,0) + 1, correct = COALESCE(correct,0) + ?,
-                     last_seen = NOW()${levelUp ? ', last_level_up_at = NOW()' : ''}
-                 WHERE user_id = ? AND skill_id = ?`,
-                [res.p, levelAfter, correct ? 1 : 0, userId, skillId]
-            );
-        } else {
-            await query(
-                `INSERT INTO skill_mastery (user_id, skill_id, p, level, ease, seen, correct, last_seen, last_level_up_at)
-                 VALUES (?, ?, ?, ?, ?, 1, ?, NOW(), ?)`,
-                [userId, skillId, res.p, levelAfter, 2.5, correct ? 1 : 0, levelUp ? new Date().toISOString() : null]
-            );
-        }
 
         // ---- review scheduling
         const review = mastery.nextReview({
@@ -1861,27 +1858,39 @@ function createSessionEngine({ query, qbank, log, chatStream, impact, visualJobs
             reps: Number(before.seen || 0)
         });
         const dueAt = new Date(Date.now() + review.intervalDays * 86400000).toISOString();
-        try {
-            const existing = await query('SELECT id FROM review_queue WHERE user_id = ? AND skill_id = ? LIMIT 1', [
-                userId,
-                skillId
-            ]);
-            const verify = assistance >= 2 ? 1 : 0;
-            if (existing.length) {
-                await query(
-                    'UPDATE review_queue SET due_at = ?, ease = ?, reps = ?, verify_independently = ? WHERE id = ?',
-                    [dueAt, review.ease, review.reps, verify, existing[0].id]
-                );
-            } else {
-                await query(
-                    `INSERT INTO review_queue (user_id, skill_id, due_at, ease, reps, verify_independently)
-                     VALUES (?, ?, ?, ?, ?, ?)`,
-                    [userId, skillId, dueAt, review.ease, review.reps, verify]
-                );
-            }
-        } catch (e) {
-            info(`[session] review schedule skipped: ${e.message}`);
+        const verify = assistance >= 2 ? 1 : 0;
+
+        const writes = [
+            rows[0]
+                ? query(
+                      `UPDATE skill_mastery
+                       SET p = ?, level = ?, seen = COALESCE(seen,0) + 1, correct = COALESCE(correct,0) + ?,
+                           last_seen = NOW()${levelUp ? ', last_level_up_at = NOW()' : ''}
+                       WHERE user_id = ? AND skill_id = ?`,
+                      [res.p, levelAfter, correct ? 1 : 0, userId, skillId]
+                  )
+                : query(
+                      `INSERT INTO skill_mastery (user_id, skill_id, p, level, ease, seen, correct, last_seen, last_level_up_at)
+                       VALUES (?, ?, ?, ?, ?, 1, ?, NOW(), ?)`,
+                      [userId, skillId, res.p, levelAfter, 2.5, correct ? 1 : 0, levelUp ? new Date().toISOString() : null]
+                  )
+        ];
+        if (reviewRows !== null) {
+            writes.push(
+                (reviewRows.length
+                    ? query(
+                          'UPDATE review_queue SET due_at = ?, ease = ?, reps = ?, verify_independently = ? WHERE id = ?',
+                          [dueAt, review.ease, review.reps, verify, reviewRows[0].id]
+                      )
+                    : query(
+                          `INSERT INTO review_queue (user_id, skill_id, due_at, ease, reps, verify_independently)
+                           VALUES (?, ?, ?, ?, ?, ?)`,
+                          [userId, skillId, dueAt, review.ease, review.reps, verify]
+                      )
+                ).catch((e) => info(`[session] review schedule skipped: ${e.message}`))
+            );
         }
+        await Promise.all(writes);
 
         return {
             p: res.p,
@@ -1966,9 +1975,27 @@ function createSessionEngine({ query, qbank, log, chatStream, impact, visualJobs
         const session = await sessionRow(userId, sessionId);
         if (!session) return { error: 404, message: 'Session not found' };
         if (session.status !== 'active') return { error: 409, message: 'This session is not active' };
-        await touch(session);
 
-        const [items, raw] = await Promise.all([focusItems(sessionId), qbank.getRaw(questionId)]);
+        // Everything grading reads is independent, so fetch it in one parallel batch
+        // instead of a chain of round trips. The learner is waiting for the verdict.
+        const questionKey = Number(questionId) || 0;
+        const [, items, raw, priorRows, hintRows, attemptRows] = await Promise.all([
+            touch(session, { reread: false }),
+            focusItems(sessionId),
+            qbank.getRaw(questionId),
+            query(
+                'SELECT COUNT(*) AS c FROM practice_attempts WHERE user_id = ? AND session_id = ? AND question_id = ?',
+                [userId, sessionId, questionKey]
+            ),
+            query(
+                "SELECT COUNT(*) AS c FROM session_events WHERE session_id = ? AND kind = 'hint' AND question_id = ?",
+                [sessionId, questionKey]
+            ),
+            query(
+                'SELECT DISTINCT question_id FROM practice_attempts WHERE user_id = ? AND session_id = ?',
+                [userId, sessionId]
+            )
+        ]);
         const item = items.find((i) => Number(i.id) === Number(itemId));
         if (!item) return { error: 400, message: 'That focus item is not part of this session' };
         if (item.status !== 'pending' && item.status !== 'active') {
@@ -1990,17 +2017,6 @@ function createSessionEngine({ query, qbank, log, chatStream, impact, visualJobs
             return { error: 409, message: 'That question is not the one being asked' };
         }
 
-        const [priorRows, hintRows] = await Promise.all([
-            query('SELECT COUNT(*) AS c FROM practice_attempts WHERE user_id = ? AND session_id = ? AND question_id = ?', [
-                userId,
-                sessionId,
-                raw.id
-            ]),
-            query("SELECT COUNT(*) AS c FROM session_events WHERE session_id = ? AND kind = 'hint' AND question_id = ?", [
-                sessionId,
-                raw.id
-            ])
-        ]);
         const priorAttempts = Number(priorRows[0]?.c || 0);
         const hintsUsed = Math.max(Number(hintRows[0]?.c || 0), Math.min(3, Number(hints) || 0));
         // Hints count, and so does a retry: if this card was already answered, the
@@ -2011,26 +2027,34 @@ function createSessionEngine({ query, qbank, log, chatStream, impact, visualJobs
         const expected = String(raw.answer || '').trim().toUpperCase().replace(/\s+/g, '');
         const correct = given !== '' && given === expected;
 
-        const [m, arenaCtx] = await Promise.all([
-            (async () => {
-                await query(
-                    `INSERT INTO practice_attempts
-                        (user_id, question_id, skill_id, session_id, correct, hints, assistance, ms_taken, answer_given)
-                     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-                    [
-                        userId,
-                        raw.id,
-                        raw.skill_id,
-                        sessionId,
-                        correct ? 1 : 0,
-                        hintsUsed,
-                        assistance,
-                        Math.min(600000, Number(ms) || 0),
-                        given.slice(0, 64)
-                    ]
-                );
-                return applyMastery(userId, raw.skill_id, { correct, tier: raw.tier, assistance });
-            })(),
+        // Cards the learner has actually answered in this session. `question_ids`
+        // is the unit's own question list (an outline unit seeds three of them), so
+        // it cannot be used to decide what was already served. The set was fetched
+        // with the grading reads; this card joins it because it is being answered now.
+        const answered = new Set((attemptRows || []).map((r) => Number(r.question_id)).filter(Boolean));
+        answered.add(Number(raw.id));
+        const answeredCards = async () => answered;
+
+        // The next card on the unit's own list does not depend on mastery, so fetch
+        // it while the attempt saves instead of after the verdict is ready.
+        const nextPendingId =
+            correct && !Number(item.is_review)
+                ? parseJson(item.question_ids, [])
+                      .map(Number)
+                      .find((id) => id && !answered.has(id)) || null
+                : null;
+
+        // Save the attempt, update mastery, prefetch the next card and read the
+        // arena level together; none of them waits on another.
+        const [, m, prefetchedNext, arenaCtx] = await Promise.all([
+            query(
+                `INSERT INTO practice_attempts
+                    (user_id, question_id, skill_id, session_id, correct, hints, assistance, ms_taken, answer_given)
+                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+                [userId, raw.id, raw.skill_id, sessionId, correct ? 1 : 0, hintsUsed, assistance, Math.min(600000, Number(ms) || 0), given.slice(0, 64)]
+            ),
+            applyMastery(userId, raw.skill_id, { correct, tier: raw.tier, assistance }),
+            nextPendingId ? qbank.getRaw(nextPendingId).catch(() => null) : Promise.resolve(null),
             arena
                 .questionContext({
                     courseId: session.course_id != null ? Number(session.course_id) : null,
@@ -2060,7 +2084,6 @@ function createSessionEngine({ query, qbank, log, chatStream, impact, visualJobs
             info(`[session] arena record skipped: ${e.message}`);
             arenaOutcome = fallbackArenaOutcome(correct, arenaCtx.questionLevel);
         }
-
         // ---- item progression
         // A review is a short checkpoint: up to six distinct questions, one pass
         // each, 4 of 6 to pass. A course unit closes on mastery, not on a count of
@@ -2077,7 +2100,8 @@ function createSessionEngine({ query, qbank, log, chatStream, impact, visualJobs
         const passMark = isReview ? reviewPassMarkFor(item) : null;
         const correctCount = Number(item.correct_count || 0) + (correct ? 1 : 0);
         const attempts = Number(item.attempts || 0) + 1;
-        let itemDone = false;
+
+        let itemDone = correct && correctCount >= need && (!gateApplies || m.levelAfter >= GATE_LEVEL);
 
         let next = 'retry';
         let nextQuestion = null;
@@ -2086,21 +2110,6 @@ function createSessionEngine({ query, qbank, log, chatStream, impact, visualJobs
         const gradeBand = gradeBandForItem(item, arenaCtx.course || null);
         const fitCtx = fitContextFor(item, gradeBand);
         const fits = (candidate) => !!candidate && objectiveFit.questionFitsObjective(candidate, fitCtx);
-
-        // Cards the learner has actually answered in this session. `question_ids`
-        // is the unit's own question list (an outline unit seeds three of them), so
-        // it cannot be used to decide what was already served.
-        let asked = null;
-        const answeredCards = async () => {
-            if (asked) return asked;
-            const rows = await query(
-                'SELECT DISTINCT question_id FROM practice_attempts WHERE user_id = ? AND session_id = ?',
-                [userId, sessionId]
-            );
-            asked = new Set(rows.map((r) => Number(r.question_id)).filter(Boolean));
-            asked.add(Number(raw.id));
-            return asked;
-        };
 
         if (isReview) {
             // One pass per question: a wrong answer shows the solution and walks
@@ -2180,7 +2189,7 @@ function createSessionEngine({ query, qbank, log, chatStream, impact, visualJobs
                     .filter((id) => id && !seen.has(id));
                 let nextRaw = null;
                 for (const id of pending) {
-                    const candidate = await qbank.getRaw(id);
+                    const candidate = id === nextPendingId ? await prefetchedNext : await qbank.getRaw(id);
                     if (fits(candidate)) {
                         nextRaw = candidate;
                         break;
@@ -2222,6 +2231,7 @@ function createSessionEngine({ query, qbank, log, chatStream, impact, visualJobs
                 }
                 // Only an empty skill ends the unit: never loop the same card at the
                 // learner just because the plan's list was mistaken for served cards.
+                // A course unit whose pack is being rewritten stays open for the new card.
                 if (nextRaw) nextQuestion = nextRaw;
                 else if (!generating) {
                     itemDone = true;
@@ -2280,32 +2290,58 @@ function createSessionEngine({ query, qbank, log, chatStream, impact, visualJobs
             ? [...new Set([...servedIds, Number(nextQuestion.id)])]
             : servedIds;
 
-        const seqPromise = nextSeq(sessionId);
-        const rewardPromise = correct
-            ? award(userId, `session:${sessionId}:q:${raw.id}`, mastery.REWARDS.correct)
-            : Promise.resolve({ xpAwarded: 0, gemsAwarded: 0 });
-        const itemRewardPromise = itemDone
-            ? award(userId, `session:${sessionId}:item:${item.id}`, mastery.REWARDS.item)
-            : Promise.resolve({ xpAwarded: 0, gemsAwarded: 0 });
-        const [, reward, itemReward, seq] = await Promise.all([
-            query(
-                `UPDATE session_focus_items
-                 SET correct_count = ?, attempts = ?, status = ?, question_ids = ?, current_question_id = ?,
-                     started_at = COALESCE(started_at, NOW()),
-                     completed_at = ${itemDone ? 'NOW()' : 'completed_at'}
-                 WHERE id = ?`,
-                [
-                    correctCount,
-                    attempts,
-                    itemDone ? 'done' : 'active',
-                    JSON.stringify(questionIds),
-                    nextQuestion ? Number(nextQuestion.id) : next === 'retry' ? Number(raw.id) : null,
-                    item.id
-                ]
-            ),
-            rewardPromise,
-            itemRewardPromise,
-            seqPromise
+        // The item row, the clock, the rewards, the event log and the totals are
+        // independent writes: run them together so the verdict does not wait on
+        // them one by one.
+        const reward = { xpAwarded: 0, gemsAwarded: 0 };
+        const itemReward = { xpAwarded: 0, gemsAwarded: 0 };
+        const [, totals] = await Promise.all([
+            Promise.all([
+                query(
+                    `UPDATE session_focus_items
+                     SET correct_count = ?, attempts = ?, status = ?, question_ids = ?, current_question_id = ?,
+                         started_at = COALESCE(started_at, NOW()),
+                         completed_at = ${itemDone ? 'NOW()' : 'completed_at'}
+                     WHERE id = ?`,
+                    [
+                        correctCount,
+                        attempts,
+                        itemDone ? 'done' : 'active',
+                        JSON.stringify(questionIds),
+                        nextQuestion ? Number(nextQuestion.id) : next === 'retry' ? Number(raw.id) : null,
+                        item.id
+                    ]
+                ),
+                query(
+                    itemDone
+                        ? 'UPDATE sessions SET item_index = item_index + 1, last_active_at = NOW() WHERE id = ?'
+                        : 'UPDATE sessions SET last_active_at = NOW() WHERE id = ?',
+                    [sessionId]
+                ),
+                correct
+                    ? award(userId, `session:${sessionId}:q:${raw.id}`, mastery.REWARDS.correct).then((r) => {
+                          reward.xpAwarded = r.xpAwarded;
+                          reward.gemsAwarded = r.gemsAwarded;
+                      })
+                    : Promise.resolve(),
+                itemDone
+                    ? award(userId, `session:${sessionId}:item:${item.id}`, mastery.REWARDS.item).then((r) => {
+                          itemReward.xpAwarded = r.xpAwarded;
+                          itemReward.gemsAwarded = r.gemsAwarded;
+                      })
+                    : Promise.resolve(),
+                nextSeq(sessionId).then((seq) =>
+                    logEvent(sessionId, seq, 'answer', raw.skill_id, raw.id, {
+                        correct,
+                        tier: Number(raw.tier),
+                        hints: hintsUsed,
+                        assistance,
+                        verdict: correct ? 'correct' : 'incorrect',
+                        next
+                    })
+                )
+            ]),
+            rewardTotals(userId)
         ]);
 
         const selectedOption = parseJson(raw.options, []).find(
@@ -2340,27 +2376,6 @@ function createSessionEngine({ query, qbank, log, chatStream, impact, visualJobs
                     : null,
             odds: arenaOutcome.odds || null
         };
-
-        const [, totals] = await Promise.all([
-            (async () => {
-                await Promise.all([
-                    logEvent(sessionId, seq, 'answer', raw.skill_id, raw.id, {
-                        correct,
-                        tier: Number(raw.tier),
-                        hints: hintsUsed,
-                        assistance,
-                        verdict: correct ? 'correct' : 'incorrect',
-                        next
-                    }),
-                    itemDone
-                        ? query('UPDATE sessions SET item_index = item_index + 1, last_active_at = NOW() WHERE id = ?', [
-                              sessionId
-                          ])
-                        : query('UPDATE sessions SET last_active_at = NOW() WHERE id = ?', [sessionId])
-                ]);
-            })(),
-            rewardTotals(userId)
-        ]);
 
         return {
             ok: true,

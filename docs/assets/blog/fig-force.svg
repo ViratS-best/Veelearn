@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 480" role="img" aria-labelledby="t d">
+  <title id="t">A free-body diagram of a box pulled across a floor</title>
+  <desc id="d">A box has four force arrows: normal force up, weight down, a pull to the right, and friction to the left.</desc>
+  <rect width="800" height="480" rx="36" fill="#ECF4F2"/>
+  <circle cx="700" cy="86" r="64" fill="#D6EAE4"/>
+  <circle cx="92" cy="396" r="52" fill="#DDEfe9"/>
+  <rect x="52" y="42" width="230" height="60" rx="18" fill="#FFFDF9" stroke="#CFE3DD" stroke-width="2.5"/>
+  <text x="74" y="79" font-family="Segoe UI, system-ui, sans-serif" font-size="14" font-weight="700" letter-spacing="1.4" fill="#0F766E">FREE-BODY DIAGRAM</text>
+
+  <line x1="80" y1="368" x2="720" y2="368" stroke="#2A1B12" stroke-width="5" stroke-linecap="round"/>
+  <g stroke="#9DBFB7" stroke-width="2.5" stroke-linecap="round">
+    <path d="M100 380l-12 18M180 380l-12 18M260 380l-12 18M340 380l-12 18M420 380l-12 18M500 380l-12 18M580 380l-12 18M660 380l-12 18"/>
+  </g>
+  <rect x="312" y="212" width="176" height="154" rx="20" fill="#FCE3D2" stroke="#2A1B12" stroke-width="5"/>
+  <text x="400" y="300" text-anchor="middle" font-family="Georgia, 'Times New Roman', serif" font-style="italic" font-size="34" fill="#2A1B12">m</text>
+
+  <!-- arrows -->
+  <g fill="none" stroke-width="6" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M400 204V80" stroke="#0F766E"/><path d="M384 98l16-20 16 20" stroke="#0F766E"/>
+    <path d="M400 374v112" stroke="#C2410C"/><path d="M384 470l16 20 16-20" stroke="#C2410C"/>
+    <path d="M496 288h166" stroke="#C2410C"/><path d="M646 270l18 18-18 18" stroke="#C2410C"/>
+    <path d="M304 288H184" stroke="#D97706"/><path d="M200 272l-18 16 18 16" stroke="#D97706"/>
+  </g>
+  <g font-family="Segoe UI, system-ui, sans-serif" font-size="17" font-weight="800">
+    <text x="416" y="128" fill="#0F766E">normal force N</text>
+    <text x="416" y="446" fill="#C2410C">weight W = mg</text>
+    <text x="584" y="268" fill="#C2410C">pull F</text>
+    <text x="184" y="258" fill="#B45309">friction f</text>
+  </g>
+  <ellipse cx="400" cy="288" rx="20" ry="12" fill="#2A1B12"/>
+  <circle cx="400" cy="288" r="5" fill="#F59E0B"/>
+</svg>

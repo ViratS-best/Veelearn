@@ -8,7 +8,7 @@ const API_BASE_URL = (() => {
     }
     // If on GitHub Pages, use Render backend
     if (window.location.hostname.includes('github.io')) {
-        return 'https://veelearn.onrender.com';
+        return 'https://api.veelearn.org';
     }
     // If on localhost, use local backend
     if (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1') {
@@ -10292,6 +10292,12 @@ document.addEventListener('DOMContentLoaded', () => {
         searchInput.addEventListener('keypress', (e) => {
             if (e.key === 'Enter') performGlobalSearch();
         });
+
+        // Links elsewhere on the site (for example the blog header) can open
+        // the search dialog with index.html?search=1.
+        if (new URLSearchParams(window.location.search).get('search') === '1') {
+            openSearch();
+        }
     }
 
     // Simulator sort buttons in search modal

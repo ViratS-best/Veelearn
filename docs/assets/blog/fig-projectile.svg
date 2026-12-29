@@ -1,0 +1,37 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 480" role="img" aria-labelledby="t d">
+  <title id="t">Projectile paths at 30, 45 and 60 degrees</title>
+  <desc id="d">Three dashed curves leave the same point at the same speed. The 45 degree launch lands furthest, the 30 and 60 degree launches land closer.</desc>
+  <rect width="800" height="480" rx="36" fill="#EAF4F1"/>
+  <circle cx="700" cy="84" r="66" fill="#D5EAE4"/>
+  <circle cx="96" cy="392" r="56" fill="#DDEfe9"/>
+
+  <rect x="52" y="44" width="258" height="72" rx="20" fill="#FFFDF9" stroke="#CFE3DD" stroke-width="2.5"/>
+  <text x="76" y="74" font-family="Segoe UI, system-ui, sans-serif" font-size="13" font-weight="700" letter-spacing="1.4" fill="#0F766E">SAME SPEED, THREE ANGLES</text>
+  <text x="76" y="100" font-family="Georgia, 'Times New Roman', serif" font-style="italic" font-size="23" fill="#2A1B12">45° lands furthest</text>
+
+  <line x1="70" y1="402" x2="730" y2="402" stroke="#2A1B12" stroke-width="4" stroke-linecap="round"/>
+  <g stroke="#9DBFB7" stroke-width="2" stroke-linecap="round">
+    <path d="M100 414v14M180 414v14M260 414v14M340 414v14M420 414v14M500 414v14M580 414v14M660 414v14"/>
+  </g>
+  <line x1="116" y1="402" x2="116" y2="270" stroke="#9DBFB7" stroke-width="2.5" stroke-dasharray="5 7"/>
+
+  <path d="M116 402Q340 218 560 402" fill="none" stroke="#D97706" stroke-width="4.5" stroke-dasharray="3 12" stroke-linecap="round"/>
+  <path d="M116 402Q330 156 514 402" fill="none" stroke="#0F766E" stroke-width="4.5" stroke-dasharray="3 12" stroke-linecap="round"/>
+  <path d="M116 402Q390 96 704 402" fill="none" stroke="#C2410C" stroke-width="6" stroke-linecap="round"/>
+
+  <g fill="#2A1B12">
+    <circle cx="116" cy="402" r="10"/>
+  </g>
+  <g>
+    <circle cx="512" cy="396" r="6" fill="#0F766E"/><circle cx="562" cy="396" r="6" fill="#D97706"/><circle cx="700" cy="396" r="7" fill="#C2410C"/>
+  </g>
+  <g font-family="Segoe UI, system-ui, sans-serif" font-size="16" font-weight="800">
+    <rect x="490" y="420" width="58" height="32" rx="16" fill="#FFFDF9" stroke="#CFE3DD" stroke-width="2"/><text x="519" y="441" text-anchor="middle" fill="#0F766E">60°</text>
+    <rect x="536" y="434" width="58" height="32" rx="16" fill="#FFFDF9" stroke="#CFE3DD" stroke-width="2"/><text x="565" y="455" text-anchor="middle" fill="#B45309">30°</text>
+    <rect x="646" y="420" width="76" height="32" rx="16" fill="#FCE3D2" stroke="#E8B48F" stroke-width="2"/><text x="684" y="441" text-anchor="middle" fill="#9A3412">45° ★</text>
+  </g>
+  <g fill="#F59E0B">
+    <circle cx="338" cy="316" r="4"/><circle cx="390" cy="240" r="4"/><circle cx="460" cy="192" r="4"/>
+  </g>
+  <text x="444" y="148" font-family="Georgia, 'Times New Roman', serif" font-style="italic" font-size="22" fill="#9A3412">same speed, no air resistance</text>
+</svg>

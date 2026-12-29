@@ -9,7 +9,7 @@
   const API_BASE_URL = (() => {
     const host = window.location.hostname;
     if (host.includes('veelearn.org')) return 'https://api.veelearn.org';
-    if (host.includes('github.io')) return 'https://veelearn.onrender.com';
+    if (host.includes('github.io')) return 'https://api.veelearn.org';
     if (host === 'localhost' || host === '127.0.0.1') return 'http://localhost:3000';
     return window.location.origin;
   })();
@@ -110,15 +110,6 @@
     map: null,
     coach: null,
     visualReady: false,
-    // Voice (TTS). Off by the learner's saved choice; every failure is silent.
-    voiceOn: readVoicePref(),
-    voiceAudio: null,
-    voiceToken: 0,
-    voiceWaiters: [],
-    voiceCache: new Map(),
-    voiceDownUntil: 0,
-    voiceFail: null,
-    readBtn: null,
     fx: null,
     loader: null,
     helpOpen: false
@@ -506,7 +497,6 @@
   }
 
   function hideCards() {
-    stopVoiceAudio();
     if (window.Board && Board.isOpen()) Board.close();
     ['sx-intro', 'sx-question-card', 'sx-summary'].forEach((id) => {
       const node = el(id);
@@ -872,8 +862,6 @@
     if (!state.id) return '';
     const box = container || el('sx-intro-text');
     if (!box) return '';
-    const listenBtn = el('sx-intro-listen');
-    if (listenBtn && box.id === 'sx-intro-text') listenBtn.disabled = true;
     if (window.VeeVisual) VeeVisual.destroyAll(box);
     box.textContent = '';
     box.classList.add('is-streaming');
@@ -959,7 +947,6 @@
     }
 
     box.classList.remove('is-streaming');
-    if (listenBtn) listenBtn.disabled = false;
     if (status) status.hidden = true;
     if (stream.hasContent()) {
       // Tool-built lesson: every text block is already in place and any visual
@@ -1158,7 +1145,7 @@
         return;
       }
       if (tries < 14) {
-        setTimeout(() => loadCard(tries + 1), 2000);
+        setTimeout(() => loadCard(tries + 1), 1200);
         return;
       }
       showError('That unit has no questions yet. Try another session.');
@@ -1418,10 +1405,18 @@
     state.lastChosen = chosenKey;
     if (window.Annotate) Annotate.clear();
     if (window.Mascot) Mascot.hideBubble();
-    if (arenaApi) {
-      arenaApi.noteAnswer(good);
-      arenaApi.updateFromAnswer(arena, result);
-    }
+    if (arenaApi) arenaApi.noteAnswer(good);
+    const activeGate = arena
+      ? arena.activeGate ||
+        (arena.outgrown &&
+        arena.nextMove &&
+        arena.nextMove.outgrown &&
+        arena.questionLevel != null &&
+        Number(arena.questionLevel) < Number(arena.rankedFloor)
+          ? arena.nextMove
+          : null)
+      : null;
+    const gateDismissed = !!(arenaApi && arenaApi.isGateDismissed && arenaApi.isGateDismissed());
 
     // Leave the learner's own choice visible while Vee coaches a retry.
     if (good) {
@@ -1488,7 +1483,7 @@
           }</span>`
         );
       }
-      if (arena.outgrown) {
+      if (activeGate && !gateDismissed) {
         chips.push('<span class="sx-chip-pill is-gate">Outgrown gate open</span>');
       }
     }
@@ -1503,10 +1498,10 @@
       parts.push('<button type="button" class="sx-ghost" id="sx-explain-btn">Explain it another way</button>');
     }
 
-    if (arena && arena.nextMove && arena.nextMove.outgrown) {
-      const cta = arena.nextMove.cta || {};
+    if (activeGate && !gateDismissed) {
+      const cta = activeGate.cta || {};
       parts.push(`<div class="sx-feedback-gate" id="sx-feedback-gate">
-        <p>${esc(arena.nextMove.message || "You've outgrown this level — move up to keep earning ranked coins and pets.")}</p>
+        <p>${esc(activeGate.message || "You've outgrown this level — move up to keep earning ranked coins and pets.")}</p>
         <a class="sx-btn sx-primary" id="sx-fb-gate-move" href="${esc(cta.href || 'session.html?minutes=15')}">${esc(cta.label || 'Move up')}</a>
         <button type="button" class="sx-ghost" id="sx-fb-gate-keep">Keep practicing</button>
       </div>`);
@@ -1549,7 +1544,16 @@
     const explainBtn = el('sx-explain-btn');
     if (explainBtn) explainBtn.addEventListener('click', explainAgain);
 
-    react(good, result, chosenKey);
+    // The verdict is already in the DOM; let the browser paint it before the
+    // mascot, bursts, coin fly and sounds run.
+    const afterPaint = (fn) => {
+      if (typeof window.requestAnimationFrame === 'function') window.requestAnimationFrame(() => setTimeout(fn, 0));
+      else setTimeout(fn, 0);
+    };
+    afterPaint(() => {
+      if (arenaApi) arenaApi.updateFromAnswer(arena, result);
+      react(good, result, chosenKey);
+    });
 
     el('sx-hint-btn').hidden = true;
     el('sx-skip-btn').hidden = true;
@@ -1582,32 +1586,32 @@
       if (arenaApi) arenaApi.paintProgress(focus, state.item);
     }
 
-    // Canvas FX: spark/coin burst on a correct answer, a small shake on a miss.
-    if (state.fx) {
-      const picked = el('sx-options').querySelector(`[data-key="${CSS.escape(String(chosenKey))}"]`);
-      const rect = picked ? picked.getBoundingClientRect() : el('sx-stage').getBoundingClientRect();
-      const fxX = rect.left + rect.width / 2;
-      const fxY = rect.top + rect.height / 2;
-      if (good) {
-        state.fx.sparkBurst(fxX, fxY, { color: '#f97316', color2: '#fbbf24', count: 30, ring: 120 });
-        if (arena && Number(arena.coinsEarned) > 0) {
-          state.fx.coinFountain(fxX, fxY, { count: Math.min(8, 3 + Math.floor(Number(arena.coinsEarned) / 8)) });
+    // Canvas FX and the item celebration run after the verdict paint too.
+    afterPaint(() => {
+      if (state.fx) {
+        const picked = el('sx-options').querySelector(`[data-key="${CSS.escape(String(chosenKey))}"]`);
+        const rect = picked ? picked.getBoundingClientRect() : el('sx-stage').getBoundingClientRect();
+        const fxX = rect.left + rect.width / 2;
+        const fxY = rect.top + rect.height / 2;
+        if (good) {
+          state.fx.sparkBurst(fxX, fxY, { color: '#f97316', color2: '#fbbf24', count: 30, ring: 120 });
+          if (arena && Number(arena.coinsEarned) > 0) {
+            state.fx.coinFountain(fxX, fxY, { count: Math.min(8, 3 + Math.floor(Number(arena.coinsEarned) / 8)) });
+          }
+          if (window.VeeFX && window.VeeFX.sfx) window.VeeFX.sfx.correct();
+          if (arenaApi) arenaApi.celebrateSquad();
+        } else {
+          state.fx.shake(4, 220);
+          if (window.VeeFX && window.VeeFX.sfx) window.VeeFX.sfx.wrong();
         }
-        if (window.VeeFX && window.VeeFX.sfx) window.VeeFX.sfx.correct();
-        if (arenaApi) arenaApi.celebrateSquad();
-      } else {
-        state.fx.shake(4, 220);
-        if (window.VeeFX && window.VeeFX.sfx) window.VeeFX.sfx.wrong();
       }
-    }
-
-    // A finished focus item gets the small celebration; confetti is for the goal.
-    if (result.item && result.item.done && window.Celebrate) {
-      Celebrate.item(el('sx-focus').querySelector('.is-done'), {
-        xp: result.reward ? result.reward.xp : 0,
-        level: result.mastery ? result.mastery.levelAfter : undefined
-      });
-    }
+      if (result.item && result.item.done && window.Celebrate) {
+        Celebrate.item(el('sx-focus').querySelector('.is-done'), {
+          xp: result.reward ? result.reward.xp : 0,
+          level: result.mastery ? result.mastery.levelAfter : undefined
+        });
+      }
+    });
 
     const continueBtn = el('sx-continue');
     if (continueBtn) continueBtn.addEventListener('click', () => advance(result));
@@ -1647,6 +1651,8 @@
       moveBtn.addEventListener('click', async () => {
         moveBtn.disabled = true;
         moveBtn.textContent = 'Finding a fresh card…';
+        const staleGate = el('sx-feedback-gate');
+        if (staleGate) staleGate.remove();
         try {
           const out = await api(`/api/session/${state.id}/move-on`, { itemId: state.item.id });
           if (out && out.state) {
@@ -1690,7 +1696,16 @@
         if (gate) gate.remove();
         const banner = el('sx-gate');
         if (banner) banner.hidden = true;
-        if (arenaApi && arenaApi.state) arenaApi.state.gateDismissed = arena && arena.rankedFloor ? arena.rankedFloor - 1 : 'all';
+        if (arenaApi && arenaApi.dismissGate) arenaApi.dismissGate();
+        else if (arenaApi && arenaApi.state) arenaApi.state.gateDismissed = 'all';
+      });
+    }
+    const fbMove = el('sx-fb-gate-move');
+    if (fbMove) {
+      fbMove.addEventListener('click', () => {
+        if (arenaApi && arenaApi.ackMove) arenaApi.ackMove();
+        const gate = el('sx-feedback-gate');
+        if (gate) gate.remove();
       });
     }
   }
@@ -1719,6 +1734,14 @@
 
     if ((result.next === 'more' || result.next === 'variant') && result.question) {
       showQuestion(result.question, state.item);
+      return;
+    }
+    if ((result.generating || result.next === 'more') && !result.question) {
+      // The server is writing the next card in the background; show the writing
+      // state and fetch it when it lands instead of blocking /answer or refreshing
+      // with nothing on screen.
+      showWriting();
+      loadCard();
       return;
     }
 
@@ -1779,7 +1802,10 @@
     // the outline, so it does not depend on a stored intro paragraph existing.
     if (fresh) showIntro(sessionState);
     else if (sessionState.question) showQuestion(sessionState.question, sessionState.item);
-    else refresh();
+    else {
+      showWriting();
+      loadCard();
+    }
   }
 
   async function refresh() {
@@ -2383,9 +2409,6 @@
       window.addEventListener('resize', state.onResize);
     }
     if (window.Mascot) {
-      if (typeof Mascot.setVoice === 'function') {
-        Mascot.setVoice((text) => speakText(text), () => stopVoiceAudio());
-      }
       Promise.resolve(Mascot.attach('#sx-mascot-host'))
         .then(() => {
           Mascot.park();
@@ -2432,320 +2455,6 @@
     }
   }
 
-
-  // ------------------------------------------------------------- Vee's voice
-  // Speech comes from Hack Club AI's Replicate proxy (qwen/qwen3-tts)
-  // through this session's /tts endpoint. Every path here is optional: a failed
-  // request, a muted toggle or a blocked autoplay never stops the lesson.
-  const VOICE_KEY = 'veelearnVoice';
-  const SPEAKER_ICON =
-    '<svg class="sx-ico" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" focusable="false">' +
-    '<path d="M4 9.5v5h3.5L12 18V6L7.5 9.5H4z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/>' +
-    '<path d="M15.5 9a4.2 4.2 0 0 1 0 6M18 6.5a7.8 7.8 0 0 1 0 11" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>' +
-    '</svg>';
-  const SPEAKER_OFF_ICON =
-    '<svg class="sx-ico" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" focusable="false">' +
-    '<path d="M4 9.5v5h3.5L12 18V6L7.5 9.5H4z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/>' +
-    '<path d="M16 9.5l5 5m0-5l-5 5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>' +
-    '</svg>';
-
-  function readVoicePref() {
-    try {
-      return localStorage.getItem(VOICE_KEY) !== 'off';
-    } catch (_) {
-      return true;
-    }
-  }
-
-  function paintVoiceButton() {
-    const btn = el('sx-voice-btn');
-    if (!btn) return;
-    const on = !!state.voiceOn;
-    btn.setAttribute('aria-pressed', String(on));
-    btn.classList.toggle('is-muted', !on);
-    const icon = btn.querySelector('[data-voice-icon]');
-    if (icon) icon.innerHTML = on ? SPEAKER_ICON : SPEAKER_OFF_ICON;
-    const label = btn.querySelector('[data-voice-label]');
-    if (label) label.textContent = on ? 'Voice on' : 'Voice off';
-    btn.title = on ? "Mute Vee's voice" : "Turn on Vee's voice";
-    btn.setAttribute('aria-label', on ? "Mute Vee's voice" : "Turn on Vee's voice");
-  }
-
-  function setVoiceOn(on) {
-    state.voiceOn = !!on;
-    try {
-      localStorage.setItem(VOICE_KEY, state.voiceOn ? 'on' : 'off');
-    } catch (_) {}
-    if (!state.voiceOn) stopVoiceAudio();
-    paintVoiceButton();
-  }
-
-  /** Stop any clip and release everyone waiting on it (bubbles, Listen buttons). */
-  function stopVoiceAudio() {
-    state.voiceToken += 1;
-    const audio = state.voiceAudio;
-    state.voiceAudio = null;
-    if (audio) {
-      try {
-        audio.onended = null;
-        audio.onerror = null;
-        audio.pause();
-        audio.removeAttribute('src');
-      } catch (_) {}
-    }
-    const waiters = state.voiceWaiters.splice(0);
-    waiters.forEach((done) => {
-      try { done(); } catch (_) {}
-    });
-    if (state.readBtn) {
-      state.readBtn = null;
-      paintReadButtons();
-    }
-  }
-
-  function paintReadButtons() {
-    document.querySelectorAll('.sx-listen-btn').forEach((b) => {
-      const on = b === state.readBtn;
-      b.classList.toggle('is-reading', on);
-      b.setAttribute('aria-pressed', String(on));
-      const label = b.querySelector('[data-listen-label]');
-      if (label) label.textContent = on ? 'Stop' : b.dataset.label || 'Listen';
-    });
-  }
-
-  /**
-   * Turn model Markdown + LaTeX into words a voice can read: no fences, no
-   * asterisks, \frac{a}{b} as "a over b", x^2 as "x squared".
-   */
-  function speakableMath(tex) {
-    let s = String(tex || '');
-    for (let i = 0; i < 3; i += 1) {
-      s = s.replace(/\\[dt]?frac\s*\{([^{}]*)\}\s*\{([^{}]*)\}/g, '($1) over ($2)');
-    }
-    return ` ${s
-      .replace(/\\sqrt\s*\{([^{}]*)\}/g, 'square root of $1')
-      .replace(/\\text\s*\{([^{}]*)\}/g, '$1')
-      .replace(/\\mathrm\s*\{([^{}]*)\}/g, '$1')
-      .replace(/\^\{?2\}?/g, ' squared ')
-      .replace(/\^\{?3\}?/g, ' cubed ')
-      .replace(/\^\{?([^{}\s]+)\}?/g, ' to the power $1 ')
-      .replace(/_\{?([^{}\s]+)\}?/g, ' sub $1 ')
-      .replace(/\\left|\\right|\\,|\\;|\\:|\\!|\\quad|\\qquad/g, ' ')
-      .replace(/\\cdot|\\times/g, ' times ')
-      .replace(/\\div/g, ' divided by ')
-      .replace(/\\pm/g, ' plus or minus ')
-      .replace(/\\leq?/g, ' less than or equal to ')
-      .replace(/\\geq?/g, ' greater than or equal to ')
-      .replace(/\\neq|\\ne/g, ' not equal to ')
-      .replace(/\\approx/g, ' approximately ')
-      .replace(/\\to|\\rightarrow|\\Rightarrow/g, ' gives ')
-      .replace(/\\infty/g, ' infinity ')
-      .replace(/\\pi(?![a-zA-Z])/g, ' pi ')
-      .replace(/\\theta(?![a-zA-Z])/g, ' theta ')
-      .replace(/\\alpha(?![a-zA-Z])/g, ' alpha ')
-      .replace(/\\beta(?![a-zA-Z])/g, ' beta ')
-      .replace(/\\gamma(?![a-zA-Z])/g, ' gamma ')
-      .replace(/\\Delta(?![a-zA-Z])/g, ' delta ')
-      .replace(/\\lambda(?![a-zA-Z])/g, ' lambda ')
-      .replace(/\\mu(?![a-zA-Z])/g, ' mu ')
-      .replace(/\\int/g, ' integral ')
-      .replace(/\\sum/g, ' sum ')
-      .replace(/\\lim/g, ' limit ')
-      .replace(/\\sin/g, ' sine ')
-      .replace(/\\cos/g, ' cosine ')
-      .replace(/\\tan/g, ' tangent ')
-      .replace(/\\ln/g, ' natural log ')
-      .replace(/\\log/g, ' log ')
-      .replace(/\\[a-zA-Z]+/g, ' ')
-      .replace(/[{}]/g, '')} `;
-  }
-
-  function speechReady(input) {
-    let text = String(input == null ? '' : input);
-    if (!text.trim()) return '';
-    // Fenced blocks are diagrams or code: visual, not spoken.
-    text = text.replace(/```[\s\S]*?```/g, ' ');
-    text = text.replace(/`([^`]*)`/g, '$1');
-    text = text.replace(/\$\$?([\s\S]*?)\$\$?/g, (_, tex) => speakableMath(tex));
-    text = text
-      .replace(/!\[[^\]]*\]\([^)]*\)/g, ' ')
-      .replace(/\[([^\]]+)\]\([^)]*\)/g, '$1')
-      .replace(/^\s{0,3}#{1,6}\s+/gm, '')
-      .replace(/^\s*[-*+]\s+/gm, '')
-      .replace(/^\s*\d+\.\s+/gm, '')
-      .replace(/^\s*\|?\s*:?-{2,}:?\s*(\|\s*:?-{2,}:?\s*)+\|?\s*$/gm, ' ')
-      .replace(/\|/g, ', ')
-      .replace(/(\*\*|__)(.*?)\1/g, '$2')
-      .replace(/(^|[\s(])[*_]([^*_\n]+)[*_](?=[\s).,!?:;]|$)/g, '$1$2');
-    return text.replace(/\s+/g, ' ').trim();
-  }
-
-  /** Split long speech at sentence boundaries so each clip stays quick to make. */
-  function chunkSpeech(text, max = 950) {
-    const clean = String(text || '').trim();
-    if (!clean) return [];
-    if (clean.length <= max) return [clean];
-    const parts = [];
-    let rest = clean;
-    while (rest.length > max) {
-      const windowText = rest.slice(0, max + 1);
-      let cut = windowText.lastIndexOf('. ');
-      if (cut > max * 0.4) cut += 1;
-      else cut = -1;
-      if (cut < 0) cut = windowText.lastIndexOf('; ');
-      if (cut < 0) cut = windowText.lastIndexOf(', ');
-      if (cut < 0) cut = windowText.lastIndexOf(' ');
-      if (cut < max * 0.3) cut = max;
-      parts.push(rest.slice(0, cut).trim());
-      rest = rest.slice(cut).trim();
-    }
-    if (rest) parts.push(rest);
-    return parts.filter(Boolean);
-  }
-
-  async function fetchSpeechUrl(text) {
-    const hit = state.voiceCache.get(text);
-    if (hit) return hit;
-    let out;
-    try {
-      out = await api(`/api/session/${state.id}/tts`, { text }, 90000);
-    } catch (err) {
-      // Missing key, a provider outage or a rate limit: stop asking for a minute.
-      if (err && (err.status === 503 || err.status === 429)) state.voiceDownUntil = Date.now() + 60000;
-      throw err;
-    }
-    if (!out || !out.url) throw new Error('Voice unavailable');
-    if (state.voiceCache.size >= 120) state.voiceCache.delete(state.voiceCache.keys().next().value);
-    state.voiceCache.set(text, out.url);
-    return out.url;
-  }
-
-  function playClip(url) {
-    return new Promise((resolve) => {
-      let settled = false;
-      let audio = null;
-      const finish = () => {
-        if (settled) return;
-        settled = true;
-        if (state.voiceAudio === audio) state.voiceAudio = null;
-        const at = state.voiceWaiters.indexOf(finish);
-        if (at >= 0) state.voiceWaiters.splice(at, 1);
-        resolve();
-      };
-      try {
-        audio = new Audio(url);
-      } catch (_) {
-        finish();
-        return;
-      }
-      state.voiceAudio = audio;
-      state.voiceWaiters.push(finish);
-      audio.onended = finish;
-      audio.onerror = finish;
-      try {
-        const started = audio.play();
-        if (started && typeof started.catch === 'function') started.catch(finish);
-      } catch (_) {
-        finish();
-      }
-    });
-  }
-
-  /**
-   * Speak text through /tts. Resolves when the last clip ends (or playback is
-   * stopped), so callers can hold Vee's bubble until she finishes the line.
-   */
-  async function speakText(text, opts = {}) {
-    const force = !!opts.force;
-    state.voiceFail = null;
-    if (!state.id || !text) return null;
-    if (!force && !state.voiceOn) return null;
-    if (!force && Date.now() < (state.voiceDownUntil || 0)) return null;
-    const clean = speechReady(text);
-    if (!clean) return null;
-    const chunks = chunkSpeech(clean);
-    if (!chunks.length) return null;
-    const token = opts.token == null ? state.voiceToken : opts.token;
-    for (let i = 0; i < chunks.length; i += 1) {
-      if (token !== state.voiceToken) return null;
-      if (!force && !state.voiceOn) return null;
-      let url;
-      try {
-        url = await fetchSpeechUrl(chunks[i]);
-      } catch (err) {
-        state.voiceFail = err || new Error('Voice unavailable');
-        return null;
-      }
-      if (token !== state.voiceToken) return null;
-      // Make the next clip while this one plays, so long lessons flow.
-      if (i + 1 < chunks.length) fetchSpeechUrl(chunks[i + 1]).catch(() => {});
-      await playClip(url);
-    }
-    return token === state.voiceToken;
-  }
-
-  let voiceToastTimer = null;
-  function flashToast(message) {
-    if (!message) return;
-    let node = document.querySelector('.sx-toast');
-    if (!node) {
-      node = document.createElement('div');
-      node.className = 'sx-toast';
-      node.setAttribute('role', 'status');
-      document.body.appendChild(node);
-    }
-    node.textContent = message;
-    node.hidden = false;
-    clearTimeout(voiceToastTimer);
-    voiceToastTimer = setTimeout(() => { node.hidden = true; }, 3600);
-  }
-
-  /** Explicit "Listen" button: plays even when automatic voice is muted. */
-  function toggleRead(button, text) {
-    if (!button) return;
-    if (state.readBtn === button) {
-      stopVoiceAudio();
-      return;
-    }
-    stopVoiceAudio();
-    const token = state.voiceToken;
-    state.readBtn = button;
-    paintReadButtons();
-    Promise.resolve(speakText(text, { force: true, token })).then((ok) => {
-      if (state.readBtn === button && token === state.voiceToken) {
-        state.readBtn = null;
-        paintReadButtons();
-      }
-      if (!ok && token === state.voiceToken && state.voiceFail) {
-        const err = state.voiceFail;
-        flashToast(
-          err && (err.status === 503 || err.status === 429)
-            ? 'Voice is not available right now. Try again in a minute.'
-            : 'Could not play that audio. Check your connection and try again.'
-        );
-      }
-    });
-  }
-
-  /** The lesson as plain words: drop buttons, diagrams and decorative bits. */
-  function spokenLessonText() {
-    const host = el('sx-intro-text');
-    if (!host) return (state.item && state.item.intro) || '';
-    const clone = host.cloneNode(true);
-    clone.querySelectorAll('table').forEach((table) => {
-      const rows = [];
-      table.querySelectorAll('tr').forEach((tr) => {
-        const cells = Array.from(tr.querySelectorAll('th, td'))
-          .map((c) => c.textContent.trim())
-          .filter(Boolean);
-        if (cells.length) rows.push(cells.join(', '));
-      });
-      table.replaceWith(document.createTextNode(rows.length ? rows.join('. ') + '. ' : ' '));
-    });
-    clone.querySelectorAll('button, .vee-fig, .vee-check, .sr-only, script, style, svg, .sx-lesson-actions').forEach((n) => n.remove());
-    const words = (clone.textContent || '').trim();
-    return words || (state.item && state.item.intro) || '';
-  }
 
   // ---------------------------------------------------------------- modal
   function openModal(title, html) {
@@ -3199,16 +2908,6 @@
     if (stream.hasContent()) {
       stream.removePreview();
       typesetContent();
-      const blockText = String(text || stream.text() || '').trim();
-      const cleanBlocks = cleanAskText(blockText);
-      const listenBlocks = document.createElement('button');
-      listenBlocks.type = 'button';
-      listenBlocks.className = 'sx-ghost sx-listen-btn sx-answer-listen';
-      listenBlocks.dataset.label = 'Listen to answer';
-      listenBlocks.setAttribute('aria-pressed', 'false');
-      listenBlocks.innerHTML = `${SPEAKER_ICON}<span data-listen-label>Listen to answer</span>`;
-      listenBlocks.addEventListener('click', () => toggleRead(listenBlocks, cleanBlocks || blockText));
-      entry.appendChild(listenBlocks);
       if (state.visualReady && window.Mascot) {
         const target =
           answer.querySelector('.vee-visual') || answer.querySelector('.vee-check, .sx-table, .vee-block p, p, li') || answer;
@@ -3241,14 +2940,6 @@
       rendered = renderTables(answer, clean);
       typesetContent();
     }
-    const listen = document.createElement('button');
-    listen.type = 'button';
-    listen.className = 'sx-ghost sx-listen-btn sx-answer-listen';
-    listen.dataset.label = 'Listen to answer';
-    listen.setAttribute('aria-pressed', 'false');
-    listen.innerHTML = `${SPEAKER_ICON}<span data-listen-label>Listen to answer</span>`;
-    listen.addEventListener('click', () => toggleRead(listen, clean || text));
-    entry.appendChild(listen);
     if (state.visualReady && window.Mascot) {
       const target = (rendered && rendered.firstCheck) || answer.querySelector('.vee-fig, .sx-table, p, li') || answer;
       Mascot.mood('pointing');
@@ -3332,17 +3023,6 @@
     if (helpBtn) helpBtn.addEventListener('click', () => setHelpSheet(!state.helpOpen));
     const helpClose = el('sx-help-close');
     if (helpClose) helpClose.addEventListener('click', () => setHelpSheet(false));
-    const voiceBtn = el('sx-voice-btn');
-    if (voiceBtn) {
-      paintVoiceButton();
-      voiceBtn.addEventListener('click', () => setVoiceOn(!state.voiceOn));
-    }
-    const introListen = el('sx-intro-listen');
-    if (introListen) {
-      introListen.insertAdjacentHTML('afterbegin', SPEAKER_ICON);
-      introListen.dataset.label = 'Listen to lesson';
-      introListen.addEventListener('click', () => toggleRead(introListen, spokenLessonText()));
-    }
     const extendBtn = el('sx-extend');
     if (extendBtn) extendBtn.addEventListener('click', extendSession);
     const askBtn = el('sx-ask-btn');

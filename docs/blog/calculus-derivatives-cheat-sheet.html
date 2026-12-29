@@ -105,12 +105,13 @@
     ]
   }
   </script>
-  <link rel="stylesheet" href="../vee-warm.css?v=3" />
-  <link rel="stylesheet" href="../blog-warm.css?v=11" />
+  <link rel="stylesheet" href="../vee-warm.css?v=4" />
+  <link rel="stylesheet" href="../blog-warm.css?v=12" />
   <link rel="stylesheet" href="../site-motion.css?v=1" />
   <link rel="stylesheet" href="../blog-motion.css?v=3" />
+  <link rel="stylesheet" href="../blog-enhance.css?v=1" />
 </head>
-<body class="blog-article">
+<body class="blog-article" data-subject="math" data-slug="calculus-derivatives-cheat-sheet" data-cover="cover-math" data-art="fig-parabola" data-date="2026-11-30" data-readtime="13 min read">
   <a class="vl-skip" href="#main">Skip to content</a>
   <header class="site-head">
     <div class="wrap">
@@ -339,7 +340,7 @@
           <li><code>d/dx [arccos x] = −1/√(1 − x²)</code>.</li>
           <li><code>d/dx [arctan x] = 1/(1 + x²)</code>. Positive everywhere, which is why it never has a bad point.</li>
         </ul>
-        <p>Combining these with the chain rule is where the marks live. <code>d/dx [ln(3x)]</code> is <code>3/(3x)</code>, which simplifies to <code>1/x</code> — a reassuring result, since <code>ln(3x)</code> is just <code>ln 3 + ln x</code> and <code>ln 3</code> is a constant. <code>d/dx [e^(2x)]</code> is <code>2e^(2x)</code>. <code>d/dx [ln(sin x)]</code> is <code>cos x / sin x</code>, better known as <code>cot x</code>. Each of those is one line once the pattern is automatic, and each is a place where a missing inner derivative turns a correct method into a wrong answer.</p>
+        <p>Combining these with the chain rule is where the marks live. <code>d/dx [ln(3x)]</code> is <code>3/(3x)</code>, which simplifies to <code>1/x</code>, a reassuring result, since <code>ln(3x)</code> is just <code>ln 3 + ln x</code> and <code>ln 3</code> is a constant. <code>d/dx [e^(2x)]</code> is <code>2e^(2x)</code>. <code>d/dx [ln(sin x)]</code> is <code>cos x / sin x</code>, better known as <code>cot x</code>. Each of those is one line once the pattern is automatic, and each is a place where a missing inner derivative turns a correct method into a wrong answer.</p>
         <h3>Higher derivatives and the notation for them</h3>
         <p>Differentiating twice gives the second derivative, written <code>f''(x)</code> or <code>d²y/dx²</code>. It measures how the slope itself is changing, which is why it decides concavity: positive means the curve bends upward, negative means it bends downward, and a change of sign with a horizontal tangent marks a point of inflection. In physics, position differentiated once is velocity and twice is acceleration, so the second derivative is not an abstract exercise but the number an accelerometer reads.</p>
       </div>
@@ -354,13 +355,13 @@
         <h3>1. A polynomial: <code>y = 3x⁴ − 5x² + 7</code></h3>
         <p>Every term is a power of <code>x</code>, so this is the power rule four times, with the constant multiple riding along. The derivative of <code>3x⁴</code> is <code>12x³</code>, the derivative of <code>−5x²</code> is <code>−10x</code>, and the derivative of <code>7</code> is <code>0</code>. So <code>y' = 12x³ − 10x</code>. The constant vanishing is not a technicality; it is the statement that adding a constant shifts a graph up without changing its slope anywhere.</p>
         <h3>2. A product: <code>y = x² sin x</code></h3>
-        <p>Two things are multiplied, so name them first: <code>f = x²</code> and <code>g = sin x</code>. Then <code>f' = 2x</code> and <code>g' = cos x</code>. The product rule gives <code>f'g + fg' = 2x sin x + x² cos x</code>. There is no useful simplification, and that is fine — the answer is allowed to be a sum of two products. Writing <code>2x cos x</code> would be the classic mistake: the product rule is never a single term.</p>
+        <p>Two things are multiplied, so name them first: <code>f = x²</code> and <code>g = sin x</code>. Then <code>f' = 2x</code> and <code>g' = cos x</code>. The product rule gives <code>f'g + fg' = 2x sin x + x² cos x</code>. There is no useful simplification, and that is fine, the answer is allowed to be a sum of two products. Writing <code>2x cos x</code> would be the classic mistake: the product rule is never a single term.</p>
         <h3>3. A chain: <code>y = (3x + 1)^5</code></h3>
-        <p>The inside is <code>3x + 1</code>, whose derivative is <code>3</code>. The outside is a fifth power, which differentiates to five times the fourth power with the inside left alone. Multiplying gives <code>y' = 5(3x + 1)⁴ · 3 = 15(3x + 1)⁴</code>. Expanding first would mean multiplying out a fifth power and differentiating five terms, which takes longer and invites arithmetic slips — and it is impossible for something like <code>(3x + 1)^50</code>.</p>
+        <p>The inside is <code>3x + 1</code>, whose derivative is <code>3</code>. The outside is a fifth power, which differentiates to five times the fourth power with the inside left alone. Multiplying gives <code>y' = 5(3x + 1)⁴ · 3 = 15(3x + 1)⁴</code>. Expanding first would mean multiplying out a fifth power and differentiating five terms, which takes longer and invites arithmetic slips, and it is impossible for something like <code>(3x + 1)^50</code>.</p>
         <h3>4. A quotient: <code>y = (x² + 1)/(x − 2)</code></h3>
         <p>Here <code>f = x² + 1</code> with <code>f' = 2x</code>, and <code>g = x − 2</code> with <code>g' = 1</code>. The quotient rule gives <code>(2x(x − 2) − (x² + 1)·1)/(x − 2)²</code>. Expanding the numerator: <code>2x² − 4x − x² − 1</code>, which is <code>x² − 4x − 1</code>. So <code>y' = (x² − 4x − 1)/(x − 2)²</code>. Leaving the denominator factored is normal and usually better, because it makes the places where the derivative is undefined obvious.</p>
         <h3>A tangent line, end to end</h3>
-        <p>Find the tangent to <code>y = x³</code> at <code>x = 2</code>. The derivative is <code>3x²</code>, so the slope at <code>x = 2</code> is <code>12</code>. The point on the curve is <code>(2, 8)</code>. Point-slope form then gives <code>y − 8 = 12(x − 2)</code>, or <code>y = 12x − 16</code>. Three ideas — differentiate, evaluate, substitute — and almost every tangent or normal question is that sequence with different numbers.</p>
+        <p>Find the tangent to <code>y = x³</code> at <code>x = 2</code>. The derivative is <code>3x²</code>, so the slope at <code>x = 2</code> is <code>12</code>. The point on the curve is <code>(2, 8)</code>. Point-slope form then gives <code>y − 8 = 12(x − 2)</code>, or <code>y = 12x − 16</code>. Three ideas, differentiate, evaluate, substitute, and almost every tangent or normal question is that sequence with different numbers.</p>
       </div>
     </section>
 
@@ -400,7 +401,7 @@
           <h2>A twenty-minute way to actually learn the sheet</h2>
           <p>Reading the rules once is not enough. Here is a short sequence that works.</p>
         </div>
-        <p>First, close the page and write the six core rules from memory. Anything you cannot reproduce is a gap, and rewriting it from the definition fixes it faster than re-reading. Second, take one expression of each structural type — a polynomial, a product, a quotient, a bracket — and differentiate it slowly, naming the rule out loud before each step. Third, redo the same four with the sheet visible and compare. The differences between the two attempts are your actual error list, which is far more useful than a score.</p>
+        <p>First, close the page and write the six core rules from memory. Anything you cannot reproduce is a gap, and rewriting it from the definition fixes it faster than re-reading. Second, take one expression of each structural type, a polynomial, a product, a quotient, a bracket, and differentiate it slowly, naming the rule out loud before each step. Third, redo the same four with the sheet visible and compare. The differences between the two attempts are your actual error list, which is far more useful than a score.</p>
         <p>Then move to mixed problems, because real questions do not announce which rule they need. <code>x²(2x+1)³</code> is a product whose second factor needs the chain rule; <code>sin x/(x+1)²</code> is a quotient whose denominator needs the chain rule. When both are involved, write the two parts of the outer rule first and fill each part in separately. That single habit removes most of the four-term tangles that appear under time pressure.</p>
         <p>Finally, connect the algebra to a graph. Sketch the function and its derivative underneath it, and check that the derivative is zero where the original has a horizontal tangent, positive where the original rises, and negative where it falls. If the sketch disagrees with your formula, the formula is usually the thing that is wrong, and the picture tells you where to look. For a broader study plan, the <a href="../blog/how-to-study-for-science-exams.html">science exam preparation guide</a> covers how to space this kind of practice over a week.</p>
       </div>
@@ -409,7 +410,7 @@
     <section class="cta-band">
       <div class="wrap">
         <h2>Learn derivatives with a lesson, then drill them.</h2>
-        <p>Veelearn writes a lesson for the exact skill you open — the rule, a worked example at the difficulty of your practice card, and the mistakes to avoid — then builds practice around it and keeps the unit open until you have mastered it. Free, because Veelearn is a nonprofit.</p>
+        <p>Veelearn writes a lesson for the exact skill you open, the rule, a worked example at the difficulty of your practice card, and the mistakes to avoid, then builds practice around it and keeps the unit open until you have mastered it. Free, because Veelearn is a nonprofit.</p>
         <div class="hero-cta">
           <a class="btn btn-light btn-lg" href="/index.html?auth=register&amp;from=blog-calculus-derivatives-cheat-sheet-band">Start learning free</a>
           <a class="btn btn-ghost btn-lg" href="../math.html" style="background:rgba(255,255,255,.12);color:#fff;border-color:rgba(255,255,255,.55);">Browse math courses</a>
@@ -473,5 +474,6 @@
   </div>
   <script src="../mobile-responsive.js?v=2" defer></script>
   <script src="../site-motion.js?v=2" defer></script>
+  <script src="../blog-enhance.js?v=1" defer></script>
 </body>
 </html>

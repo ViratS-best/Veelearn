@@ -378,7 +378,7 @@
     ctx.fill();
   }
 
-  function drawAccessory(ctx, acc, palette, t, eyes) {
+  function drawAccessory(ctx, acc, palette, t, eyes, family) {
     if (!acc || acc === 'none') return;
     const c1 = palette[0];
     const c2 = palette[1];
@@ -404,7 +404,13 @@
     }
     if (acc === 'bow') {
       ctx.save();
-      ctx.translate(0, -36);
+      if (family === 'bird') {
+        ctx.translate(18, -27 + Math.sin(t * 2.4) * 0.8);
+        ctx.rotate(0.24);
+        ctx.scale(0.82, 0.82);
+      } else {
+        ctx.translate(0, -36);
+      }
       ctx.fillStyle = '#f472b6';
       [-1, 1].forEach((s) => {
         ctx.beginPath();
@@ -415,6 +421,14 @@
       ctx.beginPath();
       ctx.arc(0, 0, 4.4, 0, TAU);
       ctx.fill();
+      ctx.strokeStyle = 'rgba(190,24,93,0.35)';
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(-16, -2);
+      ctx.quadraticCurveTo(-10, 1, -4, 0);
+      ctx.moveTo(16, -2);
+      ctx.quadraticCurveTo(10, 1, 4, 0);
+      ctx.stroke();
       ctx.restore();
       return;
     }
@@ -615,6 +629,70 @@
       ctx.arc(0, 0, 5.4, 0, TAU);
       ctx.fill();
       ctx.restore();
+      return;
+    }
+    if (acc === 'gem') {
+      ctx.save();
+      ctx.translate(0, -43 + Math.sin(t * 2.2) * 2.2);
+      ctx.rotate(Math.sin(t * 1.5) * 0.08);
+      const g = ctx.createLinearGradient(0, -11, 0, 11);
+      g.addColorStop(0, '#f0f9ff');
+      g.addColorStop(0.45, c3);
+      g.addColorStop(1, '#38bdf8');
+      ctx.fillStyle = g;
+      ctx.strokeStyle = 'rgba(255,255,255,0.8)';
+      ctx.lineWidth = 1.3;
+      ctx.shadowColor = '#7dd3fc';
+      ctx.shadowBlur = 9;
+      ctx.beginPath();
+      ctx.moveTo(0, -11);
+      ctx.lineTo(9, -2);
+      ctx.lineTo(0, 11);
+      ctx.lineTo(-9, -2);
+      ctx.closePath();
+      ctx.fill();
+      ctx.shadowBlur = 0;
+      ctx.stroke();
+      ctx.strokeStyle = 'rgba(255,255,255,0.55)';
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(-9, -2);
+      ctx.lineTo(9, -2);
+      ctx.moveTo(0, -11);
+      ctx.lineTo(0, 11);
+      ctx.stroke();
+      const tw = 0.55 + Math.sin(t * 4.2) * 0.35;
+      ctx.fillStyle = `rgba(255,255,255,${tw})`;
+      star(ctx, 8, -10, 4, 1.6, 4, t * 0.6);
+      ctx.restore();
+      return;
+    }
+    if (acc === 'mask') {
+      ctx.save();
+      ctx.translate(0, -6 + Math.sin(t * 1.8) * 0.6);
+      ctx.fillStyle = 'rgba(15,23,42,0.68)';
+      ctx.strokeStyle = '#fbbf24';
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.moveTo(-21, -6);
+      ctx.quadraticCurveTo(0, -13, 21, -6);
+      ctx.quadraticCurveTo(23, 4, 12, 6);
+      ctx.quadraticCurveTo(4, 7, 0, 2);
+      ctx.quadraticCurveTo(-4, 7, -12, 6);
+      ctx.quadraticCurveTo(-23, 4, -21, -6);
+      ctx.closePath();
+      ctx.moveTo(-3.4, -1);
+      ctx.ellipse(-9, -1, 5.8, 4.8, -0.1, 0, TAU, true);
+      ctx.moveTo(14.8, -1);
+      ctx.ellipse(9, -1, 5.8, 4.8, 0.1, 0, TAU, true);
+      ctx.fill('evenodd');
+      ctx.stroke();
+      ctx.fillStyle = '#fde047';
+      ctx.beginPath();
+      ctx.arc(20, -9, 2.2, 0, TAU);
+      ctx.fill();
+      ctx.restore();
+      return;
     }
   }
 
@@ -703,44 +781,156 @@
         return { eyeY: -2 };
       }
       case 'bird': {
+        // Round chick: plump body, big eyes, small centered beak, flapping
+        // wings, little orange feet, head tuft, rosy cheeks and a tail puff.
+        const bounce = Math.sin(t * 3.4) * 1.4;
         ctx.save();
-        ctx.translate(0, bob);
-        // tail
-        ctx.fillStyle = c2;
-        ctx.beginPath();
-        ctx.moveTo(-16, 18);
-        ctx.lineTo(-42, 8 + Math.sin(t * 3) * 4);
-        ctx.lineTo(-40, 22 + Math.sin(t * 3) * 4);
-        ctx.closePath();
-        ctx.fill();
-        // body
-        const g = ctx.createRadialGradient(-8, -10, 4, 0, 4, 38);
+        ctx.translate(0, bob * 0.35 + bounce);
+        // tail feathers (behind the body)
+        ctx.save();
+        ctx.translate(-24, 12);
+        ctx.rotate(Math.sin(t * 3.2) * 0.16 - 0.25);
+        [-1, 0, 1].forEach((i) => {
+          ctx.save();
+          ctx.rotate(i * 0.26);
+          ctx.fillStyle = i === 0 ? c2 : c1;
+          ctx.strokeStyle = hexA(c2, 0.65);
+          ctx.lineWidth = 1.2;
+          ctx.beginPath();
+          ctx.moveTo(0, 0);
+          ctx.quadraticCurveTo(-16, -7 + i * 2, -26, -1 + i * 5);
+          ctx.quadraticCurveTo(-14, 7 + i * 2, 0, 4);
+          ctx.closePath();
+          ctx.fill();
+          ctx.stroke();
+          ctx.restore();
+        });
+        ctx.restore();
+        // little feet
+        [-10, 10].forEach((fx, i) => {
+          const tap = Math.max(0, Math.sin(t * 2.8 + i * 1.4)) * 1.6;
+          ctx.save();
+          ctx.translate(fx, 29 + tap);
+          ctx.strokeStyle = '#d97706';
+          ctx.lineWidth = 3.2;
+          ctx.lineCap = 'round';
+          ctx.beginPath();
+          ctx.moveTo(0, 0);
+          ctx.lineTo(0, 7);
+          ctx.stroke();
+          ctx.strokeStyle = '#f59e0b';
+          ctx.lineWidth = 3;
+          [-6, 0, 6].forEach((tx, ti) => {
+            ctx.beginPath();
+            ctx.moveTo(0, 7);
+            ctx.lineTo(tx, 11 + (ti === 1 ? 1.5 : 0));
+            ctx.stroke();
+          });
+          ctx.restore();
+        });
+        // flapping wings (behind the body so the round belly stays clean)
+        const flap = 0.2 + Math.sin(t * 5.2) * 0.34;
+        [-1, 1].forEach((side) => {
+          ctx.save();
+          ctx.translate(side * 23, 2);
+          ctx.rotate(side * flap);
+          ctx.scale(side, 1);
+          ctx.fillStyle = c2;
+          ctx.strokeStyle = hexA(c1, 0.75);
+          ctx.lineWidth = 1.3;
+          ctx.beginPath();
+          ctx.moveTo(-2, -5);
+          ctx.quadraticCurveTo(15, -15, 27, -7);
+          ctx.quadraticCurveTo(31, 2, 20, 13);
+          ctx.quadraticCurveTo(8, 11, -2, 5);
+          ctx.closePath();
+          ctx.fill();
+          ctx.stroke();
+          ctx.strokeStyle = hexA(c3, 0.55);
+          ctx.lineWidth = 1.2;
+          ctx.beginPath();
+          ctx.moveTo(3, 0);
+          ctx.quadraticCurveTo(12, 1, 21, 5);
+          ctx.stroke();
+          ctx.restore();
+        });
+        // plump round body
+        const g = ctx.createRadialGradient(-10, -12, 4, 0, 4, 40);
         g.addColorStop(0, c3);
-        g.addColorStop(0.4, c1);
+        g.addColorStop(0.42, c1);
         g.addColorStop(1, c2);
         ctx.fillStyle = g;
+        ctx.strokeStyle = hexA(c2, 0.45);
+        ctx.lineWidth = 1.5;
         ctx.beginPath();
-        ctx.ellipse(0, 4, 29, 30, 0, 0, TAU);
+        ctx.ellipse(0, 2, 30, 30, 0, 0, TAU);
         ctx.fill();
-        // wing
+        ctx.stroke();
+        // soft belly patch
+        const belly = ctx.createLinearGradient(0, 4, 0, 27);
+        belly.addColorStop(0, hexA(c3, 0.85));
+        belly.addColorStop(1, hexA(c3, 0.35));
+        ctx.fillStyle = belly;
+        ctx.beginPath();
+        ctx.ellipse(0, 12, 18, 15, 0, 0, TAU);
+        ctx.fill();
+        // glossy highlight
+        ctx.fillStyle = 'rgba(255,255,255,0.4)';
+        ctx.beginPath();
+        ctx.ellipse(-15, -14, 8, 4.6, -0.55, 0, TAU);
+        ctx.fill();
+        // head tuft
         ctx.save();
-        ctx.translate(10, 6);
-        ctx.rotate(Math.sin(t * 4) * 0.25);
-        ctx.fillStyle = c2;
-        ctx.beginPath();
-        ctx.ellipse(8, 0, 16, 9, -0.35, 0, TAU);
-        ctx.fill();
+        ctx.translate(0, -28);
+        ctx.rotate(Math.sin(t * 2.6) * 0.12);
+        [-1, 0, 1].forEach((i) => {
+          ctx.save();
+          ctx.rotate(i * 0.32);
+          ctx.fillStyle = i === 0 ? c1 : i < 0 ? c2 : c3;
+          ctx.strokeStyle = hexA(c2, 0.55);
+          ctx.lineWidth = 1.1;
+          ctx.beginPath();
+          ctx.moveTo(-3, 2);
+          ctx.quadraticCurveTo(-2, -12, 1, -17 - (i === 0 ? 2 : 0));
+          ctx.quadraticCurveTo(4, -9, 3, 2);
+          ctx.closePath();
+          ctx.fill();
+          ctx.stroke();
+          ctx.restore();
+        });
         ctx.restore();
-        // beak
+        // rosy cheeks
+        const blush = 0.38 + Math.sin(t * 2.2) * 0.08;
+        ctx.fillStyle = `rgba(244,114,182,${blush})`;
+        [-20, 20].forEach((cx) => {
+          ctx.beginPath();
+          ctx.ellipse(cx, 1, 6, 4, cx < 0 ? -0.15 : 0.15, 0, TAU);
+          ctx.fill();
+        });
+        // small centered orange beak below the eyes
         ctx.fillStyle = '#f59e0b';
+        ctx.strokeStyle = '#c2740a';
+        ctx.lineWidth = 1.1;
         ctx.beginPath();
-        ctx.moveTo(0, 6);
-        ctx.lineTo(14, 12);
-        ctx.lineTo(0, 17);
+        ctx.moveTo(0, -1);
+        ctx.quadraticCurveTo(6.5, 1, 7, 4.5);
+        ctx.quadraticCurveTo(0, 11.5, -7, 4.5);
+        ctx.quadraticCurveTo(-6.5, 1, 0, -1);
         ctx.closePath();
         ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = 'rgba(255,255,255,0.45)';
+        ctx.beginPath();
+        ctx.ellipse(-2.4, 2.2, 2.4, 1.4, -0.3, 0, TAU);
+        ctx.fill();
+        ctx.strokeStyle = 'rgba(146,64,14,0.35)';
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.moveTo(-4.5, 5.2);
+        ctx.quadraticCurveTo(0, 7.4, 4.5, 5.2);
+        ctx.stroke();
         ctx.restore();
-        return { eyeY: -4, eyeScale: 0.85 };
+        return { eyeY: -7, eyeScale: 1.3 };
       }
       case 'dragon': {
         ctx.save();
@@ -1130,7 +1320,7 @@
     if (!o.silhouette) {
       const eyeScale = (face.eyeScale || 1) * 1;
       drawEyes(ctx, art.eyes || 'round', style.color, t, 0, face.eyeY == null ? 0 : face.eyeY, eyeScale);
-      drawAccessory(ctx, art.accessory || 'none', palette, t, art.eyes);
+      drawAccessory(ctx, art.accessory || 'none', palette, t, art.eyes, art.family || 'slime');
       if (art.family === 'fish' || art.family === 'jelly') {
         // little bubbles
         ctx.fillStyle = 'rgba(255,255,255,0.55)';

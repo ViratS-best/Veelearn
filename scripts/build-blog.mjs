@@ -181,6 +181,32 @@ function syncBlogSchema(posts) {
   return false;
 }
 
+function enhancePostHtml(post) {
+  const file = post.file;
+  const slug = path.basename(file, '.html');
+  const category = categoryFor(post);
+  let html = post.html;
+  const before = html;
+  if (!/blog-enhance\.css/i.test(html) && html.includes('</head>')) {
+    html = html.replace('</head>', '  <link rel="stylesheet" href="../blog-enhance.css?v=1" />' + String.fromCharCode(10) + '</head>');
+  }
+  if (!/blog-enhance\.js/i.test(html) && html.includes('</body>')) {
+    html = html.replace('</body>', '  <script src="../blog-enhance.js?v=1" defer></script>' + String.fromCharCode(10) + '</body>');
+  }
+  const bodyMatch = html.match(/<body class="blog-article"[^>]*>/);
+  if (bodyMatch && !/data-subject=/.test(bodyMatch[0])) {
+    const read = bodyMatch[0].match(/data-readtime="([^"]+)"/);
+    const date = post.published || '';
+    const readTime = read ? read[1] : `${Math.max(5, Math.round(post.words / 220))} min read`;
+    const attrs = ` data-subject="${category}" data-slug="${slug}" data-cover="cover-${category}" data-art="${{ math: 'fig-patterns', physics: 'fig-force', chemistry: 'fig-molecule', education: 'fig-study' }[category] || 'fig-patterns'}"${date ? ` data-date="${date}"` : ''} data-readtime="${readTime}"`;
+    html = html.replace(bodyMatch[0], bodyMatch[0].replace(/>$/, attrs + '>'));
+  }
+  if (html !== before) {
+    fs.writeFileSync(file, html);
+    post.html = html;
+  }
+}
+
 function main() {
   const errors = [];
   const warnings = [];
@@ -201,6 +227,8 @@ function main() {
       posts.push(target);
     }
   }
+
+  for (const post of posts) enhancePostHtml(post);
 
   for (const post of posts) {
     const label = path.basename(post.file);

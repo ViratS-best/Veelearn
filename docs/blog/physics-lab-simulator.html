@@ -98,12 +98,13 @@
  ]
  }
  </script>
-  <link rel="stylesheet" href="../vee-warm.css?v=3" />
-  <link rel="stylesheet" href="../blog-warm.css?v=11" />
+  <link rel="stylesheet" href="../vee-warm.css?v=4" />
+  <link rel="stylesheet" href="../blog-warm.css?v=12" />
   <link rel="stylesheet" href="../site-motion.css?v=1" />
   <link rel="stylesheet" href="../blog-motion.css?v=3" />
+  <link rel="stylesheet" href="../blog-enhance.css?v=1" />
 </head>
-<body class="blog-article">
+<body class="blog-article" data-subject="physics" data-slug="physics-lab-simulator" data-cover="cover-physics" data-art="fig-force" data-date="2026-12-01" data-readtime="17 min read">
   <a class="vl-skip" href="#main">Skip to content</a>
  <header class="site-head">
  <div class="wrap">
@@ -172,7 +173,7 @@
  </div>
  <p>A simulator can measure the instantaneous velocity of a projectile at the top of its arc, the exact tension in a string during a collision, or the voltage across a resistor to six decimal places. A school lab cannot measure any of those, because the equipment does not exist or the event is too fast. That is why simulations are genuinely superior for learning a relationship: you can see the quantity the equation is about.</p>
  <p>The reverse is also true and less often admitted. A simulator cannot teach you that a pendulum's period depends on amplitude once the swing gets large, because the model may assume the small-angle approximation. It cannot teach you that a resistor heats up and changes value, that a lens has spherical aberration, or that your hand is not steady. Those are all real effects that a clean model omits, and a student who has only used the model will be surprised by every one of them.</p>
- <p>The practical rule: use the simulation to learn <em>what</em> the relationship is, and the bench to learn <em>how well</em> it holds. If you only have the simulation, then deliberately look for where it breaks — push the parameters until the clean equation stops describing the result. Finding that edge is the closest a screen gets to experimental error, and it is more instructive than a smooth curve.</p>
+ <p>The practical rule: use the simulation to learn <em>what</em> the relationship is, and the bench to learn <em>how well</em> it holds. If you only have the simulation, then deliberately look for where it breaks, push the parameters until the clean equation stops describing the result. Finding that edge is the closest a screen gets to experimental error, and it is more instructive than a smooth curve.</p>
  </div>
  </section>
 
@@ -188,24 +189,24 @@
  <section class="section">
  <div class="wrap">
  <div class="section-head">
- <h2>Experiment 1 — projectile motion: change the angle, find the 45-degree maximum</h2>
+ <h2>Experiment 1: projectile motion: change the angle, find the 45-degree maximum</h2>
  <p>One launch speed, eleven angles, one obvious peak.</p>
  </div>
- <p>Fix the launch speed and sweep the angle from 15° to 75° in 5° steps. Measure the horizontal range each time. The range follows R = v² sin(2θ)/g, which peaks when sin(2θ) = 1, that is at 2θ = 90°, so θ = 45°. You should see the maximum there, and — this is the part worth noticing — pairs of angles that add to 90° give the same range. 30° and 60° land in the same place. 15° and 75° do too.</p>
+ <p>Fix the launch speed and sweep the angle from 15° to 75° in 5° steps. Measure the horizontal range each time. The range follows R = v² sin(2θ)/g, which peaks when sin(2θ) = 1, that is at 2θ = 90°, so θ = 45°. You should see the maximum there, and, this is the part worth noticing, pairs of angles that add to 90° give the same range. 30° and 60° land in the same place. 15° and 75° do too.</p>
  <p>That symmetry is not a curiosity. It falls straight out of sin(2θ) = sin(180° − 2θ), and it is the fastest way to check that your data is behaving. If your 30° and 60° ranges differ, you changed something else as well.</p>
- <p><strong>What to change:</strong> angle, in 5° steps, with speed fixed. <strong>What to record:</strong> range, maximum height, and time of flight. <strong>The result that means it landed:</strong> the peak is at 45°, complementary pairs match within your reading precision, and maximum height keeps rising past 45° even as range falls — because height depends on sin²θ, which peaks at 90°, not 45°. That divergence between the two quantities is the point of the experiment.</p>
+ <p><strong>What to change:</strong> angle, in 5° steps, with speed fixed. <strong>What to record:</strong> range, maximum height, and time of flight. <strong>The result that means it landed:</strong> the peak is at 45°, complementary pairs match within your reading precision, and maximum height keeps rising past 45° even as range falls, because height depends on sin²θ, which peaks at 90°, not 45°. That divergence between the two quantities is the point of the experiment.</p>
  </div>
  </section>
 
  <section class="section">
  <div class="wrap">
  <div class="section-head">
- <h2>Experiment 2 — Newton's second law: hold mass, sweep force, read the slope</h2>
+ <h2>Experiment 2: Newton's second law: hold mass, sweep force, read the slope</h2>
  <p>The slope of the graph is a physical quantity, and it is not the acceleration.</p>
  </div>
- <p>Fix the mass at 1&nbsp;kg and apply forces of 1, 2, 3, 4 and 5&nbsp;N, recording the acceleration each time. Plot acceleration on the vertical axis against force on the horizontal. You get a straight line through the origin with gradient 1/m — so for 1&nbsp;kg, gradient 1&nbsp;m/s² per newton.</p>
+ <p>Fix the mass at 1&nbsp;kg and apply forces of 1, 2, 3, 4 and 5&nbsp;N, recording the acceleration each time. Plot acceleration on the vertical axis against force on the horizontal. You get a straight line through the origin with gradient 1/m, so for 1&nbsp;kg, gradient 1&nbsp;m/s² per newton.</p>
  <p>Now change the mass to 2&nbsp;kg and repeat. The gradient halves. That is a = F/m, and the experiment has shown you both halves of it: proportional to force, inversely proportional to mass. Plotting a against F for several masses gives a family of lines through the origin, and the way the gradient falls as mass rises is the inverse relationship made visible.</p>
- <p>A second version is worth doing because it is the one exams ask about: plot force against acceleration instead. Now the gradient is the mass, in kilograms, and the intercept should be zero. If your intercept is not zero, something else is applying a force — usually friction, which is the next experiment.</p>
+ <p>A second version is worth doing because it is the one exams ask about: plot force against acceleration instead. Now the gradient is the mass, in kilograms, and the intercept should be zero. If your intercept is not zero, something else is applying a force, usually friction, which is the next experiment.</p>
  <p><strong>What to change:</strong> force, with mass fixed; then mass, with force fixed. <strong>What to record:</strong> acceleration, and the gradient of each line. <strong>The result that means it landed:</strong> you can state the gradient's units and its meaning before you plot, and your measured gradient recovers the mass or its reciprocal to within a few percent.</p>
  </div>
  </section>
@@ -213,7 +214,7 @@
  <section class="section">
  <div class="wrap">
  <div class="section-head">
- <h2>Experiment 3 — friction: find the coefficient without a force sensor</h2>
+ <h2>Experiment 3: friction: find the coefficient without a force sensor</h2>
  <p>Tilt the ramp until it slides. The angle is the answer.</p>
  </div>
  <p>Put a block on an adjustable incline and raise the angle slowly. At the moment it starts to slide, the component of weight down the slope, mg&nbsp;sin&nbsp;θ, has just overcome the maximum static friction, μ<sub>s</sub>mg&nbsp;cos&nbsp;θ. The mass cancels, and you are left with tan&nbsp;θ = μ<sub>s</sub>. Raise a ramp to 30° and the coefficient is tan&nbsp;30° ≈ 0.58. No force sensor, no spring balance, one protractor.</p>
@@ -226,12 +227,12 @@
  <section class="section">
  <div class="wrap">
  <div class="section-head">
- <h2>Experiment 4 — simple harmonic motion: period versus length, and the square-root you should see</h2>
+ <h2>Experiment 4: simple harmonic motion: period versus length, and the square-root you should see</h2>
  <p>The pendulum is the cleanest experiment in school physics, and the one most often recorded wrongly.</p>
  </div>
  <p>Time twenty swings of a pendulum at five lengths, from 0.2&nbsp;m to 1.0&nbsp;m, and divide to get the period. Time twenty rather than one because your reaction time is roughly 0.2&nbsp;s and twenty swings divides that error by twenty. That single decision is worth more than any equation here.</p>
  <p>Plot period against length and you get a curve. Plot period squared against length and you get a straight line through the origin with gradient 4π²/g. Set the gradient equal to that and solve for g. If you get 9.8&nbsp;m/s², you have done the experiment correctly, and more importantly you have confirmed that T = 2π√(L/g) is not an arbitrary formula but a relationship your data chose.</p>
- <p>Two things to check while you are there. Change the mass and the period should not move at all — the mass cancels. Change the amplitude to a large angle and the period should start to increase slightly, which the simple formula does not predict; that is the small-angle approximation failing, and noticing it is better than being told about it.</p>
+ <p>Two things to check while you are there. Change the mass and the period should not move at all, the mass cancels. Change the amplitude to a large angle and the period should start to increase slightly, which the simple formula does not predict; that is the small-angle approximation failing, and noticing it is better than being told about it.</p>
  <p><strong>What to change:</strong> length, then mass, then amplitude. <strong>What to record:</strong> twenty-swing time, period, period squared. <strong>The result that means it landed:</strong> your T² against L graph is straight, your derived g is within about five percent of 9.81, mass has no effect, and a 45° amplitude visibly departs from the prediction.</p>
  </div>
  </section>
@@ -239,7 +240,7 @@
  <section class="section">
  <div class="wrap">
  <div class="section-head">
- <h2>Experiment 5 — conservation of energy on a ramp, including where it goes missing</h2>
+ <h2>Experiment 5: conservation of energy on a ramp, including where it goes missing</h2>
  <p>The interesting result is the shortfall, not the match.</p>
  </div>
  <p>Release a cart from a measured height on a frictionless ramp and measure its speed at the bottom. Gravitational potential energy mgh should equal kinetic energy ½mv², so v = √(2gh). The mass cancels again, which is worth pausing on: a heavy cart and a light cart arrive at the same speed. Let a 1&nbsp;kg cart fall 0.5&nbsp;m and the predicted speed is √(2 × 9.81 × 0.5) ≈ 3.13&nbsp;m/s.</p>
@@ -252,7 +253,7 @@
  <section class="section">
  <div class="wrap">
  <div class="section-head">
- <h2>Experiment 6 — circuits: Ohm's law, then two resistors in series and parallel</h2>
+ <h2>Experiment 6: circuits: Ohm's law, then two resistors in series and parallel</h2>
  <p>One resistor is a formula. Two resistors is a way of thinking.</p>
  </div>
  <p>Start with a single resistor. Sweep the voltage from 1&nbsp;V to 6&nbsp;V and record the current. Plot current against voltage: a straight line through the origin with gradient 1/R. For a 10&nbsp;Ω resistor, 6&nbsp;V gives 0.6&nbsp;A. That is Ohm's law, and the gradient is conductance, measured in siemens.</p>
@@ -294,11 +295,11 @@
  <section class="section">
  <div class="wrap">
  <div class="section-head">
- <h2>Experiment 7 — waves: change frequency, watch wavelength and speed disagree</h2>
+ <h2>Experiment 7: waves: change frequency, watch wavelength and speed disagree</h2>
  <p>This is the experiment that corrects the most common misconception in the topic.</p>
  </div>
- <p>Set a wave on a string or in a ripple tank and change the frequency while watching the wavelength. As frequency doubles, the wavelength halves. The product, f × λ, stays constant — and that constant is the wave speed. Now change the medium, or the tension in the string, and the speed changes; the frequency stays whatever the source is doing, so the wavelength adjusts again.</p>
- <p>The misconception is that changing the frequency changes the speed. It does not. The source sets the frequency; the medium sets the speed; the wavelength is whatever makes v = fλ true. Students who believe frequency controls speed cannot explain why light changes direction when it enters glass — and that is the next experiment.</p>
+ <p>Set a wave on a string or in a ripple tank and change the frequency while watching the wavelength. As frequency doubles, the wavelength halves. The product, f × λ, stays constant, and that constant is the wave speed. Now change the medium, or the tension in the string, and the speed changes; the frequency stays whatever the source is doing, so the wavelength adjusts again.</p>
+ <p>The misconception is that changing the frequency changes the speed. It does not. The source sets the frequency; the medium sets the speed; the wavelength is whatever makes v = fλ true. Students who believe frequency controls speed cannot explain why light changes direction when it enters glass, and that is the next experiment.</p>
  <p><strong>What to change:</strong> frequency, with the medium fixed; then the medium, with frequency fixed. <strong>What to record:</strong> wavelength and the product fλ. <strong>The result that means it landed:</strong> fλ is constant in one medium, changes when the medium changes, and you can state which quantity the source controls and which the medium controls.</p>
  </div>
  </section>
@@ -306,7 +307,7 @@
  <section class="section">
  <div class="wrap">
  <div class="section-head">
- <h2>Experiment 8 — optics: refraction and the critical angle</h2>
+ <h2>Experiment 8: optics: refraction and the critical angle</h2>
  <p>Two numbers explain a fibre optic cable and a mirage.</p>
  </div>
  <p>Send a ray from air into water and measure the angle of incidence and the angle of refraction. Snell's law says n₁ sin&nbsp;θ₁ = n₂ sin&nbsp;θ₂, so with n = 1.00 for air and n ≈ 1.33 for water, a 30° incident ray refracts to about 22°. Increase the angle and the refracted ray bends further from the normal, but always less than the incident ray, because it is entering the denser medium.</p>
@@ -324,7 +325,7 @@
  </div>
  <p><strong>Report the readout precision as your uncertainty.</strong> If the simulator gives speed to two decimal places, your uncertainty is ±0.005&nbsp;m/s, not zero. That is a real limit and it belongs in the report, even though the model itself is exact.</p>
  <p><strong>State your trial count.</strong> For a deterministic model you will get identical values every run, and the honest sentence is: "three trials, identical to the displayed precision, because the model contains no random error." That is a correct observation about the tool, and it is far better than inventing a spread.</p>
- <p><strong>List what you could not control.</strong> Air resistance, apparatus flex, temperature, your own reaction time — none of these exist in the model, and a report that says so is more credible than one that pretends the simulation was a bench. It also tells the reader exactly which conclusions are safe.</p>
+ <p><strong>List what you could not control.</strong> Air resistance, apparatus flex, temperature, your own reaction time, none of these exist in the model, and a report that says so is more credible than one that pretends the simulation was a bench. It also tells the reader exactly which conclusions are safe.</p>
  <p><strong>Compare to a literature value and explain the gap.</strong> A simulated g of 9.81 matching 9.81 proves the model works and nothing else. A simulated g of 9.75 from a coarse length measurement is more interesting, because the gap is your method.</p>
  <p class="callout"><strong>The sentence to avoid:</strong> "the results were accurate, proving the theory correct." A simulation agreeing with the equation it was built from is not evidence. Say what you learned about the relationship instead.</p>
  </div>
@@ -338,7 +339,7 @@
  </div>
  <p><strong>1. Changing two variables at once.</strong> Sweeping angle and speed together gives a curve you cannot attribute to either. If a result surprises you, the first question is always which variable actually moved.</p>
  <p><strong>2. Trusting a single run.</strong> One data point is an anecdote. Even in a deterministic model, repeating at a slightly different value tells you whether the relationship is smooth or whether you landed on a special case.</p>
- <p><strong>3. Watching the animation instead of reading the numbers.</strong> The picture is the least precise part of the output. Record the readout, plot it, and let the graph tell you what happened — the animation is there to build intuition, not to be the data.</p>
+ <p><strong>3. Watching the animation instead of reading the numbers.</strong> The picture is the least precise part of the output. Record the readout, plot it, and let the graph tell you what happened, the animation is there to build intuition, not to be the data.</p>
  <p><strong>4. Ignoring the model's assumptions.</strong> No air resistance, ideal pulleys, massless strings, small angles, perfect components. Each assumption has a range where it holds and a range where it fails, and knowing which is which is the difference between using a model and being fooled by one.</p>
  <p><strong>5. Reporting the simulation's answer as an experimental result.</strong> A perfect match to a formula is a check on the software, not a discovery. The valuable report says what relationship you confirmed, where it broke, and what a real bench would add.</p>
  <p>Run the eight experiments above with those five in mind and you will have something a worksheet cannot give you: eight relationships you have seen respond to your own hand, and a clear sense of where each one stops being true. That is what a lab is for. The screen is just a very fast lab with no cleanup.</p>
@@ -402,7 +403,7 @@
  <section class="cta-band">
  <div class="wrap">
  <h2>Eight experiments. One browser. No apparatus list.</h2>
- <p>Every lesson, practice card and simulation on Veelearn is 100% free, including the tutor — because Veelearn is a nonprofit. Start with the topic you are being taught this week.</p>
+ <p>Every lesson, practice card and simulation on Veelearn is 100% free, including the tutor, because Veelearn is a nonprofit. Start with the topic you are being taught this week.</p>
  <div class="hero-cta">
  <a class="btn btn-light btn-lg" href="/index.html?auth=register&amp;from=blog-physics-lab-simulator-band">Start learning free</a>
  <a class="btn btn-ghost btn-lg" href="../school-admin-signup.html" style="background:rgba(255,255,255,.12);color:#fff;border-color:rgba(255,255,255,.55);">Set up my school</a>
@@ -469,5 +470,6 @@
  </div>
   <script src="../mobile-responsive.js?v=2" defer></script>
   <script src="../site-motion.js?v=2" defer></script>
+  <script src="../blog-enhance.js?v=1" defer></script>
 </body>
 </html>

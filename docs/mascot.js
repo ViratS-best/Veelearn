@@ -1,7 +1,7 @@
 /**
  * Vee: the study buddy as a rig.
  *
- * Vee is a character, not a chat box. She has a face, a name and a voice, and
+ * Vee is a character, not a chat box. She has a face and a name, and
  * every move has a cause:
  *   1. her eyes follow the pointer and the thing she is explaining
  *   2. she walks to the nearest free spot beside what she points at
@@ -109,8 +109,6 @@
     root: null,
     parts: {},
     pointer: { x: 0, y: 0, t: 0 },
-    voice: null,
-    stopVoice: null,
     pupils: { l: { x: 0, y: 0 }, r: { x: 0, y: 0 } },
     target: { x: 0, y: 0 }, // dock position (px, relative to stage)
     targetFlip: 1,
@@ -673,19 +671,6 @@
     if (!bubble) return Promise.resolve();
     hideBubble();
 
-    // Voice is attached by the page (a TTS clip of the same line). It is a bonus:
-    // a failed or muted voice never blocks the bubble. The promise lets the last
-    // bubble chunk wait for the audio to finish instead of vanishing mid-sentence.
-    let voiceWait = null;
-    if (typeof state.voice === 'function' && !options.silent) {
-      try {
-        const spoken = state.voice(clean);
-        if (spoken && typeof spoken.then === 'function') voiceWait = Promise.resolve(spoken).catch(() => {});
-      } catch (_) {
-        voiceWait = null;
-      }
-    }
-
     let index = 0;
     return new Promise((resolve) => {
       state.resolveBubble = resolve;
@@ -749,13 +734,7 @@
             index += 1;
             state.bubbleTimer = setTimeout(next, 180);
           };
-          if (voiceWait && index === chunks.length - 1) {
-            // Hold the line on screen while Vee is still reading it, but never
-            // let a slow voice request trap the bubble for good.
-            Promise.race([voiceWait, new Promise((r) => setTimeout(r, 26000))]).then(finishChunk);
-          } else {
-            finishChunk();
-          }
+          finishChunk();
         }, hold + typeMs);
       };
       next();
@@ -769,13 +748,6 @@
     if (state.bubbleEl) {
       state.bubbleEl.classList.remove('is-in');
       state.bubbleEl.hidden = true;
-    }
-    if (typeof state.stopVoice === 'function') {
-      try {
-        state.stopVoice();
-      } catch (_) {
-        /* voice is optional */
-      }
     }
     const done = state.resolveBubble;
     state.resolveBubble = null;
@@ -1137,11 +1109,6 @@
     hideBubble,
     hidePointer,
     writing,
-    // The page provides speech: setVoice(speakText, stopSpeaking).
-    setVoice: (speakFn, stopFn) => {
-      state.voice = typeof speakFn === 'function' ? speakFn : null;
-      state.stopVoice = typeof stopFn === 'function' ? stopFn : null;
-    },
     invalidate,
     poseOnce,
     pupilOffset,

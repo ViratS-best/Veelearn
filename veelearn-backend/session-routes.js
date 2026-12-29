@@ -12,7 +12,6 @@ const createQBank = require('./qbank');
 const createSessionAI = require('./session-ai');
 const createCreatorImpact = require('./creator-impact');
 const createPhase5 = require('./phase5');
-const tts = require('./tts');
 const { createVisualJobs } = require('./visual-jobs');
 
 function createSessionRoutes({
@@ -270,34 +269,6 @@ function createSessionRoutes({
                 return apiResponse(res, 200, 'Retrying visual', { ok: true, visual: visualJobs.publicJob(job) });
             } catch (e) {
                 return fail(res, e, 'Could not retry that visual');
-            }
-        },
-
-        /**
-         * POST /api/session/:sessionId/tts { text }
-         *
-         * Vee's voice. Hack Club AI's Replicate proxy runs qwen/qwen3-tts
-         * and returns a short-lived WAV URL. Only the learner who owns the session
-         * may ask for speech, and the text is capped so one request stays small.
-         */
-        async tts(req, res) {
-            try {
-                const sessionId = sessionIdFrom(req);
-                const rows = await query('SELECT id FROM sessions WHERE id = ? AND user_id = ? LIMIT 1', [
-                    sessionId,
-                    req.user.id
-                ]);
-                if (!rows.length) return apiResponse(res, 404, 'Session not found');
-                const raw = String(req.body?.text == null ? '' : req.body.text).replace(/\s+/g, ' ').trim();
-                if (!raw) return apiResponse(res, 400, 'Text is required');
-                const out = await tts.speak(raw.slice(0, tts.MAX_CHARS));
-                return apiResponse(res, 200, 'OK', { url: out.url, cached: !!out.cached });
-            } catch (e) {
-                if (e && e.status && e.status >= 400 && e.status < 500) {
-                    return apiResponse(res, e.status, e.message || 'Could not read that aloud');
-                }
-                console.warn('[session] tts failed:', e && e.message);
-                return apiResponse(res, 503, 'Voice is not available right now');
             }
         },
 

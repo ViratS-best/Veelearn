@@ -1,0 +1,53 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 480" role="img" aria-labelledby="t d">
+  <title id="t">A plant cell with its main parts labelled</title>
+  <desc id="d">A rounded green plant cell contains a large vacuole, a nucleus, green chloroplasts and orange mitochondria. Lines label the nucleus, chloroplast and vacuole.</desc>
+  <rect width="800" height="480" rx="36" fill="#EEF4E3"/>
+  <circle cx="710" cy="90" r="64" fill="#DDEAC8"/>
+  <circle cx="84" cy="396" r="52" fill="#E2EDD3"/>
+
+  <rect x="92" y="76" width="440" height="330" rx="84" fill="#DDE9C4" stroke="#4D7C0F" stroke-width="7"/>
+  <rect x="112" y="96" width="400" height="290" rx="68" fill="#F7FAEF" stroke="#A8C77D" stroke-width="3"/>
+
+  <!-- vacuole -->
+  <path d="M304 130c76-18 150 12 178 82 22 58-6 116-66 138-74 26-158-6-180-76-18-58 4-122 68-144z" fill="#D6EEF2" stroke="#79B4C2" stroke-width="4"/>
+  <path d="M332 164c42-8 84 8 104 42" fill="none" stroke="#FFFDF9" stroke-width="8" stroke-linecap="round" opacity=".8"/>
+
+  <!-- nucleus -->
+  <circle cx="214" cy="232" r="62" fill="#B6D48A" stroke="#4D7C0F" stroke-width="4"/>
+  <circle cx="214" cy="232" r="36" fill="#7FA34B" opacity=".7"/>
+  <circle cx="204" cy="222" r="11" fill="#3E5E18"/>
+
+  <!-- chloroplasts -->
+  <g fill="#5E9A3A" stroke="#2F5C1C" stroke-width="3">
+    <ellipse cx="360" cy="122" rx="34" ry="17" transform="rotate(-14 360 122)"/>
+    <ellipse cx="300" cy="366" rx="34" ry="17" transform="rotate(12 300 366)"/>
+    <ellipse cx="450" cy="340" rx="32" ry="16" transform="rotate(-24 450 340)"/>
+  </g>
+  <g stroke="#D9EDC0" stroke-width="3" stroke-linecap="round">
+    <path d="M334 128l14-6M342 118l12 10M344 126l12-6M346 122l10 8"/>
+    <path d="M274 370l14-6M282 360l12 10M284 368l12-6M286 364l10 8"/>
+    <path d="M424 350l13-10M430 338l14 12M432 348l14-10M436 342l12 10"/>
+  </g>
+
+  <!-- mitochondria -->
+  <g fill="#F59E0B" stroke="#B45309" stroke-width="3">
+    <path d="M294 208c14-18 42-18 54 0s-4 34-24 36-44-18-30-36z"/>
+    <path d="M446 206c14-18 42-18 54 0s-4 34-24 36-44-18-30-36z"/>
+  </g>
+  <g fill="none" stroke="#FEF3C7" stroke-width="3" stroke-linecap="round">
+    <path d="M306 218c10 8 22 4 30 12M322 208c8 8 16 6 22 12"/>
+    <path d="M458 216c10 8 22 4 30 12M474 206c8 8 16 6 22 12"/>
+  </g>
+
+  <!-- labels -->
+  <g font-family="Segoe UI, system-ui, sans-serif" font-size="16" font-weight="700" fill="#2A1B12">
+    <path d="M214 294V404H340" fill="none" stroke="#6E8F3C" stroke-width="2.5" stroke-linecap="round"/>
+    <text x="350" y="410" fill="#3F5E1B">nucleus</text>
+    <path d="M462 330l60 34h70" fill="none" stroke="#6E8F3C" stroke-width="2.5" stroke-linecap="round"/>
+    <text x="600" y="334">chloroplast</text>
+    <path d="M486 170l54-30h56" fill="none" stroke="#6E8F3C" stroke-width="2.5" stroke-linecap="round"/>
+    <text x="602" y="146">vacuole</text>
+    <path d="M470 230l66 28h44" fill="none" stroke="#6E8F3C" stroke-width="2.5" stroke-linecap="round"/>
+    <text x="588" y="268">mitochondrion</text>
+  </g>
+</svg>

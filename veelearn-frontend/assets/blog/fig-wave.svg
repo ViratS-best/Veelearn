@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 480" role="img" aria-labelledby="t d">
+  <title id="t">A sine wave with amplitude and wavelength marked</title>
+  <desc id="d">A teal wave runs across a centre line. A vertical bracket marks the amplitude from the centre to a crest, and a horizontal bracket marks one wavelength from one crest to the next.</desc>
+  <rect width="800" height="480" rx="36" fill="#ECF4F2"/>
+  <circle cx="706" cy="82" r="64" fill="#D6EAE4"/>
+  <circle cx="86" cy="398" r="54" fill="#DDEfe9"/>
+  <line x1="80" y1="250" x2="730" y2="250" stroke="#A9C7BF" stroke-width="3" stroke-dasharray="6 8"/>
+  <g fill="none" stroke="#0F766E" stroke-width="7" stroke-linecap="round">
+    <path d="M90 250C127 120 163 120 200 250S273 380 310 250S383 120 420 250S493 380 530 250S603 120 640 250S713 380 750 250"/>
+  </g>
+  <g fill="#F59E0B" stroke="#FFFDF9" stroke-width="4">
+    <circle cx="145" cy="162" r="11"/><circle cx="365" cy="162" r="11"/><circle cx="585" cy="162" r="11"/>
+  </g>
+  <g fill="none" stroke="#C2410C" stroke-width="3" stroke-linecap="round">
+    <path d="M458 250V162M448 162h20M448 250h20"/>
+    <path d="M145 424h220M145 414v20M365 414v20"/>
+  </g>
+  <g font-family="Segoe UI, system-ui, sans-serif" font-size="15" font-weight="700" fill="#9A3412">
+    <text x="474" y="212">amplitude</text>
+    <text x="255" y="456" text-anchor="middle">one wavelength (λ)</text>
+  </g>
+  <rect x="54" y="44" width="246" height="64" rx="20" fill="#FFFDF9" stroke="#CFE3DD" stroke-width="2.5"/>
+  <text x="78" y="84" font-family="Georgia, 'Times New Roman', serif" font-style="italic" font-size="26" fill="#2A1B12">y = A sin(kx) + d</text>
+</svg>
