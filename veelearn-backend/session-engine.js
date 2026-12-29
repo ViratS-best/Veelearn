@@ -798,6 +798,54 @@ function createSessionEngine({ query, qbank, log, chatStream, impact, visualJobs
     }
 
     /**
+     * A non-review card that does not test the item's objective is never graded.
+     * Find a fitting card without waiting on a model call; a course unit with no
+     * cached card starts its refill in the background and the client polls state.
+     */
+    async function replacementCardFor(item, userId, { gradeBand, fitCtx, seen, raw } = {}) {
+        const fits = (candidate) => !!candidate && objectiveFit.questionFitsObjective(candidate, fitCtx);
+        const skip = seen instanceof Set ? seen : new Set(seen || []);
+        const ids = parseJson(item.question_ids, []).map(Number).filter(Boolean);
+        for (const id of ids) {
+            if (!id || skip.has(id)) continue;
+            const candidate = await qbank.getRaw(id);
+            if (fits(candidate)) return candidate;
+        }
+        if (isCourseSkill(item)) {
+            let learnerLevel = 0;
+            try {
+                learnerLevel = await learnerLevelFor(userId, item.skill_id);
+            } catch (_) {
+                learnerLevel = 0;
+            }
+            let packIds = [];
+            try {
+                if (typeof packs.cachedQuestions === 'function') {
+                    packIds = await packs.cachedQuestions(item.skill_id, learnerLevel, gradeBand);
+                }
+            } catch (_) {
+                packIds = [];
+            }
+            for (const id of packIds || []) {
+                const n = Number(id);
+                if (!n || skip.has(n)) continue;
+                const candidate = await qbank.getRaw(n);
+                if (fits(candidate)) return candidate;
+            }
+            refillCourseQuestions(item, userId, learnerLevel, { gradeBand });
+            return null;
+        }
+        const tier = Math.min(4, Number((raw && raw.tier) || 1) + 1);
+        let candidate = await qbank.pick({ skillId: item.skill_id, tier, userId });
+        if (candidate && (skip.has(Number(candidate.id)) || !fits(candidate))) candidate = null;
+        if (!candidate) {
+            candidate = await qbank.pickUnserved({ skillId: item.skill_id, exclude: [...skip] });
+            if (candidate && !fits(candidate)) candidate = null;
+        }
+        return candidate;
+    }
+
+    /**
      * Remember the card the learner is on. Every later turn (ask, board, teach)
      * describes *this* card; `question_ids` is the list the unit has served, so
      * grading accepts every card that was put on screen.
@@ -1996,7 +2044,7 @@ function createSessionEngine({ query, qbank, log, chatStream, impact, visualJobs
         // Everything grading reads is independent, so fetch it in one parallel batch
         // instead of a chain of round trips. The learner is waiting for the verdict.
         const questionKey = Number(questionId) || 0;
-        const [, items, raw, priorRows, hintRows, attemptRows] = await Promise.all([
+        const [, items, raw, priorRows, hintRows, attemptRows, courseRows] = await Promise.all([
             touch(session, { reread: false }),
             focusItems(sessionId),
             qbank.getRaw(questionId),
@@ -2011,8 +2059,14 @@ function createSessionEngine({ query, qbank, log, chatStream, impact, visualJobs
             query(
                 'SELECT DISTINCT question_id FROM practice_attempts WHERE user_id = ? AND session_id = ?',
                 [userId, sessionId]
-            )
+            ),
+            session.course_id != null
+                ? query('SELECT id, title, grade_level, description FROM courses WHERE id = ? LIMIT 1', [
+                      Number(session.course_id)
+                  ]).catch(() => [])
+                : Promise.resolve([])
         ]);
+        const courseRow = courseRows && courseRows[0] ? courseRows[0] : null;
         const item = items.find((i) => Number(i.id) === Number(itemId));
         if (!item) return { error: 400, message: 'That focus item is not part of this session' };
         if (item.status !== 'pending' && item.status !== 'active') {
@@ -2032,6 +2086,75 @@ function createSessionEngine({ query, qbank, log, chatStream, impact, visualJobs
         }
         if (!servedIds.includes(Number(raw.id))) {
             return { error: 409, message: 'That question is not the one being asked' };
+        }
+
+        // A review is a short checkpoint: up to six distinct questions, one pass
+        // each, 4 of 6 to pass. A course unit closes on mastery, not on a count of
+        // easy corrects: four corrects at the unit's own difficulty *and* level 3
+        // of 4. Three tier-1 answers used to finish a unit at 2/4 dots.
+        const courseItem = isCourseSkill(item);
+        const isReview = !!Number(item.is_review);
+        const gateApplies = courseItem && !Number(item.is_review);
+        const need = isReview
+            ? reviewNeedFor(item)
+            : courseItem
+              ? Math.max(4, mastery.correctsNeeded(Number(item.target_dots || 3)))
+              : mastery.correctsNeeded(Number(item.target_dots || 2));
+        const passMark = isReview ? reviewPassMarkFor(item) : null;
+        const gradeBand = gradeBandForItem(item, courseRow);
+        const fitCtx = fitContextFor(item, gradeBand);
+        const fits = (candidate) => !!candidate && objectiveFit.questionFitsObjective(candidate, fitCtx);
+
+        // Never grade a card that tests a different objective (an old seeded card
+        // or a session opened before this deploy). Reviews intentionally mix the
+        // unit's skills, so only non-review items are checked here.
+        if (!isReview && !fits(raw)) {
+            const seen = new Set((attemptRows || []).map((r) => Number(r.question_id)).filter(Boolean));
+            seen.add(Number(raw.id));
+            const replacement = await replacementCardFor(item, userId, { gradeBand, fitCtx, seen, raw });
+            let nextIds = servedIds;
+            if (replacement) {
+                nextIds = [...new Set([...servedIds, Number(replacement.id)])];
+                await query(
+                    `UPDATE session_focus_items
+                     SET status = 'active', question_ids = ?, current_question_id = ?,
+                         started_at = COALESCE(started_at, NOW())
+                     WHERE id = ?`,
+                    [JSON.stringify(nextIds), Number(replacement.id), item.id]
+                );
+                item.question_ids = JSON.stringify(nextIds);
+                item.current_question_id = Number(replacement.id);
+            } else {
+                await query(
+                    `UPDATE session_focus_items
+                     SET status = 'active', current_question_id = NULL, started_at = COALESCE(started_at, NOW())
+                     WHERE id = ?`,
+                    [item.id]
+                );
+                item.current_question_id = null;
+            }
+            item.status = 'active';
+            return {
+                ok: true,
+                replaced: true,
+                stale: true,
+                verdict: null,
+                correct: null,
+                next: 'more',
+                generating: !replacement,
+                question: replacement ? qbank.toCard(replacement) : null,
+                item: {
+                    id: Number(item.id),
+                    skillId: Number(item.skill_id),
+                    name: item.skill_name,
+                    correctCount: Number(item.correct_count || 0),
+                    attempts: Number(item.attempts || 0),
+                    needed: need,
+                    passMark,
+                    done: false
+                },
+                message: 'That card did not match this lesson, so it was replaced without changing your progress.'
+            };
         }
 
         const priorAttempts = Number(priorRows[0]?.c || 0);
@@ -2102,19 +2225,6 @@ function createSessionEngine({ query, qbank, log, chatStream, impact, visualJobs
             arenaOutcome = fallbackArenaOutcome(correct, arenaCtx.questionLevel);
         }
         // ---- item progression
-        // A review is a short checkpoint: up to six distinct questions, one pass
-        // each, 4 of 6 to pass. A course unit closes on mastery, not on a count of
-        // easy corrects: four corrects at the unit's own difficulty *and* level 3
-        // of 4. Three tier-1 answers used to finish a unit at 2/4 dots.
-        const courseItem = isCourseSkill(item);
-        const isReview = !!Number(item.is_review);
-        const gateApplies = courseItem && !Number(item.is_review);
-        const need = isReview
-            ? reviewNeedFor(item)
-            : courseItem
-              ? Math.max(4, mastery.correctsNeeded(Number(item.target_dots || 3)))
-              : mastery.correctsNeeded(Number(item.target_dots || 2));
-        const passMark = isReview ? reviewPassMarkFor(item) : null;
         const correctCount = Number(item.correct_count || 0) + (correct ? 1 : 0);
         const attempts = Number(item.attempts || 0) + 1;
 
@@ -2124,9 +2234,6 @@ function createSessionEngine({ query, qbank, log, chatStream, impact, visualJobs
         let nextQuestion = null;
         let reviewResult = null;
         let generating = false;
-        const gradeBand = gradeBandForItem(item, arenaCtx.course || null);
-        const fitCtx = fitContextFor(item, gradeBand);
-        const fits = (candidate) => !!candidate && objectiveFit.questionFitsObjective(candidate, fitCtx);
 
         if (isReview) {
             // One pass per question: a wrong answer shows the solution and walks
@@ -2307,59 +2414,59 @@ function createSessionEngine({ query, qbank, log, chatStream, impact, visualJobs
             ? [...new Set([...servedIds, Number(nextQuestion.id)])]
             : servedIds;
 
-        // The item row, the clock, the rewards, the event log and the totals are
-        // independent writes: run them together so the verdict does not wait on
-        // them one by one.
+        // The item row, clock and event log are independent writes; the awards
+        // run together too, and the totals SELECT must wait for both awards so
+        // the response never reports pre-award XP or gems.
         const reward = { xpAwarded: 0, gemsAwarded: 0 };
         const itemReward = { xpAwarded: 0, gemsAwarded: 0 };
-        const [, totals] = await Promise.all([
-            Promise.all([
-                query(
-                    `UPDATE session_focus_items
-                     SET correct_count = ?, attempts = ?, status = ?, question_ids = ?, current_question_id = ?,
-                         started_at = COALESCE(started_at, NOW()),
-                         completed_at = ${itemDone ? 'NOW()' : 'completed_at'}
-                     WHERE id = ?`,
-                    [
-                        correctCount,
-                        attempts,
-                        itemDone ? 'done' : 'active',
-                        JSON.stringify(questionIds),
-                        nextQuestion ? Number(nextQuestion.id) : next === 'retry' ? Number(raw.id) : null,
-                        item.id
-                    ]
-                ),
-                query(
-                    itemDone
-                        ? 'UPDATE sessions SET item_index = item_index + 1, last_active_at = NOW() WHERE id = ?'
-                        : 'UPDATE sessions SET last_active_at = NOW() WHERE id = ?',
-                    [sessionId]
-                ),
-                correct
-                    ? award(userId, `session:${sessionId}:q:${raw.id}`, mastery.REWARDS.correct).then((r) => {
-                          reward.xpAwarded = r.xpAwarded;
-                          reward.gemsAwarded = r.gemsAwarded;
-                      })
-                    : Promise.resolve(),
+        const writes = Promise.all([
+            query(
+                `UPDATE session_focus_items
+                 SET correct_count = ?, attempts = ?, status = ?, question_ids = ?, current_question_id = ?,
+                     started_at = COALESCE(started_at, NOW()),
+                     completed_at = ${itemDone ? 'NOW()' : 'completed_at'}
+                 WHERE id = ?`,
+                [
+                    correctCount,
+                    attempts,
+                    itemDone ? 'done' : 'active',
+                    JSON.stringify(questionIds),
+                    nextQuestion ? Number(nextQuestion.id) : next === 'retry' ? Number(raw.id) : null,
+                    item.id
+                ]
+            ),
+            query(
                 itemDone
-                    ? award(userId, `session:${sessionId}:item:${item.id}`, mastery.REWARDS.item).then((r) => {
-                          itemReward.xpAwarded = r.xpAwarded;
-                          itemReward.gemsAwarded = r.gemsAwarded;
-                      })
-                    : Promise.resolve(),
-                nextSeq(sessionId).then((seq) =>
-                    logEvent(sessionId, seq, 'answer', raw.skill_id, raw.id, {
-                        correct,
-                        tier: Number(raw.tier),
-                        hints: hintsUsed,
-                        assistance,
-                        verdict: correct ? 'correct' : 'incorrect',
-                        next
-                    })
-                )
-            ]),
-            rewardTotals(userId)
+                    ? 'UPDATE sessions SET item_index = item_index + 1, last_active_at = NOW() WHERE id = ?'
+                    : 'UPDATE sessions SET last_active_at = NOW() WHERE id = ?',
+                [sessionId]
+            ),
+            nextSeq(sessionId).then((seq) =>
+                logEvent(sessionId, seq, 'answer', raw.skill_id, raw.id, {
+                    correct,
+                    tier: Number(raw.tier),
+                    hints: hintsUsed,
+                    assistance,
+                    verdict: correct ? 'correct' : 'incorrect',
+                    next
+                })
+            )
         ]);
+        const awards = Promise.all([
+            correct
+                ? award(userId, `session:${sessionId}:q:${raw.id}`, mastery.REWARDS.correct).then((r) => {
+                      reward.xpAwarded = r.xpAwarded;
+                      reward.gemsAwarded = r.gemsAwarded;
+                  })
+                : Promise.resolve(),
+            itemDone
+                ? award(userId, `session:${sessionId}:item:${item.id}`, mastery.REWARDS.item).then((r) => {
+                      itemReward.xpAwarded = r.xpAwarded;
+                      itemReward.gemsAwarded = r.gemsAwarded;
+                  })
+                : Promise.resolve()
+        ]);
+        const [, totals] = await Promise.all([writes, awards.then(() => rewardTotals(userId))]);
 
         const selectedOption = parseJson(raw.options, []).find(
             (o) => String(o.k).toUpperCase() === given

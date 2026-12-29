@@ -1144,12 +1144,16 @@
         applyState(sessionState);
         return;
       }
-      if (tries < 14) {
-        setTimeout(() => loadCard(tries + 1), 1200);
+      if (tries < 45) {
+        setTimeout(() => loadCard(tries + 1), tries < 14 ? 1200 : 2500);
         return;
       }
-      showError('That unit has no questions yet. Try another session.');
+      showError('Vee is still writing this question. Reload in a moment to pick it up.');
     } catch (err) {
+      if (tries < 3) {
+        setTimeout(() => loadCard(tries + 1), 1500);
+        return;
+      }
       showError(err.message);
     }
   }
@@ -1370,6 +1374,23 @@
         hints: state.hints
       });
       state.hints = 0;
+      if (result && result.replaced) {
+        state.solved = false;
+        state.busy = false;
+        if (window.Mascot) {
+          Mascot.say(
+            result.message || 'That card did not match this lesson, so I replaced it without changing your progress.',
+            3600
+          );
+        }
+        if (result.question) {
+          showQuestion(result.question, state.item);
+        } else {
+          showWriting();
+          loadCard();
+        }
+        return;
+      }
       state.solved = true;
       renderFeedback(result, key);
     } catch (err) {

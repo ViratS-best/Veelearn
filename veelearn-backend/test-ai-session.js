@@ -1227,7 +1227,7 @@ ok('a finished item advances even if the model asks to stay', createSessionAI.de
     // It also used to close on three tier-1 corrects — a unit showed a tick at 2 of
     // 4 dots and moved the learner on. The gate is now four corrects AND level 3 of
     // 4 mastery, and a unit below the gate keeps asking.
-    function unitHarness({ level, p, chatStream, itemOverrides = {}, packQuestionIds = null, arena } = {}) {
+    function unitHarness({ level, p, chatStream, itemOverrides = {}, packQuestionIds = null, arena, extraCards = [] } = {}) {
         const db = {
             session: {
                 id: 700,
@@ -1275,7 +1275,9 @@ ok('a finished item advances even if the model asks to stay', createSessionAI.de
             ],
             attempts: [],
             events: [],
-            sql: []
+            sql: [],
+            userXp: 6,
+            userGems: 1
         };
         Object.assign(db.items[0], itemOverrides);
         const query = async (sql, params = []) => {
@@ -1324,6 +1326,40 @@ ok('a finished item advances even if the model asks to stay', createSessionAI.de
                 }
                 return { affectedRows: 1 };
             }
+            if (s.startsWith('update session_focus_items set status = ?, question_ids = ?, current_question_id = ?')) {
+
+                const item = db.items.find((i) => Number(i.id) === Number(par[3]));
+
+                if (item) {
+
+                    item.status = par[0];
+
+                    item.question_ids = par[1];
+
+                    item.current_question_id = par[2];
+
+                }
+
+                return { affectedRows: 1 };
+
+            }
+
+            if (s.startsWith('update session_focus_items set status = ?, current_question_id = null')) {
+
+                const item = db.items.find((i) => Number(i.id) === Number(par[1]));
+
+                if (item) {
+
+                    item.status = par[0];
+
+                    item.current_question_id = null;
+
+                }
+
+                return { affectedRows: 1 };
+
+            }
+
             if (s.startsWith('update session_focus_items')) {
                 const item = db.items.find((i) => Number(i.id) === Number(par[par.length - 1]));
                 if (item) {
@@ -1336,7 +1372,11 @@ ok('a finished item advances even if the model asks to stay', createSessionAI.de
                 return { affectedRows: 1 };
             }
             if (s.startsWith('insert ignore into user_xp_events')) return { affectedRows: 1 };
-            if (s.startsWith('update users')) return { affectedRows: 1 };
+            if (s.startsWith('update users')) {
+                db.userXp = Number(db.userXp || 0) + Number(par[0] || 0);
+                db.userGems = Number(db.userGems || 0) + Number(par[1] || 0);
+                return { affectedRows: 1 };
+            }
             if (s.includes('coalesce(max(seq)')) return [{ s: db.events.length + 1 }];
             if (s.startsWith('insert into session_events')) {
                 db.events.push(par);
@@ -1359,7 +1399,7 @@ ok('a finished item advances even if the model asks to stay', createSessionAI.de
                       ]
                     : [];
             }
-            if (s.startsWith('select xp, gems from users')) return [{ xp: 6, gems: 1 }];
+            if (s.startsWith('select xp, gems from users')) return [{ xp: db.userXp, gems: db.userGems }];
             return [];
         };
         const cardFor = (id) => ({
@@ -1375,8 +1415,12 @@ ok('a finished item advances even if the model asks to stay', createSessionAI.de
             visual: null
         });
         const rows = new Map(
+
             [901, 902, 903, 904, 905, 906, ...(packQuestionIds || [])].map((id) => [id, cardFor(id)])
+
         );
+
+        for (const row of extraCards || []) rows.set(Number(row.id), row);
         const qbank = {
             getRaw: async (id) => rows.get(Number(id)) || null,
             toCard: (row) => ({ id: row.id, skillId: row.skill_id, tier: row.tier, stem: row.stem }),
@@ -1653,6 +1697,80 @@ ok('a finished item advances even if the model asks to stay', createSessionAI.de
             'a different card that is neither listed nor on screen still gets 409',
             rejected && rejected.error === 409 && /not the one being asked/.test(rejected.message),
             JSON.stringify(rejected)
+        );
+    }
+
+    {
+        // Old cards written before the objective filter could still sit on an
+        // active item. Answering one must not grade or award it; the engine
+        // swaps in a fitting replacement and leaves progress untouched.
+        const countingCard = {
+            id: 910,
+            skill_id: 7,
+            tier: 1,
+            qtype: 'mcq',
+            stem: 'How many apples are there? Count them.',
+            options: JSON.stringify([{ k: 'A', t: '5' }, { k: 'B', t: '6' }]),
+            answer: 'A',
+            hints: JSON.stringify([]),
+            solution_steps: JSON.stringify([]),
+            visual: null
+        };
+        const { db, engine } = unitHarness({
+            level: 1,
+            p: 0.3,
+            itemOverrides: {
+                skill_id: 7,
+                skill_name: 'Counting to 10',
+                grade_band: 1,
+                question_ids: JSON.stringify([901, 910]),
+                current_question_id: 901,
+                status: 'active'
+            },
+            extraCards: [countingCard]
+        });
+        const res = await engine.answer(3, 700, { itemId: 55, questionId: 901, answer: 'A', ms: 1200, hints: 0 });
+        ok(
+            'a misaligned card is rejected before grading and a fitting replacement is served',
+            res && res.ok === true && res.replaced === true && res.stale === true && res.question && Number(res.question.id) === 910 && res.generating === false && res.verdict === null,
+            JSON.stringify(res && { ok: res.ok, replaced: res.replaced, q: res.question && res.question.id, generating: res.generating, error: res.error })
+        );
+        ok(
+            'rejecting a misaligned card writes no attempt, mastery, event or award',
+            db.attempts.length === 0 &&
+                db.events.length === 0 &&
+                !db.sql.some((q) => q.startsWith('insert into practice_attempts') || q.startsWith('insert ignore into user_xp_events') || q.startsWith('insert into skill_mastery') || q.startsWith('update users')),
+            JSON.stringify({ attempts: db.attempts.length, events: db.events.length })
+        );
+        ok(
+            'the replacement card becomes the item current question',
+            Number(db.items[0].current_question_id) === 910 && JSON.parse(db.items[0].question_ids).map(Number).includes(910),
+            JSON.stringify({ current: db.items[0].current_question_id, ids: db.items[0].question_ids })
+        );
+        const graded = await engine.answer(3, 700, { itemId: 55, questionId: 910, answer: 'A', ms: 1200, hints: 0 });
+        ok(
+            'the replacement card then grades normally',
+            graded && graded.ok === true && graded.correct === true && db.attempts.length === 1,
+            JSON.stringify(graded && { ok: graded.ok, correct: graded.correct, replaced: graded.replaced, error: graded.error })
+        );
+    }
+
+    {
+        // The response totals must be read after both award updates finish.
+        const { db, engine } = unitHarness({ level: 3, p: 0.8 });
+        const res = await engine.answer(3, 700, { itemId: 55, questionId: 901, answer: 'A', ms: 4000 });
+        const rewardXp = Number(res.reward && res.reward.xp) || 0;
+        ok(
+            'answer totals include the XP awarded by this answer',
+            res.ok === true && rewardXp > 0 && res.totals && Number(res.totals.xp) === 6 + rewardXp,
+            JSON.stringify({ reward: res.reward, totals: res.totals })
+        );
+        const updateAt = db.sql.reduce((last, q, i) => (q.startsWith('update users') ? i : last), -1);
+        const totalsAt = db.sql.reduce((last, q, i) => (q.startsWith('select xp, gems from users') ? i : last), -1);
+        ok(
+            'reward totals are read after the award updates',
+            updateAt >= 0 && totalsAt > updateAt,
+            JSON.stringify({ updateAt, totalsAt })
         );
     }
 

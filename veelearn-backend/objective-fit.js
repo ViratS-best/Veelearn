@@ -120,6 +120,21 @@ function questionFitsObjective(question, ctx = {}) {
         return true;
     }
 
+    if (objective === 'combinatorics') {
+        if (hasExplicitAddEquation(stem) || hasExplicitSubEquation(stem)) return false;
+        const combSignal =
+            /\b(ways?|arrangements?|permutations?|combinations?|probability|chance|dice|die|rolled|cards?|committees?|selections?|ordered|unordered|casework|inclusion|pigeonhole|choose|chosen|subsets?|paths?|handshakes?|tournaments?|license|plates?|codes?|schedules?|teams?|digits?|triangles?|rectangles?|outfits?)\b/i.test(
+                lower
+            );
+        const addSubWords =
+            /\b(add|adding|addition|plus|subtract|subtracting|subtraction|minus|take away|take from|put together|altogether|in all|left over)\b/i.test(
+                lower
+            );
+        if (addSubWords && !combSignal) return false;
+        if (/\b(sum|total)\b/i.test(lower) && !combSignal) return false;
+        return true;
+    }
+
     if (objective === 'addition') {
         if (hasExplicitSubEquation(stem)) return false;
         if (hasSubWords(stem)) return false;

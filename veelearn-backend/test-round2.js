@@ -135,6 +135,35 @@ function eq(name, actual, expected, detail) {
         combinatoricsLock
     );
     ok(
+        'combinatorics counting rejects an addition equation',
+        objectiveFit.questionFitsObjective({ stem: 'What is 3 + 4 = ?' }, { skillName: 'AMC 10 counting', gradeBand: 10 }) === false
+    );
+    ok(
+        'combinatorics counting rejects a subtraction equation',
+        objectiveFit.questionFitsObjective({ stem: '7 - 2 = ?' }, { skillName: 'Casework and counting', gradeBand: 8 }) === false
+    );
+    ok(
+        'combinatorics counting rejects add-only wording',
+        objectiveFit.questionFitsObjective(
+            { stem: 'Sam has 3 apples. He gets 2 more. How many in all?' },
+            { skillName: 'AMC 8 counting and logic', gradeBand: 8 }
+        ) === false
+    );
+    ok(
+        'combinatorics counting allows sum in a probability stem',
+        objectiveFit.questionFitsObjective(
+            { stem: 'Two fair dice are rolled. What is the probability that the sum is 7?' },
+            { skillName: 'AMC 10 counting', gradeBand: 10 }
+        ) === true
+    );
+    ok(
+        'combinatorics counting allows total in a ways stem',
+        objectiveFit.questionFitsObjective(
+            { stem: 'What is the total number of ways to arrange 5 books on a shelf?' },
+            { skillName: 'Casework and counting', gradeBand: 8 }
+        ) === true
+    );
+    ok(
         'a counting skill rejects an addition equation',
         objectiveFit.questionFitsObjective({ stem: '3 + 4 = ?' }, { skillName: 'Counting to 10', gradeBand: 1 }) === false
     );
