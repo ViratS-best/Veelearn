@@ -723,9 +723,9 @@ const VALID_HTML =
             'session page loads VeeVisual, VeeFX and the Arena controller with bumped script versions',
             /vee-visual\.js\?v=1/.test(htmlSrc) &&
                 /vee-lesson\.js\?v=5/.test(htmlSrc) &&
-                /session\/vee-fx\.js\?v=1/.test(htmlSrc) &&
+                /session\/vee-fx\.js\?v=2/.test(htmlSrc) &&
                 /session\/arena\.js\?v=2/.test(htmlSrc) &&
-                /session-app\.js\?v=34/.test(htmlSrc)
+                /session-app\.js\?v=35/.test(htmlSrc)
         );
         ok('VeeVisual renders a sandboxed srcdoc iframe with strict CSP', /setAttribute\('sandbox', 'allow-scripts'\)/.test(visualSrc) && /default-src 'none'/.test(visualSrc) && !/allow-same-origin/.test(visualSrc));
         ok('VeeVisual has loading, retry and fallback states', /vee-visual-retry/.test(visualSrc) && /vee-visual-fallback/.test(visualSrc) && /vee-visual-height/.test(visualSrc));

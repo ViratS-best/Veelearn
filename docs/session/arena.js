@@ -48,7 +48,10 @@
     me: null,
     catalogById: new Map(),
     squad: [],
+    squadFrames: [],
+    squadRaf: 0,
     lastArena: null,
+    sessionId: null,
     gateDismissed: null,
     odds: null,
     stats: {
@@ -172,12 +175,53 @@
     if (data.squad && Array.isArray(data.squad.pets)) paintSquad(data.squad.pets);
   }
 
+  function drawSquadFrames(now, scheduleNext = true) {
+    const frames = state.squadFrames || [];
+    if (!frames.length) {
+      state.squadRaf = 0;
+      return;
+    }
+    const reduced = !!(window.VeeFX && window.VeeFX.reducedMotion && window.VeeFX.reducedMotion());
+    const t = reduced ? 0.6 : (Number(now) || 0) / 1000;
+    frames.forEach(({ canvas, creature, variant }) => {
+      try {
+        const ctx = canvas.getContext('2d');
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        if (window.VeeFX) {
+          window.VeeFX.drawPet(ctx, creature, {
+            x: 30,
+            y: 32,
+            size: 50,
+            t,
+            variant,
+            glow: false,
+            noShadow: true
+          });
+        }
+      } catch (_) {
+        /* ignore */
+      }
+    });
+    if (!scheduleNext) {
+      if (reduced) state.squadRaf = 0;
+      return;
+    }
+    if (!reduced && typeof window.requestAnimationFrame === 'function') {
+      state.squadRaf = window.requestAnimationFrame(drawSquadFrames);
+    } else {
+      state.squadRaf = 0;
+    }
+  }
+
   function paintSquad(pets, opts) {
     const host = el('sx-squad');
     if (!host) return;
     const list = (pets || []).slice(0, 5);
     state.squad = list;
+    state.squadFrames = [];
     if (!list.length) {
+      if (state.squadRaf && typeof window.cancelAnimationFrame === 'function') window.cancelAnimationFrame(state.squadRaf);
+      state.squadRaf = 0;
       host.innerHTML = '<span class="sx-squad-empty">No pets yet — answer to roll</span>';
       return;
     }
@@ -192,14 +236,22 @@
       canvas.setAttribute('aria-hidden', 'true');
       wrap.appendChild(canvas);
       host.appendChild(wrap);
-      try {
-        const ctx = canvas.getContext('2d');
-        const creature = creatureFor(pet);
-        if (window.VeeFX) window.VeeFX.drawPet(ctx, creature, { x: 30, y: 32, size: 50, t: 0.6, variant: pet.variant || 'normal', glow: false, noShadow: true });
-      } catch (_) {
-        /* ignore */
-      }
+      state.squadFrames.push({
+        canvas,
+        creature: creatureFor(pet),
+        variant: pet.variant || 'normal'
+      });
     });
+    const now = typeof performance !== 'undefined' ? performance.now() : Date.now();
+    // The squad HUD animates like the collection and the roll reveal. A repaint
+    // replaces the frames for the existing loop instead of starting another one.
+    if (!state.squadRaf && typeof window.requestAnimationFrame === 'function') {
+      state.squadRaf = window.requestAnimationFrame(drawSquadFrames);
+    } else if (state.squadRaf) {
+      drawSquadFrames(now, false);
+    } else {
+      drawSquadFrames(now);
+    }
     if (opts && opts.celebrate) {
       host.classList.remove('is-celebrating');
       void host.offsetWidth;
@@ -250,24 +302,66 @@
   }
 
   // ------------------------------------------------------------------- gate
-  function renderGate(nextMove, opts) {
+  function gateStorageKey() {
+    return `veeGateDismissed:${state.sessionId || 'session'}`;
+  }
+
+  function loadGateDismissal() {
+    try {
+      return sessionStorage.getItem(gateStorageKey()) === '1';
+    } catch (_) {
+      return state.gateDismissed === 'all';
+    }
+  }
+
+  function dismissGate() {
+    state.gateDismissed = 'all';
+    try {
+      sessionStorage.setItem(gateStorageKey(), '1');
+    } catch (_) {
+      /* storage may be unavailable */
+    }
+    const box = el('sx-gate');
+    if (box) box.hidden = true;
+    const feedbackGate = el('sx-feedback-gate');
+    if (feedbackGate) feedbackGate.remove();
+  }
+
+  function isGateDismissed() {
+    return state.gateDismissed === 'all';
+  }
+
+  function ackMove() {
+    try {
+      fetch(`${API_BASE_URL}/api/arena/ack-move`, {
+        method: 'POST',
+        credentials: 'include',
+        headers: { 'Content-Type': 'application/json' },
+        body: '{}',
+        keepalive: true
+      }).catch(() => {});
+    } catch (_) {
+      /* keep moving even if the ack request cannot start */
+    }
+    state.gateDismissed = 'all';
+    try {
+      sessionStorage.setItem(gateStorageKey(), '1');
+    } catch (_) {
+      /* storage may be unavailable */
+    }
+    const box = el('sx-gate');
+    if (box) box.hidden = true;
+  }
+
+  function renderGate(nextMove) {
     const box = el('sx-gate');
     if (!box) return;
     const active = nextMove && nextMove.outgrown;
-    if (!active) {
+    if (!active || isGateDismissed()) {
       box.hidden = true;
-      state.gateDismissed = null;
       return;
     }
     const from = nextMove.fromLevel != null ? Number(nextMove.fromLevel) : null;
-    if (state.gateDismissed != null && from != null && state.gateDismissed === from) {
-      box.hidden = true;
-      return;
-    }
-    if (state.gateDismissed === 'all' && !(opts && opts.force)) {
-      box.hidden = true;
-      return;
-    }
     const text = el('sx-gate-text');
     if (text) text.textContent = nextMove.message || "You've outgrown this level — move up to keep earning ranked coins and pets.";
     const move = el('sx-gate-move');
@@ -284,15 +378,13 @@
     const keep = el('sx-gate-keep');
     if (keep) {
       keep.addEventListener('click', () => {
-        const box = el('sx-gate');
-        const from = box && box.dataset.fromLevel ? Number(box.dataset.fromLevel) : null;
-        state.gateDismissed = from != null ? from : 'all';
-        if (box) box.hidden = true;
+        dismissGate();
       });
     }
     const move = el('sx-gate-move');
     if (move) {
       move.addEventListener('click', () => {
+        ackMove();
         closeDrawer();
       });
     }
@@ -342,7 +434,6 @@
       rememberCatalog(me.catalog);
       if (me.odds) state.odds = me.odds;
       paintHud(me);
-      if (me.nextMove && me.nextMove.outgrown) renderGate(me.nextMove);
       return me;
     } catch (_) {
       return null;
@@ -351,6 +442,11 @@
 
   function applyState(sessionState) {
     const arena = sessionState && sessionState.arena;
+    const sid = sessionState && sessionState.session ? sessionState.session.id : null;
+    if (sid != null && Number(sid) !== Number(state.sessionId)) {
+      state.sessionId = Number(sid);
+      state.gateDismissed = loadGateDismissal() ? 'all' : null;
+    }
     if (arena) {
       state.lastArena = arena;
       if (arena.odds) state.odds = arena.odds;
@@ -365,8 +461,8 @@
         odds: arena.odds,
         squad: arena.squad
       });
-      if (arena.outgrown || arena.activeGate) renderGate(arena.activeGate || arena.nextMove);
-      else renderGate(null);
+      // The gate is shown only while the current item is below the ranked floor.
+      renderGate(arena.activeGate || null);
       if (!state.me) refreshMe();
     } else {
       refreshMe();
@@ -397,16 +493,17 @@
       detectedLevel: arena.rankedFloor,
       odds: arena.odds
     });
-    if (arena.outgrown || (arena.nextMove && arena.nextMove.outgrown)) {
-      renderGate(arena.nextMove, { force: true });
-    } else if (!arena.outgrown) {
-      // A correct answer at/above the floor clears the gate.
-      const box = el('sx-gate');
-      if (box && !box.hidden && arena.ranked) {
-        box.hidden = true;
-        state.gateDismissed = null;
-      }
-    }
+    const activeGate =
+      arena.activeGate ||
+      (arena.outgrown &&
+      arena.nextMove &&
+      arena.nextMove.outgrown &&
+      arena.questionLevel != null &&
+      Number(arena.questionLevel) < Number(arena.rankedFloor)
+        ? arena.nextMove
+        : null);
+    if (activeGate && !isGateDismissed()) renderGate(activeGate);
+    else renderGate(null);
     if (arena.coinsEarned > 0 && window.VeeFX) {
       window.VeeFX.sfx.coin();
     }
@@ -616,6 +713,9 @@
     paintProgress,
     celebrateSquad,
     renderGate,
+    dismissGate,
+    isGateDismissed,
+    ackMove,
     noteAnswer,
     updateFromAnswer,
     recordRoll,

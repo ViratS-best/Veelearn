@@ -17,6 +17,8 @@
  */
 
 const LETTERS = 'ABCDEFGH';
+const objectiveFit = require('./objective-fit');
+const readingLevel = require('./reading-level');
 
 const META =
     /^(what you will learn|practice|practice set|summary|review|unit review|exercises?|answer key|answers|start here|how to work|you will move|final|stretch|mixed|self[- ]?check|check yourself|test|quiz)/i;
@@ -348,11 +350,26 @@ function buildUnit(course, topic, questions) {
 }
 
 /** Assign the course's questions to its skills by keyword fit, then balance. */
-function assignQuestions(topics, questions) {
+function assignQuestions(topics, questions, course = null) {
     const skillTokens = topics.map((t) => ({
         title: tokenSet(t.title),
         body: tokenSet(String(t.text || '').slice(0, 2400))
     }));
+    const gradeBand = readingLevel.resolveGradeBand({
+        courseGradeLevel: course ? course.grade_level : null,
+        courseTitle: course ? course.title : '',
+        courseDescription: course ? course.description : ''
+    });
+    const skillCtxs = topics.map((t) => ({
+        skillName: t.title,
+        frameMd: String(t.text || '').slice(0, 2400),
+        gradeBand
+    }));
+    const fits = (qi, si) =>
+        objectiveFit.questionFitsObjective(
+            { stem: `${questions[qi].stem || ''} ${questions[qi].why || ''}` },
+            skillCtxs[si]
+        );
     const questionTokens = questions.map((q) => tokenSet(`${q.stem} ${q.why}`));
     const buckets = topics.map(() => []);
     const taken = new Set();
@@ -367,6 +384,7 @@ function assignQuestions(topics, questions) {
         let bestScore = 0;
         for (let si = 0; si < topics.length; si += 1) {
             if (buckets[si].length >= 5) continue;
+            if (!fits(qi, si)) continue;
             const s = score(qi, si);
             if (s > bestScore) {
                 bestScore = s;
@@ -379,13 +397,16 @@ function assignQuestions(topics, questions) {
         }
     });
 
-    // Every skill should have at least three questions when the course has them.
+    // Every skill should have at least three questions when the course has them,
+    // but only questions that test that skill's own objective are pulled in: a
+    // counting skill never gets an addition card just to reach three.
     for (let si = 0; si < topics.length; si += 1) {
         while (buckets[si].length < 3) {
             let pick = -1;
             let pickScore = -1;
             for (let qi = 0; qi < questions.length; qi += 1) {
                 if (taken.has(qi)) continue;
+                if (!fits(qi, si)) continue;
                 const s = score(qi, si);
                 if (s > pickScore) {
                     pickScore = s;
@@ -398,26 +419,19 @@ function assignQuestions(topics, questions) {
         }
     }
 
-    // Leftovers top up the thinnest skills, never beyond five per skill.
+    // Leftovers top up the thinnest skills, never beyond five per skill, and
+    // never into a skill whose objective they do not match.
     const leftovers = questions.map((_q, i) => i).filter((i) => !taken.has(i));
     for (const qi of leftovers) {
         let best = -1;
         let bestCount = Infinity;
         for (let si = 0; si < topics.length; si += 1) {
             if (buckets[si].length >= 5) continue;
+            if (!fits(qi, si)) continue;
             const s = score(qi, si);
             if (s > 0 && buckets[si].length < bestCount) {
                 bestCount = buckets[si].length;
                 best = si;
-            }
-        }
-        if (best < 0) {
-            bestCount = Infinity;
-            for (let si = 0; si < topics.length; si += 1) {
-                if (buckets[si].length < 5 && buckets[si].length < bestCount) {
-                    bestCount = buckets[si].length;
-                    best = si;
-                }
             }
         }
         if (best >= 0) buckets[best].push(qi);
@@ -430,7 +444,7 @@ function outlineForCourse(course) {
     const topics = topicsOf(course);
     if (!topics.length) return null;
     const questions = courseQuestions(course);
-    const assigned = assignQuestions(topics, questions);
+    const assigned = assignQuestions(topics, questions, course);
     const units = topics.map((topic, i) => {
         topic.index = i + 1;
         return buildUnit(course, topic, assigned[i] || []);
@@ -488,7 +502,7 @@ function assembleFromSiblings(stub, allCourses) {
         used.add(best.id);
         const topics = topicsOf(best).slice(0, 12);
         if (!topics.length) return;
-        const assigned = assignQuestions(topics, courseQuestions(best));
+        const assigned = assignQuestions(topics, courseQuestions(best), best);
         const skills = topics.map((topic, ti) => {
             topic.index = ti + 1;
             return buildUnit(best, topic, assigned[ti] || []).skills[0];

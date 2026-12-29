@@ -1227,7 +1227,7 @@ ok('a finished item advances even if the model asks to stay', createSessionAI.de
     // It also used to close on three tier-1 corrects — a unit showed a tick at 2 of
     // 4 dots and moved the learner on. The gate is now four corrects AND level 3 of
     // 4 mastery, and a unit below the gate keeps asking.
-    function unitHarness({ level, p, chatStream, itemOverrides = {}, packQuestionIds = null, arena } = {}) {
+    function unitHarness({ level, p, chatStream, itemOverrides = {}, packQuestionIds = null, arena, extraCards = [] } = {}) {
         const db = {
             session: {
                 id: 700,
@@ -1274,17 +1274,26 @@ ok('a finished item advances even if the model asks to stay', createSessionAI.de
                 }
             ],
             attempts: [],
-            events: []
+            events: [],
+            sql: [],
+            userXp: 6,
+            userGems: 1
         };
         Object.assign(db.items[0], itemOverrides);
         const query = async (sql, params = []) => {
             const s = String(sql).toLowerCase().replace(/\s+/g, ' ').trim();
             const par = params;
+            db.sql.push(s);
             if (s.startsWith('select id, user_id, course_id, mode')) return [db.session];
             if (s.includes('from session_focus_items f') && s.includes('join skills s')) return db.items.slice();
             if (s.startsWith('select distinct question_id from practice_attempts')) {
+                const bySession = s.includes('session_id = ?');
                 const ids = db.attempts
-                    .filter((a) => Number(a.user_id) === Number(par[0]) && Number(a.session_id) === Number(par[1]))
+                    .filter(
+                        (a) =>
+                            Number(a.user_id) === Number(par[0]) &&
+                            (!bySession || Number(a.session_id) === Number(par[1]))
+                    )
                     .map((a) => Number(a.question_id));
                 return [...new Set(ids)].map((question_id) => ({ question_id }));
             }
@@ -1317,6 +1326,40 @@ ok('a finished item advances even if the model asks to stay', createSessionAI.de
                 }
                 return { affectedRows: 1 };
             }
+            if (s.startsWith('update session_focus_items set status = ?, question_ids = ?, current_question_id = ?')) {
+
+                const item = db.items.find((i) => Number(i.id) === Number(par[3]));
+
+                if (item) {
+
+                    item.status = par[0];
+
+                    item.question_ids = par[1];
+
+                    item.current_question_id = par[2];
+
+                }
+
+                return { affectedRows: 1 };
+
+            }
+
+            if (s.startsWith('update session_focus_items set status = ?, current_question_id = null')) {
+
+                const item = db.items.find((i) => Number(i.id) === Number(par[1]));
+
+                if (item) {
+
+                    item.status = par[0];
+
+                    item.current_question_id = null;
+
+                }
+
+                return { affectedRows: 1 };
+
+            }
+
             if (s.startsWith('update session_focus_items')) {
                 const item = db.items.find((i) => Number(i.id) === Number(par[par.length - 1]));
                 if (item) {
@@ -1329,7 +1372,11 @@ ok('a finished item advances even if the model asks to stay', createSessionAI.de
                 return { affectedRows: 1 };
             }
             if (s.startsWith('insert ignore into user_xp_events')) return { affectedRows: 1 };
-            if (s.startsWith('update users')) return { affectedRows: 1 };
+            if (s.startsWith('update users')) {
+                db.userXp = Number(db.userXp || 0) + Number(par[0] || 0);
+                db.userGems = Number(db.userGems || 0) + Number(par[1] || 0);
+                return { affectedRows: 1 };
+            }
             if (s.includes('coalesce(max(seq)')) return [{ s: db.events.length + 1 }];
             if (s.startsWith('insert into session_events')) {
                 db.events.push(par);
@@ -1352,7 +1399,7 @@ ok('a finished item advances even if the model asks to stay', createSessionAI.de
                       ]
                     : [];
             }
-            if (s.startsWith('select xp, gems from users')) return [{ xp: 6, gems: 1 }];
+            if (s.startsWith('select xp, gems from users')) return [{ xp: db.userXp, gems: db.userGems }];
             return [];
         };
         const cardFor = (id) => ({
@@ -1368,8 +1415,12 @@ ok('a finished item advances even if the model asks to stay', createSessionAI.de
             visual: null
         });
         const rows = new Map(
+
             [901, 902, 903, 904, 905, 906, ...(packQuestionIds || [])].map((id) => [id, cardFor(id)])
+
         );
+
+        for (const row of extraCards || []) rows.set(Number(row.id), row);
         const qbank = {
             getRaw: async (id) => rows.get(Number(id)) || null,
             toCard: (row) => ({ id: row.id, skillId: row.skill_id, tier: row.tier, stem: row.stem }),
@@ -1548,7 +1599,7 @@ ok('a finished item advances even if the model asks to stay', createSessionAI.de
 
     {
         // Level 2: four corrects are in, but the unit is not solid. It must not close.
-        const { db, engine } = unitHarness({ level: 2, p: 0.3 });
+        const { db, engine } = unitHarness({ level: 2, p: 0.3, packQuestionIds: [905, 906] });
         let last = null;
         for (const id of [901, 902, 903, 904]) {
             last = await engine.answer(3, 700, { itemId: 55, questionId: id, answer: 'A', ms: 3000, hints: 0 });
@@ -1649,6 +1700,80 @@ ok('a finished item advances even if the model asks to stay', createSessionAI.de
         );
     }
 
+    {
+        // Old cards written before the objective filter could still sit on an
+        // active item. Answering one must not grade or award it; the engine
+        // swaps in a fitting replacement and leaves progress untouched.
+        const countingCard = {
+            id: 910,
+            skill_id: 7,
+            tier: 1,
+            qtype: 'mcq',
+            stem: 'How many apples are there? Count them.',
+            options: JSON.stringify([{ k: 'A', t: '5' }, { k: 'B', t: '6' }]),
+            answer: 'A',
+            hints: JSON.stringify([]),
+            solution_steps: JSON.stringify([]),
+            visual: null
+        };
+        const { db, engine } = unitHarness({
+            level: 1,
+            p: 0.3,
+            itemOverrides: {
+                skill_id: 7,
+                skill_name: 'Counting to 10',
+                grade_band: 1,
+                question_ids: JSON.stringify([901, 910]),
+                current_question_id: 901,
+                status: 'active'
+            },
+            extraCards: [countingCard]
+        });
+        const res = await engine.answer(3, 700, { itemId: 55, questionId: 901, answer: 'A', ms: 1200, hints: 0 });
+        ok(
+            'a misaligned card is rejected before grading and a fitting replacement is served',
+            res && res.ok === true && res.replaced === true && res.stale === true && res.question && Number(res.question.id) === 910 && res.generating === false && res.verdict === null,
+            JSON.stringify(res && { ok: res.ok, replaced: res.replaced, q: res.question && res.question.id, generating: res.generating, error: res.error })
+        );
+        ok(
+            'rejecting a misaligned card writes no attempt, mastery, event or award',
+            db.attempts.length === 0 &&
+                db.events.length === 0 &&
+                !db.sql.some((q) => q.startsWith('insert into practice_attempts') || q.startsWith('insert ignore into user_xp_events') || q.startsWith('insert into skill_mastery') || q.startsWith('update users')),
+            JSON.stringify({ attempts: db.attempts.length, events: db.events.length })
+        );
+        ok(
+            'the replacement card becomes the item current question',
+            Number(db.items[0].current_question_id) === 910 && JSON.parse(db.items[0].question_ids).map(Number).includes(910),
+            JSON.stringify({ current: db.items[0].current_question_id, ids: db.items[0].question_ids })
+        );
+        const graded = await engine.answer(3, 700, { itemId: 55, questionId: 910, answer: 'A', ms: 1200, hints: 0 });
+        ok(
+            'the replacement card then grades normally',
+            graded && graded.ok === true && graded.correct === true && db.attempts.length === 1,
+            JSON.stringify(graded && { ok: graded.ok, correct: graded.correct, replaced: graded.replaced, error: graded.error })
+        );
+    }
+
+    {
+        // The response totals must be read after both award updates finish.
+        const { db, engine } = unitHarness({ level: 3, p: 0.8 });
+        const res = await engine.answer(3, 700, { itemId: 55, questionId: 901, answer: 'A', ms: 4000 });
+        const rewardXp = Number(res.reward && res.reward.xp) || 0;
+        ok(
+            'answer totals include the XP awarded by this answer',
+            res.ok === true && rewardXp > 0 && res.totals && Number(res.totals.xp) === 6 + rewardXp,
+            JSON.stringify({ reward: res.reward, totals: res.totals })
+        );
+        const updateAt = db.sql.reduce((last, q, i) => (q.startsWith('update users') ? i : last), -1);
+        const totalsAt = db.sql.reduce((last, q, i) => (q.startsWith('select xp, gems from users') ? i : last), -1);
+        ok(
+            'reward totals are read after the award updates',
+            updateAt >= 0 && totalsAt > updateAt,
+            JSON.stringify({ updateAt, totalsAt })
+        );
+    }
+
     // ------------------------------------------------ one unit, one pack, one call
     // The intro streams the lesson while the first card is prefetched. Both must
     // share one lesson call, and a written lesson must be reused, not rewritten.
@@ -1736,9 +1861,9 @@ ok('a finished item advances even if the model asks to stay', createSessionAI.de
     // A review with fewer cards than it needs used to re-ask the same ones. It now
     // widens its pool from the shared bank and, when that is empty, from the model.
     const engineSource = fs.readFileSync(path.join(__dirname, 'session-engine.js'), 'utf8');
-    ok('a spent review pool is widened, not repeated', /topUpReviewPool\(item, items, userId\)/.test(engineSource));
+    ok('a spent review pool is widened, not repeated', /topUpReviewPool\(item, items, userId, \{ write: true \}\)/.test(engineSource));
     ok('a review takes more cards from the shared bank', /FROM qbank_items[\s\S]{0,200}skill_id IN/.test(engineSource));
-    ok('a review asks the model for fresh MCQs when the bank has none', /generateQuestionsForSkill\(skillId/.test(engineSource));
+    ok('a review asks the model for fresh MCQs when the bank has none', /generateQuestionsForSkill\(ctx\.skillId/.test(engineSource));
     ok('the last worked example matches the hardest card', /LAST example must be the same kind of question/.test(unitPackSrc));
 
     const impactSource = fs.readFileSync(path.join(__dirname, 'creator-impact.js'), 'utf8');
@@ -1913,6 +2038,784 @@ ok('a finished item advances even if the model asks to stay', createSessionAI.de
         ok(
             'sessions store their own elapsed seconds',
             /elapsed_s INT DEFAULT 0/.test(fs.readFileSync(path.join(__dirname, 'session-schema.js'), 'utf8'))
+        );
+    }
+
+    // -------------------------------------------- unit review checkpoint (v2)
+    // A review is at most six distinct cards, taken once, 4 of 6 to pass. A
+    // wrong answer shows the method and moves to the next unserved card (no
+    // retry, no re-ask, no loop); a failed review comes back tomorrow without
+    // resetting the unit or inserting a second review row.
+    function reviewHarness({
+        reviewPool = [1001, 1002, 1003, 1004, 1005, 1006, 1007, 1008],
+        reviewSkillCode = 'course.1.o2.review',
+        reviewSkillId = 99,
+        targetDots = 6,
+        passMark = 4,
+        unitStatus = 'done',
+        extraQbank = {},
+        generate = true,
+        generateDelayMs = 0
+    } = {}) {
+        const skillNames = { 7: 'Linear Equations & Graphing', 8: 'Slope & Intercept', 99: 'Unit 2 review' };
+        const card = (id, skillId) => ({
+            id,
+            skill_id: skillId,
+            tier: 1,
+            qtype: 'mcq',
+            stem: `Solve 2x = ${id}`,
+            options: JSON.stringify([{ k: 'A', t: 'x = 3' }, { k: 'B', t: 'x = 4' }]),
+            answer: 'A',
+            hints: JSON.stringify(['Divide both sides']),
+            solution_steps: JSON.stringify(['2x = 6', 'x = 3']),
+            visual: null
+        });
+        const rowList = [
+            card(901, 7),
+            card(902, 7),
+            card(903, 7),
+            card(904, 7),
+            ...reviewPool.map((id, i) => card(id, reviewSkillCode.startsWith('course.') ? (i % 2 ? 8 : 7) : reviewSkillId))
+        ];
+        const rows = new Map(rowList.map((r) => [Number(r.id), r]));
+        for (const [id, r] of Object.entries(extraQbank)) rows.set(Number(id), r);
+        const db = {
+            session: {
+                id: 700,
+                user_id: 3,
+                course_id: 1,
+                mode: 'course',
+                minutes: 20,
+                goal_text: 'Unit 2: Linear Equations & Graphing',
+                status: 'active',
+                item_index: 0,
+                xp_awarded: 0,
+                gems_awarded: 0,
+                started_at: new Date().toISOString(),
+                ended_at: null,
+                last_active_at: null,
+                turn_buffer: null,
+                sprint: 0,
+                rating: null,
+                elapsed_s: 0
+            },
+            items: [
+                {
+                    id: 55,
+                    session_id: 700,
+                    skill_id: 7,
+                    ord: 0,
+                    is_review: 0,
+                    target_dots: 2,
+                    pass_mark: null,
+                    status: unitStatus,
+                    correct_count: 0,
+                    attempts: 0,
+                    question_ids: JSON.stringify([901, 902, 903, 904]),
+                    review_pool: null,
+                    review_used_ids: null,
+                    frame_md: 'Keep both sides balanced.',
+                    unit_index: 2,
+                    unit_label: 'Unit 2: Linear Equations & Graphing',
+                    current_question_id: 901,
+                    started_at: null,
+                    completed_at: null,
+                    skill_name: 'Linear Equations & Graphing',
+                    skill_code: 'course.1.o2.s1',
+                    track: 'course',
+                    intro_md: '',
+                    grade_band: null
+                },
+                {
+                    id: 57,
+                    session_id: 700,
+                    skill_id: 8,
+                    ord: 1,
+                    is_review: 0,
+                    target_dots: 2,
+                    pass_mark: null,
+                    status: unitStatus,
+                    correct_count: 0,
+                    attempts: 0,
+                    question_ids: JSON.stringify([]),
+                    review_pool: null,
+                    review_used_ids: null,
+                    frame_md: 'Slope is rise over run.',
+                    unit_index: 2,
+                    unit_label: 'Unit 2: Linear Equations & Graphing',
+                    current_question_id: null,
+                    started_at: null,
+                    completed_at: null,
+                    skill_name: 'Slope & Intercept',
+                    skill_code: 'course.1.o2.s2',
+                    track: 'course',
+                    intro_md: '',
+                    grade_band: null
+                },
+                {
+                    id: 56,
+                    session_id: 700,
+                    skill_id: reviewSkillId,
+                    ord: 2,
+                    is_review: 1,
+                    target_dots: targetDots,
+                    pass_mark: passMark,
+                    status: 'pending',
+                    correct_count: 0,
+                    attempts: 0,
+                    question_ids: '[]',
+                    review_pool: JSON.stringify(reviewPool),
+                    review_used_ids: null,
+                    frame_md: null,
+                    unit_index: 2,
+                    unit_label: 'Unit 2: Linear Equations & Graphing',
+                    current_question_id: null,
+                    started_at: null,
+                    completed_at: null,
+                    skill_name: 'Unit 2 review',
+                    skill_code: reviewSkillCode,
+                    track: 'course',
+                    intro_md: '',
+                    grade_band: null
+                }
+            ],
+            attempts: unitStatus === 'done' ? [901, 902, 903, 904].map((qid, i) => ({ id: i + 1, user_id: 3, session_id: 700, question_id: qid, skill_id: 7, correct: 1 })) : [],
+            events: [],
+            reviewQueue: [],
+            missedSchedules: 0,
+            masteryUpdates: 0,
+            sql: []
+        };
+        const query = async (sql, params = []) => {
+            const s = String(sql).toLowerCase().replace(/\s+/g, ' ').trim();
+            const par = params;
+            db.sql.push(s);
+            if (s.startsWith('select id, user_id, course_id, mode')) return [db.session];
+            if (s.includes('from session_focus_items f') && s.includes('join skills s')) {
+                return db.items.map((i) => ({ ...i, skill_name: skillNames[i.skill_id] || i.skill_name }));
+            }
+            if (s.startsWith('select distinct question_id from practice_attempts')) {
+                const bySession = s.includes('session_id = ?');
+                const ids = db.attempts
+                    .filter(
+                        (a) =>
+                            Number(a.user_id) === Number(par[0]) &&
+                            (!bySession || Number(a.session_id) === Number(par[1]))
+                    )
+                    .map((a) => Number(a.question_id));
+                return [...new Set(ids)].map((question_id) => ({ question_id }));
+            }
+            if (s.includes("kind = 'hint'")) return [{ c: 0 }];
+            if (s.startsWith('select count(*) as c from practice_attempts')) {
+                const c = db.attempts.filter(
+                    (a) =>
+                        Number(a.user_id) === Number(par[0]) &&
+                        Number(a.session_id) === Number(par[1]) &&
+                        Number(a.question_id) === Number(par[2])
+                ).length;
+                return [{ c }];
+            }
+            if (s.startsWith('select question_id, correct from practice_attempts')) {
+                const ids = new Set(par.slice(2).map(Number));
+                return db.attempts
+                    .filter(
+                        (a) =>
+                            Number(a.user_id) === Number(par[0]) &&
+                            Number(a.session_id) === Number(par[1]) &&
+                            ids.has(Number(a.question_id))
+                    )
+                    .map((a) => ({ question_id: a.question_id, correct: a.correct }));
+            }
+            if (s.startsWith('insert into practice_attempts')) {
+                db.attempts.push({
+                    id: db.attempts.length + 1,
+                    user_id: par[0],
+                    question_id: par[1],
+                    skill_id: par[2],
+                    session_id: par[3],
+                    correct: par[4]
+                });
+                return { affectedRows: 1 };
+            }
+            if (s.includes('from skill_mastery')) return [{ skill_id: 7, p: 0.8, level: 3, ease: 2.5, seen: 3, correct: 3, last_seen: null }];
+            if (s.startsWith('insert into skill_mastery') || s.startsWith('update skill_mastery')) {
+                db.masteryUpdates += 1;
+                return { affectedRows: 1 };
+            }
+            if (s.startsWith('select id, skill_id, stem from qbank_items where skill_id in (')) {
+                const skills = new Set(par.map(Number));
+                return rowList
+                    .filter((r) => skills.has(Number(r.skill_id)))
+                    .sort((a, b) => Number(a.tier) - Number(b.tier) || Number(a.id) - Number(b.id))
+                    .map((r) => ({ id: r.id, skill_id: r.skill_id, stem: r.stem }));
+            }
+            if (s.startsWith('select id from qbank_items where skill_id in (')) {
+                const skills = new Set(par.map(Number));
+                return rowList
+                    .filter((r) => skills.has(Number(r.skill_id)))
+                    .sort((a, b) => Number(a.tier) - Number(b.tier) || Number(a.id) - Number(b.id))
+                    .map((r) => ({ id: r.id }));
+            }
+            if (s.startsWith('select id from qbank_items where skill_id = ?')) {
+                return rowList
+                    .filter((r) => Number(r.skill_id) === Number(par[0]))
+                    .sort((a, b) => Number(a.tier) - Number(b.tier) || Number(a.id) - Number(b.id))
+                    .map((r) => ({ id: r.id }));
+            }
+            if (s.startsWith('select id, skill_id from qbank_items where id in (')) {
+                const ids = new Set(par.map(Number));
+                return rowList.filter((r) => ids.has(Number(r.id))).map((r) => ({ id: r.id, skill_id: r.skill_id }));
+            }
+            if (s.startsWith('select id, name from skills where id in (')) {
+                return par.map((id) => ({ id: Number(id), name: skillNames[Number(id)] || `Skill ${id}` }));
+            }
+            if (s.startsWith('select id from review_queue where user_id = ? and skill_id = ?')) {
+                const hit = db.reviewQueue.find((r) => Number(r.user_id) === Number(par[0]) && Number(r.skill_id) === Number(par[1]));
+                return hit ? [{ id: hit.id }] : [];
+            }
+            if (s.startsWith('insert into review_queue')) {
+                if (s.includes('values (?, ?, ?, 2.5, 0, 0)')) db.missedSchedules += 1;
+                db.reviewQueue.push({
+                    id: db.reviewQueue.length + 1,
+                    user_id: Number(par[0]),
+                    skill_id: Number(par[1]),
+                    due_at: par[2],
+                    ease: par[3],
+                    reps: par[4]
+                });
+                return { affectedRows: 1 };
+            }
+            if (s.startsWith('update review_queue set due_at = ?')) {
+                if (s.includes('reps = 0')) db.missedSchedules += 1;
+                const hit = db.reviewQueue.find((r) => Number(r.id) === Number(par[1]));
+                if (hit) {
+                    hit.due_at = par[0];
+                    hit.reps = 0;
+                }
+                return { affectedRows: hit ? 1 : 0 };
+            }
+            if (s.startsWith('select id, question_ids, review_pool') && s.includes('from session_focus_items where session_id = ?')) {
+                return db.items.slice();
+            }
+            if (s.startsWith('update session_focus_items set question_ids = ?, current_question_id = ?')) {
+                const item = db.items.find((i) => Number(i.id) === Number(par[2]));
+                if (item) {
+                    item.question_ids = par[0];
+                    item.current_question_id = par[1];
+                }
+                return { affectedRows: 1 };
+            }
+            if (s.startsWith('update session_focus_items set review_pool = ? where id = ?')) {
+                const item = db.items.find((i) => Number(i.id) === Number(par[1]));
+                if (item) item.review_pool = par[0];
+                return { affectedRows: 1 };
+            }
+            if (s.startsWith('update session_focus_items set correct_count = ?, attempts = ?, status = ?')) {
+                const item = db.items.find((i) => Number(i.id) === Number(par[5]));
+                if (item) {
+                    item.correct_count = par[0];
+                    item.attempts = par[1];
+                    item.status = par[2];
+                    item.question_ids = par[3];
+                    item.current_question_id = par[4];
+                    if (par[2] === 'done') item.completed_at = new Date().toISOString();
+                }
+                return { affectedRows: 1 };
+            }
+            if (s.startsWith("update session_focus_items set status = 'done', completed_at")) {
+                for (const it of db.items) {
+                    if (
+                        Number(it.session_id) === Number(par[0]) &&
+                        Number(it.unit_index) === Number(par[1]) &&
+                        Number(it.is_review) === 1 &&
+                        Number(it.id) !== Number(par[2]) &&
+                        (it.status === 'pending' || it.status === 'active')
+                    ) {
+                        it.status = 'done';
+                    }
+                }
+                return { affectedRows: 1 };
+            }
+            if (s.startsWith("update session_focus_items set status = 'active' where id = ?")) {
+                const item = db.items.find((i) => Number(i.id) === Number(par[0]));
+                if (item) item.status = 'active';
+                return { affectedRows: 1 };
+            }
+            if (
+                s.startsWith("update session_focus_items set status = 'pending', correct_count = 0, attempts = 0, question_ids = '[]', review_pool = '[]', review_used_ids = ?") ||
+                s.startsWith("update session_focus_items set status = 'pending', correct_count = 0, attempts = 0, question_ids = '[]', review_pool = ?, target_dots = ?, pass_mark = ?")
+            ) {
+                const hasUsed = s.includes('review_used_ids = ?');
+                const item = db.items.find((i) => Number(i.id) === Number(par[hasUsed ? 3 : 3]));
+                if (item) {
+                    item.status = 'pending';
+                    item.correct_count = 0;
+                    item.attempts = 0;
+                    item.question_ids = '[]';
+                    item.review_pool = hasUsed ? '[]' : par[0];
+                    item.review_used_ids = hasUsed ? par[0] : item.review_used_ids;
+                    item.target_dots = hasUsed ? par[1] : par[1];
+                    item.pass_mark = hasUsed ? par[2] : par[2];
+                    item.current_question_id = null;
+                    item.completed_at = null;
+                    item.started_at = null;
+                }
+                return { affectedRows: 1 };
+            }
+            if (s.startsWith('insert into session_focus_items')) {
+                db.items.push({ id: 999, is_review: 1, status: 'pending' });
+                return { affectedRows: 1 };
+            }
+            if (s.startsWith('update session_focus_items')) {
+                const item = db.items.find((i) => Number(i.id) === Number(par[par.length - 1]));
+                if (item) {
+                    item.correct_count = par[0];
+                    item.attempts = par[1];
+                    item.status = par[2];
+                    item.question_ids = par[3];
+                    item.current_question_id = par[4];
+                }
+                return { affectedRows: 1 };
+            }
+            if (s.startsWith('insert ignore into user_xp_events')) return { affectedRows: 1 };
+            if (s.startsWith('update users')) return { affectedRows: 1 };
+            if (s.includes('coalesce(max(seq)')) return [{ s: db.events.length + 1 }];
+            if (s.startsWith('insert into session_events')) {
+                db.events.push({ kind: par[2], question_id: par[3] });
+                return { affectedRows: 1 };
+            }
+            if (s.startsWith('update sessions')) {
+                if (s.includes('item_index = item_index + 1')) db.session.item_index += 1;
+                return { affectedRows: 1 };
+            }
+            if (s.startsWith('select id, skill_id, learner_level')) return [];
+            if (s.startsWith('select xp, gems from users')) return [{ xp: 0, gems: 0 }];
+            return [];
+        };
+        const qbank = {
+            getRaw: async (id) => rows.get(Number(id)) || null,
+            toCard: (row) => ({ id: row.id, skillId: row.skill_id, tier: row.tier, stem: row.stem }),
+            whyFor: () => '',
+            solutionFor: (row) => ({ steps: ['2x = 6', 'x = 3'], answer: row.answer }),
+            listSkills: async () => [],
+            pick: async () => null,
+            pickUnserved: async ({ skillId, exclude }) => {
+                const skip = new Set((exclude || []).map(Number));
+                return rowList.find((r) => Number(r.skill_id) === Number(skillId) && !skip.has(Number(r.id))) || null;
+            }
+        };
+        let nextGenId = 5000;
+        const impact = {
+            async generateQuestionsForSkill(skillId, opts = {}) {
+                if (!generate) return [];
+                if (generateDelayMs > 0) await new Promise((r) => setTimeout(r, generateDelayMs));
+                const want = Math.min(4, Math.max(1, Number(opts.count) || 3));
+                const made = [];
+                for (let i = 0; i < want; i += 1) {
+                    const id = nextGenId++;
+                    const row = {
+                        id,
+                        skill_id: Number(skillId),
+                        tier: 1,
+                        qtype: 'mcq',
+                        stem: `Fresh review card ${id} for skill ${skillId}`,
+                        options: JSON.stringify([{ k: 'A', t: 'x = 3' }, { k: 'B', t: 'x = 4' }]),
+                        answer: 'A',
+                        hints: JSON.stringify([]),
+                        solution_steps: JSON.stringify([]),
+                        visual: null
+                    };
+                    rowList.push(row);
+                    rows.set(id, row);
+                    made.push(id);
+                }
+                db.generated = (db.generated || 0) + made.length;
+                db.generatedCalls = (db.generatedCalls || 0) + 1;
+                return made;
+            }
+        };
+        const engine = sessionEngine({ query, qbank, log: { info() {} }, chatStream: async () => '', impact });
+        return { db, engine };
+    }
+
+    {
+        const { db, engine } = reviewHarness();
+        const first = await engine.state(3, 700, { ensure: true });
+        ok(
+            'a review state reports six questions and a 4-of-6 pass mark',
+            first.item && first.item.isReview === true && first.item.needed === 6 && first.item.passMark === 4,
+            JSON.stringify(first.item)
+        );
+        ok('a review opens on the first pool card', first.question && Number(first.question.id) === 1001, JSON.stringify(first.question));
+
+        const r1 = await engine.answer(3, 700, { itemId: 56, questionId: 1001, answer: 'A' });
+        ok(
+            'a correct review answer moves to the next unserved card',
+            r1.next === 'more' && r1.question && Number(r1.question.id) === 1002 && r1.item.done === false,
+            JSON.stringify({ next: r1.next, q: r1.question && r1.question.id })
+        );
+        const r2 = await engine.answer(3, 700, { itemId: 56, questionId: 1002, answer: 'B' });
+        ok(
+            'a wrong review answer shows the method and moves on (no retry)',
+            r2.next === 'more' &&
+                r2.correct === false &&
+                r2.cardAttempts === 1 &&
+                Boolean(r2.solution) &&
+                r2.question &&
+                Number(r2.question.id) === 1003,
+            JSON.stringify({ next: r2.next, attempts: r2.cardAttempts, solution: !!r2.solution, q: r2.question && r2.question.id })
+        );
+        const r3 = await engine.answer(3, 700, { itemId: 56, questionId: 1003, answer: 'B' });
+        ok('a second wrong review answer walks to the next card', r3.next === 'more' && r3.question && Number(r3.question.id) === 1004);
+        const r4 = await engine.answer(3, 700, { itemId: 56, questionId: 1004, answer: 'A' });
+        ok('the review keeps going through distinct cards', r4.next === 'more' && r4.question && Number(r4.question.id) === 1005);
+        const r5 = await engine.answer(3, 700, { itemId: 56, questionId: 1005, answer: 'B' });
+        ok('the fifth review answer serves the sixth card', r5.next === 'more' && r5.question && Number(r5.question.id) === 1006);
+        const r6 = await engine.answer(3, 700, { itemId: 56, questionId: 1006, answer: 'A' });
+        const rev = r6.review || {};
+        ok(
+            'a 3-of-6 review fails at the pass mark of 4',
+            r6.item.done === true && r6.next === 'advance' && rev.passed === false && rev.score === 3 && rev.total === 6 && rev.passMark === 4,
+            JSON.stringify(rev)
+        );
+        const missedIds = (rev.missedSkills || []).map((s) => s.skillId).sort().join(',');
+        ok('missed review skills are the ones answered wrong', missedIds === '7,8', missedIds);
+        const dueTomorrow = (skillId) => {
+            const row = db.reviewQueue.find((r) => Number(r.skill_id) === Number(skillId));
+            if (!row) return false;
+            const due = new Date(row.due_at).getTime();
+            return row.reps === 0 && due > Date.now() + 23 * 3600000 && due < Date.now() + 25 * 3600000;
+        };
+        ok(
+            'missed review skills come back tomorrow',
+            db.missedSchedules === 2 && dueTomorrow(7) && dueTomorrow(8),
+            JSON.stringify({ schedules: db.missedSchedules, queue: db.reviewQueue })
+        );
+        const reviewRow = () => db.items.find((i) => Number(i.id) === 56);
+        ok('a finished review inserts no second review row', db.items.length === 3 && reviewRow().status === 'done');
+        ok(
+            'a failed review does not reset the unit item',
+            db.items[0].status === 'done' && db.items[0].correct_count === 0 && db.items[0].attempts === 0
+        );
+        const servedOrder = JSON.parse(reviewRow().question_ids);
+        ok(
+            'the review served six distinct cards in order',
+            JSON.stringify(servedOrder) === JSON.stringify([1001, 1002, 1003, 1004, 1005, 1006]),
+            JSON.stringify(servedOrder)
+        );
+
+        // Retake resets only that review row and rotates the pool.
+        const unitBefore = JSON.stringify({
+            status: db.items[0].status,
+            correct: db.items[0].correct_count,
+            attempts: db.items[0].attempts,
+            qids: db.items[0].question_ids
+        });
+        const retake = await engine.retakeReview(3, 700, 56);
+        const retakePool = JSON.parse(reviewRow().review_pool || '[]');
+        const usedBefore = [1001, 1002, 1003, 1004, 1005, 1006];
+        ok(
+            'a review can be retaken with six fresh cards',
+            retake.ok === true && retake.item.id === 56 && retake.item.needed === 6 && retake.item.passMark === 4,
+            JSON.stringify(retake.item || retake)
+        );
+        ok(
+            'retake resets the review counters and keeps one review row',
+            reviewRow().status === 'pending' &&
+                reviewRow().correct_count === 0 &&
+                reviewRow().attempts === 0 &&
+                retakePool.length >= 6 &&
+                retakePool.every((id) => !usedBefore.includes(Number(id))) &&
+                db.items.length === 3 &&
+                !db.sql.some((q) => q.startsWith('insert into session_focus_items')),
+            JSON.stringify(reviewRow())
+        );
+        ok(
+            'retake generated fresh cards when the unseen bank ran short',
+            Number(db.generated || 0) >= 4 && retakePool.some((id) => Number(id) >= 5000),
+            JSON.stringify({ generated: db.generated, pool: retakePool })
+        );
+        ok(
+            'retake never touches the unit item',
+            JSON.stringify({
+                status: db.items[0].status,
+                correct: db.items[0].correct_count,
+                attempts: db.items[0].attempts,
+                qids: db.items[0].question_ids
+            }) === unitBefore
+        );
+        ok(
+            'retake starts the review on a card from the fresh pool',
+            retake.state && retake.state.question && retakePool.includes(Number(retake.state.question.id)),
+            JSON.stringify(retake.state && retake.state.question)
+        );
+        const retakeUnit = await engine.retakeReview(3, 700, 55);
+        ok('a non-review item cannot be retaken', retakeUnit.error === 400, JSON.stringify(retakeUnit));
+    }
+
+    {
+        // 4 of 6 passes; no missed skills are scheduled.
+        const { db, engine } = reviewHarness();
+        await engine.state(3, 700, { ensure: true });
+        const plan = [
+            [1001, 'A'],
+            [1002, 'B'],
+            [1003, 'A'],
+            [1004, 'A'],
+            [1005, 'B'],
+            [1006, 'A']
+        ];
+        let last = null;
+        for (const [qid, ans] of plan) last = await engine.answer(3, 700, { itemId: 56, questionId: qid, answer: ans });
+        const rev = last.review || {};
+        ok(
+            '4 of 6 passes the review',
+            last.item.done === true && rev.passed === true && rev.score === 4 && rev.total === 6 && rev.passMark === 4,
+            JSON.stringify(rev)
+        );
+        ok(
+            'a passed review schedules no missed-skill review',
+            (rev.missedSkills || []).length === 0 && db.missedSchedules === 0,
+            JSON.stringify({ missedSchedules: db.missedSchedules, missed: rev.missedSkills, passed: rev.passed })
+        );
+    }
+
+    {
+        // A small unit with only two bank cards: the review writes four fresh
+        // ones so the learner still gets six distinct cards.
+        const { db, engine } = reviewHarness({
+            reviewPool: [2001, 2002],
+            reviewSkillCode: 'review.generic',
+            reviewSkillId: 99,
+            targetDots: 6,
+            passMark: 4
+        });
+        const st = await engine.state(3, 700, { ensure: true });
+        ok('a small review opens on its first bank card', st.question && Number(st.question.id) === 2001);
+        const served = [Number(st.question.id)];
+        let last = null;
+        for (let i = 0; i < 6; i += 1) {
+            const qid = served[served.length - 1];
+            last = await engine.answer(3, 700, { itemId: 56, questionId: qid, answer: 'A' });
+            if (last.question) {
+                served.push(Number(last.question.id));
+                continue;
+            }
+            if (last.item && last.item.done) break;
+            let card = null;
+            for (let tries = 0; tries < 10 && !card; tries += 1) {
+                await new Promise((r) => setTimeout(r, 20));
+                const next = await engine.state(3, 700, { ensure: true });
+                card = next.question;
+            }
+            if (card) served.push(Number(card.id));
+        }
+        ok(
+            'a small unit review serves six distinct cards',
+            served.length === 6 && new Set(served).size === 6 && last.item.done === true && last.review.total === 6,
+            JSON.stringify({ served, review: last.review })
+        );
+        ok(
+            'the short unit review generated fresh cards to reach six',
+            Number(db.generated || 0) >= 4 && served.filter((id) => id >= 5000).length >= 4,
+            JSON.stringify({ generated: db.generated, served })
+        );
+        ok(
+            'a 6-of-6 review passes with the 4-of-6 pass mark',
+            last.review.passed === true && last.review.needed === 6 && last.review.passMark === 4,
+            JSON.stringify(last.review)
+        );
+        ok(
+            'the review served each card exactly once',
+            JSON.parse(db.items.find((i) => Number(i.id) === 56).question_ids).join(',') === served.join(','),
+            db.items.find((i) => Number(i.id) === 56).question_ids
+        );
+    }
+
+    {
+        // /answer never waits on the model: when the review needs a freshly
+        // written card, the verdict comes back at once with generating: true and
+        // the card is written in the background.
+        const { db, engine } = reviewHarness({
+            reviewPool: [2001, 2002],
+            reviewSkillCode: 'review.generic',
+            reviewSkillId: 99,
+            targetDots: 6,
+            passMark: 4,
+            generateDelayMs: 150
+        });
+        const item = db.items.find((i) => Number(i.id) === 56);
+        item.question_ids = JSON.stringify([2001]);
+        item.current_question_id = 2001;
+        const a = await engine.answer(3, 700, { itemId: 56, questionId: 2001, answer: 'A' });
+        ok('a review with a bank card queued serves it without generating', a.question && Number(a.question.id) === 2002 && a.generating === false);
+        const started = Date.now();
+        const b = await engine.answer(3, 700, { itemId: 56, questionId: 2002, answer: 'A' });
+        const elapsed = Date.now() - started;
+        ok(
+            'a review answer returns immediately with generating while the model writes the next card',
+            b.ok === true &&
+                b.correct === true &&
+                b.generating === true &&
+                b.question === null &&
+                b.next === 'more' &&
+                b.item.done === false &&
+                elapsed < 120,
+            JSON.stringify({ elapsed, generating: b.generating, next: b.next, q: b.question })
+        );
+        await new Promise((r) => setTimeout(r, 250));
+        const st = await engine.state(3, 700, { ensure: true });
+        ok(
+            'the generated review card is served on the next state fetch',
+            st.question && Number(st.question.id) >= 5000 && ![2001, 2002].includes(Number(st.question.id)),
+            JSON.stringify(st.question)
+        );
+    }
+
+    {
+        // State loading must never wait on the model, even when every bank card
+        // is already served: the background writer supplies the next card.
+        const { db, engine } = reviewHarness({
+            reviewPool: [2001, 2002],
+            reviewSkillCode: 'review.generic',
+            reviewSkillId: 99,
+            targetDots: 6,
+            passMark: 4,
+            generateDelayMs: 300
+        });
+        const item = db.items.find((i) => Number(i.id) === 56);
+        item.status = 'active';
+        item.question_ids = JSON.stringify([2001, 2002]);
+        item.current_question_id = null;
+        const started = Date.now();
+        const pending = await engine.state(3, 700, { ensure: true });
+        const elapsed = Date.now() - started;
+        ok(
+            'opening a review with no unseen bank card returns immediately without waiting on AI',
+            elapsed < 120 && pending.question === null,
+            JSON.stringify({ elapsed, question: pending.question })
+        );
+        await new Promise((r) => setTimeout(r, 450));
+        const ready = await engine.state(3, 700, { ensure: true });
+        ok(
+            'the background review top-up supplies the card on a later state fetch',
+            ready.question && Number(ready.question.id) >= 5000 && ![2001, 2002].includes(Number(ready.question.id)),
+            JSON.stringify(ready.question)
+        );
+    }
+
+    {
+        // A new session's review prefers cards this learner has not answered,
+        // so it does not recycle the previous review's six cards.
+        const { db, engine } = reviewHarness();
+        await engine.state(3, 700, { ensure: true });
+        const firstSet = [1001, 1002, 1003, 1004, 1005, 1006];
+        for (const qid of firstSet) await engine.answer(3, 700, { itemId: 56, questionId: qid, answer: 'A' });
+        const source = db.items.find((i) => Number(i.id) === 56);
+        db.items.push({
+            ...source,
+            id: 58,
+            status: 'pending',
+            correct_count: 0,
+            attempts: 0,
+            question_ids: '[]',
+            review_pool: null,
+            review_used_ids: null,
+            current_question_id: null,
+            completed_at: null,
+            started_at: null
+        });
+        const st = await engine.state(3, 700, { ensure: true });
+        const servedNext = [];
+        if (st.question) servedNext.push(Number(st.question.id));
+        for (let i = 0; i < 5 && servedNext.length; i += 1) {
+            const qid = servedNext[servedNext.length - 1];
+            const res = await engine.answer(3, 700, { itemId: 58, questionId: qid, answer: 'A' });
+            if (res.question) servedNext.push(Number(res.question.id));
+        }
+        ok(
+            'the next session review serves six distinct cards that were not in the previous review',
+            servedNext.length === 6 &&
+                new Set(servedNext).size === 6 &&
+                servedNext.every((id) => !firstSet.includes(id)),
+            JSON.stringify({ firstSet, servedNext })
+        );
+        ok(
+            'the next session review wrote fresh cards for the unanswered gap',
+            Number(db.generated || 0) >= 4 && servedNext.filter((id) => id >= 5000).length >= 4,
+            JSON.stringify({ generated: db.generated, servedNext })
+        );
+    }
+
+    {
+        // Second miss on a normal card: move on serves a fresh card, item stays active.
+        const { db, engine } = reviewHarness({ unitStatus: 'active' });
+        await engine.answer(3, 700, { itemId: 55, questionId: 901, answer: 'A' });
+        const miss = { itemId: 55, questionId: 902, answer: 'B' };
+        const firstMiss = await engine.answer(3, 700, miss);
+        ok('the first miss still offers a retry', firstMiss.next === 'retry' && !firstMiss.solution);
+        const secondMiss = await engine.answer(3, 700, miss);
+        ok(
+            'the second miss releases the solution and offers a variant',
+            secondMiss.next === 'variant' && secondMiss.cardAttempts === 2 && Boolean(secondMiss.solution),
+            JSON.stringify({ next: secondMiss.next, attempts: secondMiss.cardAttempts })
+        );
+        const moved = await engine.moveOn(3, 700, { itemId: 55 });
+        ok(
+            'move on serves a fresh card without closing the item',
+            moved.ok === true &&
+                moved.next === 'more' &&
+                moved.question &&
+                Number(moved.question.id) === 903 &&
+                moved.item.done === false &&
+                db.items[0].status === 'active',
+            JSON.stringify({ next: moved.next, q: moved.question && moved.question.id, status: db.items[0].status })
+        );
+        const movedAgain = await engine.moveOn(3, 700, { itemId: 55 });
+        ok(
+            'move on never re-serves an answered card',
+            movedAgain.ok === true && movedAgain.next === 'more' && Number(movedAgain.question.id) === 904,
+            JSON.stringify(movedAgain.question && movedAgain.question.id)
+        );
+    }
+
+    {
+        const { engine } = reviewHarness();
+        await engine.state(3, 700, { ensure: true });
+        const skipped = await engine.moveOn(3, 700, { itemId: 56 });
+        ok(
+            'move on in a review serves the next unserved card',
+            skipped.ok === true && skipped.next === 'more' && Number(skipped.question.id) === 1002,
+            JSON.stringify(skipped.question && skipped.question.id)
+        );
+    }
+
+    // ------------------------------------------- answer latency regression guard
+    {
+        const aiCalls = [];
+        const { db, engine } = unitHarness({
+            level: 3,
+            p: 0.8,
+            packQuestionIds: [905, 906],
+            chatStream: async () => {
+                aiCalls.push('chat');
+                return '';
+            }
+        });
+        db.sql.length = 0;
+        const started = Date.now();
+        const res = await engine.answer(3, 700, { itemId: 55, questionId: 901, answer: 'A', ms: 4000 });
+        const elapsed = Date.now() - started;
+        ok(
+            'a correct answer returns immediately with the next card and no AI call',
+            res.ok === true && res.correct === true && res.question && Number(res.question.id) === 902 && res.generating === false && aiCalls.length === 0,
+            JSON.stringify({ q: res.question && res.question.id, generating: res.generating, ai: aiCalls.length })
+        );
+        ok('a correct answer stays well under 1.5s in the engine', elapsed < 1500, `${elapsed}ms`);
+        ok(
+            'a correct answer stays inside the query budget (no AI generation in the request path)',
+            db.sql.length <= 60,
+            `queries=${db.sql.length}`
         );
     }
 

@@ -1144,12 +1144,16 @@
         applyState(sessionState);
         return;
       }
-      if (tries < 14) {
-        setTimeout(() => loadCard(tries + 1), 2000);
+      if (tries < 45) {
+        setTimeout(() => loadCard(tries + 1), tries < 14 ? 1200 : 2500);
         return;
       }
-      showError('That unit has no questions yet. Try another session.');
+      showError('Vee is still writing this question. Reload in a moment to pick it up.');
     } catch (err) {
+      if (tries < 3) {
+        setTimeout(() => loadCard(tries + 1), 1500);
+        return;
+      }
       showError(err.message);
     }
   }
@@ -1370,6 +1374,23 @@
         hints: state.hints
       });
       state.hints = 0;
+      if (result && result.replaced) {
+        state.solved = false;
+        state.busy = false;
+        if (window.Mascot) {
+          Mascot.say(
+            result.message || 'That card did not match this lesson, so I replaced it without changing your progress.',
+            3600
+          );
+        }
+        if (result.question) {
+          showQuestion(result.question, state.item);
+        } else {
+          showWriting();
+          loadCard();
+        }
+        return;
+      }
       state.solved = true;
       renderFeedback(result, key);
     } catch (err) {
@@ -1405,10 +1426,18 @@
     state.lastChosen = chosenKey;
     if (window.Annotate) Annotate.clear();
     if (window.Mascot) Mascot.hideBubble();
-    if (arenaApi) {
-      arenaApi.noteAnswer(good);
-      arenaApi.updateFromAnswer(arena, result);
-    }
+    if (arenaApi) arenaApi.noteAnswer(good);
+    const activeGate = arena
+      ? arena.activeGate ||
+        (arena.outgrown &&
+        arena.nextMove &&
+        arena.nextMove.outgrown &&
+        arena.questionLevel != null &&
+        Number(arena.questionLevel) < Number(arena.rankedFloor)
+          ? arena.nextMove
+          : null)
+      : null;
+    const gateDismissed = !!(arenaApi && arenaApi.isGateDismissed && arenaApi.isGateDismissed());
 
     // Leave the learner's own choice visible while Vee coaches a retry.
     if (good) {
@@ -1475,7 +1504,7 @@
           }</span>`
         );
       }
-      if (arena.outgrown) {
+      if (activeGate && !gateDismissed) {
         chips.push('<span class="sx-chip-pill is-gate">Outgrown gate open</span>');
       }
     }
@@ -1490,10 +1519,10 @@
       parts.push('<button type="button" class="sx-ghost" id="sx-explain-btn">Explain it another way</button>');
     }
 
-    if (arena && arena.nextMove && arena.nextMove.outgrown) {
-      const cta = arena.nextMove.cta || {};
+    if (activeGate && !gateDismissed) {
+      const cta = activeGate.cta || {};
       parts.push(`<div class="sx-feedback-gate" id="sx-feedback-gate">
-        <p>${esc(arena.nextMove.message || "You've outgrown this level — move up to keep earning ranked coins and pets.")}</p>
+        <p>${esc(activeGate.message || "You've outgrown this level — move up to keep earning ranked coins and pets.")}</p>
         <a class="sx-btn sx-primary" id="sx-fb-gate-move" href="${esc(cta.href || 'session.html?minutes=15')}">${esc(cta.label || 'Move up')}</a>
         <button type="button" class="sx-ghost" id="sx-fb-gate-keep">Keep practicing</button>
       </div>`);
@@ -1536,7 +1565,16 @@
     const explainBtn = el('sx-explain-btn');
     if (explainBtn) explainBtn.addEventListener('click', explainAgain);
 
-    react(good, result, chosenKey);
+    // The verdict is already in the DOM; let the browser paint it before the
+    // mascot, bursts, coin fly and sounds run.
+    const afterPaint = (fn) => {
+      if (typeof window.requestAnimationFrame === 'function') window.requestAnimationFrame(() => setTimeout(fn, 0));
+      else setTimeout(fn, 0);
+    };
+    afterPaint(() => {
+      if (arenaApi) arenaApi.updateFromAnswer(arena, result);
+      react(good, result, chosenKey);
+    });
 
     el('sx-hint-btn').hidden = true;
     el('sx-skip-btn').hidden = true;
@@ -1569,32 +1607,32 @@
       if (arenaApi) arenaApi.paintProgress(focus, state.item);
     }
 
-    // Canvas FX: spark/coin burst on a correct answer, a small shake on a miss.
-    if (state.fx) {
-      const picked = el('sx-options').querySelector(`[data-key="${CSS.escape(String(chosenKey))}"]`);
-      const rect = picked ? picked.getBoundingClientRect() : el('sx-stage').getBoundingClientRect();
-      const fxX = rect.left + rect.width / 2;
-      const fxY = rect.top + rect.height / 2;
-      if (good) {
-        state.fx.sparkBurst(fxX, fxY, { color: '#f97316', color2: '#fbbf24', count: 30, ring: 120 });
-        if (arena && Number(arena.coinsEarned) > 0) {
-          state.fx.coinFountain(fxX, fxY, { count: Math.min(8, 3 + Math.floor(Number(arena.coinsEarned) / 8)) });
+    // Canvas FX and the item celebration run after the verdict paint too.
+    afterPaint(() => {
+      if (state.fx) {
+        const picked = el('sx-options').querySelector(`[data-key="${CSS.escape(String(chosenKey))}"]`);
+        const rect = picked ? picked.getBoundingClientRect() : el('sx-stage').getBoundingClientRect();
+        const fxX = rect.left + rect.width / 2;
+        const fxY = rect.top + rect.height / 2;
+        if (good) {
+          state.fx.sparkBurst(fxX, fxY, { color: '#f97316', color2: '#fbbf24', count: 30, ring: 120 });
+          if (arena && Number(arena.coinsEarned) > 0) {
+            state.fx.coinFountain(fxX, fxY, { count: Math.min(8, 3 + Math.floor(Number(arena.coinsEarned) / 8)) });
+          }
+          if (window.VeeFX && window.VeeFX.sfx) window.VeeFX.sfx.correct();
+          if (arenaApi) arenaApi.celebrateSquad();
+        } else {
+          state.fx.shake(4, 220);
+          if (window.VeeFX && window.VeeFX.sfx) window.VeeFX.sfx.wrong();
         }
-        if (window.VeeFX && window.VeeFX.sfx) window.VeeFX.sfx.correct();
-        if (arenaApi) arenaApi.celebrateSquad();
-      } else {
-        state.fx.shake(4, 220);
-        if (window.VeeFX && window.VeeFX.sfx) window.VeeFX.sfx.wrong();
       }
-    }
-
-    // A finished focus item gets the small celebration; confetti is for the goal.
-    if (result.item && result.item.done && window.Celebrate) {
-      Celebrate.item(el('sx-focus').querySelector('.is-done'), {
-        xp: result.reward ? result.reward.xp : 0,
-        level: result.mastery ? result.mastery.levelAfter : undefined
-      });
-    }
+      if (result.item && result.item.done && window.Celebrate) {
+        Celebrate.item(el('sx-focus').querySelector('.is-done'), {
+          xp: result.reward ? result.reward.xp : 0,
+          level: result.mastery ? result.mastery.levelAfter : undefined
+        });
+      }
+    });
 
     const continueBtn = el('sx-continue');
     if (continueBtn) continueBtn.addEventListener('click', () => advance(result));
@@ -1634,6 +1672,8 @@
       moveBtn.addEventListener('click', async () => {
         moveBtn.disabled = true;
         moveBtn.textContent = 'Finding a fresh card…';
+        const staleGate = el('sx-feedback-gate');
+        if (staleGate) staleGate.remove();
         try {
           const out = await api(`/api/session/${state.id}/move-on`, { itemId: state.item.id });
           if (out && out.state) {
@@ -1677,7 +1717,16 @@
         if (gate) gate.remove();
         const banner = el('sx-gate');
         if (banner) banner.hidden = true;
-        if (arenaApi && arenaApi.state) arenaApi.state.gateDismissed = arena && arena.rankedFloor ? arena.rankedFloor - 1 : 'all';
+        if (arenaApi && arenaApi.dismissGate) arenaApi.dismissGate();
+        else if (arenaApi && arenaApi.state) arenaApi.state.gateDismissed = 'all';
+      });
+    }
+    const fbMove = el('sx-fb-gate-move');
+    if (fbMove) {
+      fbMove.addEventListener('click', () => {
+        if (arenaApi && arenaApi.ackMove) arenaApi.ackMove();
+        const gate = el('sx-feedback-gate');
+        if (gate) gate.remove();
       });
     }
   }
@@ -1708,9 +1757,10 @@
       showQuestion(result.question, state.item);
       return;
     }
-    if (result.next === 'more' && !result.question) {
-      // The unit is writing its next card. Say so and fetch it when it lands
-      // instead of refreshing with nothing on screen.
+    if ((result.generating || result.next === 'more') && !result.question) {
+      // The server is writing the next card in the background; show the writing
+      // state and fetch it when it lands instead of blocking /answer or refreshing
+      // with nothing on screen.
       showWriting();
       loadCard();
       return;
@@ -1773,7 +1823,10 @@
     // the outline, so it does not depend on a stored intro paragraph existing.
     if (fresh) showIntro(sessionState);
     else if (sessionState.question) showQuestion(sessionState.question, sessionState.item);
-    else refresh();
+    else {
+      showWriting();
+      loadCard();
+    }
   }
 
   async function refresh() {

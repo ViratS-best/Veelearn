@@ -28,6 +28,7 @@
 // left the model improvising — so the lesson had almost nothing to teach from.
 const FRAME_CHARS = 4000;
 const embeddings = require('./embeddings');
+const readingLevel = require('./reading-level');
 const LETTERS = 'ABCDEFGH';
 // A unit with fewer than four questions used to get no review at all, so a
 // one-skill unit closed and jumped to the next unit with no checkpoint.
@@ -191,12 +192,23 @@ function createOutlines({ query, log } = {}) {
     }
 
     async function ensureSkill(course, code, name, intro) {
+        const gradeBand = readingLevel.resolveGradeBand({
+            courseGradeLevel: course ? course.grade_level : null,
+            courseTitle: course ? course.title : '',
+            courseDescription: course ? course.description : '',
+            skillName: name || ''
+        });
         await query(
             `INSERT IGNORE INTO skills (code, track, name, grade_band, order_index, dot_target, intro_md, misconceptions)
              VALUES (?, 'course', ?, ?, 0, 2, ?, '[]')`,
-            [code, name, course.grade_level != null ? Number(course.grade_level) : null, intro || null]
+            [code, name, gradeBand, intro || null]
         );
-        await query('UPDATE skills SET name = ?, intro_md = ? WHERE code = ?', [name, intro || null, code]);
+        await query('UPDATE skills SET name = ?, grade_band = ?, intro_md = ? WHERE code = ?', [
+            name,
+            gradeBand,
+            intro || null,
+            code
+        ]);
         const rows = await query('SELECT id FROM skills WHERE code = ? LIMIT 1', [code]);
         return rows[0] ? Number(rows[0].id) : null;
     }

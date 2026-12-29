@@ -17,7 +17,14 @@
  *   - drawings are code (a fenced `diagram` block), never emojis or ASCII art.
  */
 
+const readingLevel = require('./reading-level');
+
 const DIAGRAM_TYPES = ['number_line', 'balance', 'fraction', 'bars', 'plot', 'grid', 'flow'];
+
+const READING_SKILL = `MATCH THE LEARNER'S READING LEVEL
+- Grade 1-2: very short sentences (8 to 10 words at most), one idea per sentence, everyday concrete words. Say "put together", "take away" and "how many are left". Use toys, fruit, animals, blocks and fingers. Never use school jargon such as denominator, numerator, equation, operation, represent, determine, calculate, quantity, variable, expression, sum, difference, subtract, addition, multiplication, division or solve. Never introduce a new operation.
+- Grade 3-5: simple sentences, define any new word with a concrete example, and use grade-appropriate numbers.
+- Grade 6+: keep the clear, direct teaching style and define technical terms when they first appear.`;
 
 const DIAGRAM_GUIDE = `DRAWINGS ARE CODE, NOT TEXT ART
 - Never use emojis. Never draw with ASCII characters: no +---+ boxes, no arrows made of dashes, no smileys.
@@ -48,7 +55,8 @@ HOW YOU TEACH
 7. Name misconceptions, never people. Say what the method did wrong, show the check that catches it, and keep the tone calm and encouraging.
 8. Every worked step and every answer must be recomputed by you before you write it. Check by substituting back where you can. Never write an answer you did not verify.
 9. No emojis. No ASCII art. No decorative symbols. Plain, warm, specific prose with $...$ for math.
-10. Keep the learner active: short checks inside the lesson, full solutions after they try, and an invitation to ask a question at any point.`;
+10. Keep the learner active: short checks inside the lesson, full solutions after they try, and an invitation to ask a question at any point.
+11. Match the learner's grade band and reading level on every turn. For Grade 1-2 use very short sentences (8 to 10 words at most), everyday concrete words, toys/fruit/animals/blocks, and say "put together", "take away" and "how many are left"; never use jargon such as denominator, numerator, equation, operation, represent, determine, calculate, quantity, variable, expression, sum, difference, subtract, addition, multiplication, division or solve. For Grade 3-5 use simple sentences and define new words. For Grade 6+ keep the clear, direct style and define technical terms.`;
 
 const LESSON_SYSTEM_PROMPT =
     'You are Vee, a patient tutor writing a course lesson. Teach in plain, warm prose. ' +
@@ -57,7 +65,21 @@ const LESSON_SYSTEM_PROMPT =
     'Begin directly with the first "## " heading, and never quote these instructions.\n\n' +
     TEACHING_SKILL +
     '\n\n' +
+    READING_SKILL +
+    '\n\n' +
     DIAGRAM_GUIDE;
+
+/** Lesson system prompt with the grade band's reading rules pinned. */
+function lessonSystemPrompt(gradeBand) {
+    const rules = readingLevel.readingRules(gradeBand);
+    return rules ? `${LESSON_SYSTEM_PROMPT}\n\n${rules}` : LESSON_SYSTEM_PROMPT;
+}
+
+/** Teaching skill with the grade band's reading rules pinned. */
+function teachingSkillFor(gradeBand) {
+    const rules = readingLevel.readingRules(gradeBand);
+    return rules ? `${TEACHING_SKILL}\n\n${READING_SKILL}\n\n${rules}` : `${TEACHING_SKILL}\n\n${READING_SKILL}`;
+}
 
 const DIAGRAM_LANGS = ['diagram', 'vee-diagram', 'diagram-json'];
 
@@ -185,7 +207,10 @@ module.exports = {
     DIAGRAM_TYPES,
     DIAGRAM_GUIDE,
     TEACHING_SKILL,
+    READING_SKILL,
     LESSON_SYSTEM_PROMPT,
+    lessonSystemPrompt,
+    teachingSkillFor,
     parseDiagramSpec,
     validDiagramSpec,
     methodSteps,

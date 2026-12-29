@@ -190,50 +190,174 @@ function seqRng(values) {
     eq('math.hs track maps to 10', createArena.resolveLevel({ track: 'math.hs' }), 10);
     eq('unknown level resolves to null', createArena.resolveLevel({ track: 'mystery.track' }), null);
 
-    const ev = (level, correct, ms = 3000) => ({ id: 0, level, correct: correct ? 1 : 0, ms, hints: 0, ranked: 1 });
-    eq('floor starts at 1 with no evidence', createArena.detectLevel({ events: [] }).floor, 1);
+    const NOW = Date.parse('2026-12-29T12:00:00.000Z');
+    const OLD = new Date(NOW - 2 * 60 * 60 * 1000).toISOString();
+    const RECENT = new Date(NOW - 4 * 60 * 1000).toISOString();
+    const ev = (level, correct, ms = 3000, sessionId = 1) => ({
+        id: 0,
+        level,
+        correct: correct ? 1 : 0,
+        ms,
+        hints: 0,
+        ranked: 1,
+        session_id: sessionId
+    });
+    eq('floor starts at 1 with no evidence', createArena.detectLevel({ events: [], nowMs: NOW, floorUpdatedAt: OLD }).floor, 1);
     eq(
-        'four corrects at grade 8 raise the floor to 8',
-        createArena.detectLevel({ events: [ev(8, true), ev(8, true), ev(8, true), ev(8, true)], floor: 1 }).floor,
-        8
+        'twelve corrects at grade 8 across two sessions raise the floor only one step (to 2), not to 8',
+        createArena.detectLevel({
+            events: [
+                ...Array.from({ length: 6 }, () => ev(8, true, 5000, 1)),
+                ...Array.from({ length: 6 }, () => ev(8, true, 5000, 2))
+            ],
+            floor: 1,
+            floorUpdatedAt: OLD,
+            nowMs: NOW
+        }).floor,
+        2
     );
     eq(
-        'three corrects are not enough to raise the floor',
-        createArena.detectLevel({ events: [ev(8, true), ev(8, true), ev(8, true)], floor: 1 }).floor,
+        'eleven corrects across two sessions are not enough to raise the floor',
+        createArena.detectLevel({
+            events: [
+                ...Array.from({ length: 6 }, () => ev(2, true, 5000, 1)),
+                ...Array.from({ length: 5 }, () => ev(2, true, 5000, 2))
+            ],
+            floor: 1,
+            floorUpdatedAt: OLD,
+            nowMs: NOW
+        }).floor,
         1
     );
     eq(
-        'accuracy below 75% does not raise the floor',
-        createArena.detectLevel({ events: [ev(5, true), ev(5, true), ev(5, true), ev(5, true), ev(5, false), ev(5, false), ev(5, false)], floor: 1 }).floor,
+        'twelve corrects in one session are not enough (20 are needed in one session)',
+        createArena.detectLevel({
+            events: Array.from({ length: 12 }, () => ev(2, true, 5000, 1)),
+            floor: 1,
+            floorUpdatedAt: OLD,
+            nowMs: NOW
+        }).floor,
+        1
+    );
+    eq(
+        'twenty corrects in one session raise the floor one step',
+        createArena.detectLevel({
+            events: Array.from({ length: 20 }, () => ev(2, true, 5000, 1)),
+            floor: 1,
+            floorUpdatedAt: OLD,
+            nowMs: NOW
+        }).floor,
+        2
+    );
+    eq(
+        'accuracy below 80% does not raise the floor',
+        createArena.detectLevel({
+            events: [
+                ...Array.from({ length: 6 }, () => ev(2, true, 5000, 1)),
+                ...Array.from({ length: 6 }, () => ev(2, true, 5000, 2)),
+                ...Array.from({ length: 4 }, () => ev(2, false, 5000, 2))
+            ],
+            floor: 1,
+            floorUpdatedAt: OLD,
+            nowMs: NOW
+        }).floor,
+        1
+    );
+    eq(
+        'a floor change in the last 10 minutes blocks mastery',
+        createArena.detectLevel({
+            events: [
+                ...Array.from({ length: 6 }, () => ev(2, true, 5000, 1)),
+                ...Array.from({ length: 6 }, () => ev(2, true, 5000, 2))
+            ],
+            floor: 1,
+            floorUpdatedAt: RECENT,
+            nowMs: NOW
+        }).floor,
         1
     );
     eq(
         'the floor never goes down',
-        createArena.detectLevel({ events: [ev(2, false), ev(2, false), ev(2, false)], floor: 8 }).floor,
+        createArena.detectLevel({ events: [ev(2, false), ev(2, false), ev(2, false)], floor: 8, nowMs: NOW, floorUpdatedAt: OLD }).floor,
         8
     );
     eq(
         'unknown-level answers never affect detection',
-        createArena.detectLevel({ events: Array.from({ length: 12 }, () => ev(null, true, 1000)), floor: 1 }).floor,
+        createArena.detectLevel({ events: Array.from({ length: 12 }, () => ev(null, true, 1000)), floor: 1, nowMs: NOW, floorUpdatedAt: OLD }).floor,
         1
     );
     ok(
         'unknown-level answers never trigger the outgrown gate',
-        createArena.detectLevel({ events: Array.from({ length: 12 }, () => ev(null, true, 1000)), floor: 1 }).outgrown === false
+        createArena.detectLevel({ events: Array.from({ length: 12 }, () => ev(null, true, 1000)), floor: 1, nowMs: NOW, floorUpdatedAt: OLD }).outgrown === false
     );
 
-    const grind = Array.from({ length: 8 }, () => ev(8, true, 2000));
-    const out = createArena.detectLevel({ events: grind, floor: 8 });
-    ok('8 fast corrects at the floor raise it by one', out.floor === 9 && out.floorChanged, JSON.stringify(out));
+    // 40 fast level-1 corrects in four minutes never raise the floor.
+    const fastForty = createArena.detectLevel({
+        events: Array.from({ length: 40 }, () => ev(1, true, 1800, 1)),
+        floor: 1,
+        floorUpdatedAt: RECENT,
+        nowMs: NOW
+    });
+    ok('40 fast level-1 corrects within 4 minutes keep the floor at 1 (no cascade)', fastForty.floor === 1 && !fastForty.outgrown, JSON.stringify(fastForty));
+
+    const grind = Array.from({ length: 15 }, () => ev(8, true, 2000, 5));
+    const out = createArena.detectLevel({ events: grind, floor: 8, floorUpdatedAt: OLD, nowMs: NOW, sessionId: 5 });
+    ok('15 fast corrects at the floor raise it by one', out.floor === 9 && out.floorChanged, JSON.stringify(out));
     ok('the outgrown gate is marked', out.outgrown === true && out.triggered === true && out.outgrownFrom === 8, JSON.stringify(out));
 
-    const slow = Array.from({ length: 8 }, () => ev(8, true, 9000));
-    const slowOut = createArena.detectLevel({ events: slow, floor: 8 });
+    const fourteen = createArena.detectLevel({
+        events: Array.from({ length: 14 }, () => ev(8, true, 2000, 5)),
+        floor: 8,
+        floorUpdatedAt: OLD,
+        nowMs: NOW,
+        sessionId: 5
+    });
+    ok('14 fast corrects at the floor are not enough to trigger the gate', fourteen.floor === 8 && !fourteen.outgrown, JSON.stringify(fourteen));
+
+    const slow = Array.from({ length: 15 }, () => ev(8, true, 9000, 5));
+    const slowOut = createArena.detectLevel({ events: slow, floor: 8, floorUpdatedAt: OLD, nowMs: NOW, sessionId: 5 });
     ok('slow corrects at the floor do not trigger the gate', slowOut.floor === 8 && !slowOut.outgrown, JSON.stringify(slowOut));
 
-    const fastBelow = Array.from({ length: 4 }, () => ev(6, true, 2500));
-    const belowOut = createArena.detectLevel({ events: fastBelow, floor: 8 });
-    ok('4 fast corrects below the floor trigger the gate', belowOut.floor === 9 && belowOut.outgrown && belowOut.outgrownFrom === 8, JSON.stringify(belowOut));
+    const sloppy = createArena.detectLevel({
+        events: [
+            ...Array.from({ length: 15 }, () => ev(8, true, 2000, 5)),
+            ...Array.from({ length: 2 }, () => ev(8, false, 2000, 5))
+        ],
+        floor: 8,
+        floorUpdatedAt: OLD,
+        nowMs: NOW,
+        sessionId: 5
+    });
+    ok('accuracy below 90% blocks the outgrown gate', sloppy.floor === 8 && !sloppy.outgrown, JSON.stringify(sloppy));
+
+    const fastBelow = Array.from({ length: 15 }, () => ev(6, true, 2500, 5));
+    const belowOut = createArena.detectLevel({ events: fastBelow, floor: 8, floorUpdatedAt: OLD, nowMs: NOW, sessionId: 5 });
+    ok('15 fast corrects below the floor trigger the gate', belowOut.floor === 9 && belowOut.outgrown && belowOut.outgrownFrom === 8, JSON.stringify(belowOut));
+
+    const recentFloor = createArena.detectLevel({ events: grind, floor: 8, floorUpdatedAt: RECENT, nowMs: NOW, sessionId: 5 });
+    ok('the outgrown gate waits 10 minutes after a floor change', recentFloor.floor === 8 && !recentFloor.outgrown, JSON.stringify(recentFloor));
+
+    const recentGate = createArena.detectLevel({
+        events: grind,
+        floor: 8,
+        floorUpdatedAt: OLD,
+        lastGateAt: new Date(NOW - 20 * 60 * 1000).toISOString(),
+        lastGateSessionId: 4,
+        sessionId: 5,
+        nowMs: NOW
+    });
+    ok('the outgrown gate fires at most once per 30 minutes', recentGate.floor === 8 && !recentGate.outgrown, JSON.stringify(recentGate));
+
+    const sameSessionGate = createArena.detectLevel({
+        events: grind,
+        floor: 8,
+        floorUpdatedAt: OLD,
+        lastGateAt: new Date(NOW - 40 * 60 * 1000).toISOString(),
+        lastGateSessionId: 5,
+        sessionId: 5,
+        nowMs: NOW
+    });
+    ok('the outgrown gate fires at most once per session', sameSessionGate.floor === 8 && !sameSessionGate.outgrown, JSON.stringify(sameSessionGate));
 
     const cleared = createArena.detectLevel({
         events: [ev(9, true, 5000)],
@@ -243,7 +367,17 @@ function seqRng(values) {
         lastCorrect: true,
         lastLevel: 9
     });
-    ok('answering correctly at/above the floor clears the gate', cleared.outgrown === false && cleared.floor === 9, JSON.stringify(cleared));
+    ok('answering at/above the floor clears the gate', cleared.outgrown === false && cleared.floor === 9, JSON.stringify(cleared));
+
+    const clearedWrong = createArena.detectLevel({
+        events: [ev(9, false, 5000)],
+        floor: 9,
+        wasOutgrown: true,
+        outgrownFrom: 8,
+        lastCorrect: false,
+        lastLevel: 9
+    });
+    ok('answering at the floor clears the gate even when wrong', clearedWrong.outgrown === false && clearedWrong.floor === 9, JSON.stringify(clearedWrong));
 
     const stillGated = createArena.detectLevel({
         events: [ev(8, true, 5000)],
@@ -256,12 +390,18 @@ function seqRng(values) {
     ok('answering below the floor keeps the gate open', stillGated.outgrown === true && stillGated.floor === 9, JSON.stringify(stillGated));
 
     const gateNoRetrigger = createArena.detectLevel({
-        events: [ev(9, true, 2000), ev(9, true, 2000), ev(9, true, 2000), ev(9, true, 2000), ev(8, true, 2000), ev(8, true, 2000), ev(8, true, 2000), ev(8, true, 2000)],
+        events: [
+            ...Array.from({ length: 20 }, () => ev(9, true, 2000, 6)),
+            ...Array.from({ length: 15 }, () => ev(8, true, 2000, 6))
+        ],
         floor: 9,
         wasOutgrown: true,
         outgrownFrom: 8,
         lastCorrect: true,
-        lastLevel: 8
+        lastLevel: 8,
+        floorUpdatedAt: OLD,
+        nowMs: NOW,
+        sessionId: 6
     });
     ok('an active gate does not raise the floor again while it is open', gateNoRetrigger.floor === 9 && gateNoRetrigger.outgrown === true && !gateNoRetrigger.triggered, JSON.stringify(gateNoRetrigger));
 }
@@ -305,7 +445,12 @@ function makeDb() {
                 ranked_floor: 1,
                 outgrown: 0,
                 outgrown_from: null,
-                floor_updated_at: null
+                floor_since_id: null,
+                floor_updated_at: nowIso(),
+                last_gate_at: null,
+                last_gate_session_id: null,
+                created_at: nowIso(),
+                updated_at: nowIso()
             });
         }
         return db.profiles.get(id);
@@ -340,7 +485,7 @@ function makeDb() {
             return { affectedRows: 1 };
         }
         if (s.startsWith('update arena_profiles set coins = ?')) {
-            const row = db.profiles.get(Number(p[7]));
+            const row = db.profiles.get(Number(p[8]));
             if (!row) return { affectedRows: 0 };
             row.coins = Number(p[0]);
             row.lifetime_coins = Number(p[1]);
@@ -349,7 +494,18 @@ function makeDb() {
             row.outgrown = Number(p[4]);
             row.outgrown_from = p[5] == null ? null : Number(p[5]);
             row.floor_since_id = p[6] == null ? null : Number(p[6]);
+            row.last_gate_session_id = p[7] == null ? null : Number(p[7]);
             if (s.includes('floor_updated_at = current_timestamp')) row.floor_updated_at = nowIso();
+            if (s.includes('last_gate_at = current_timestamp')) row.last_gate_at = nowIso();
+            return { affectedRows: 1 };
+        }
+        if (s.startsWith('update arena_profiles set outgrown = 0, outgrown_from = null')) {
+            const row = db.profiles.get(Number(p[0]));
+            if (!row || Number(row.outgrown) !== 1) return { affectedRows: 0 };
+            if (s.includes('ranked_floor <= ?') && Number(row.ranked_floor) > Number(p[1])) return { affectedRows: 0 };
+            row.outgrown = 0;
+            row.outgrown_from = null;
+            row.updated_at = nowIso();
             return { affectedRows: 1 };
         }
         if (s.startsWith('insert into arena_profiles')) {
@@ -363,7 +519,9 @@ function makeDb() {
                 outgrown: Number(p[5] || 0),
                 outgrown_from: p[6] == null ? null : Number(p[6]),
                 floor_since_id: p[7] == null ? null : Number(p[7]),
-                floor_updated_at: null
+                floor_updated_at: s.includes('floor_updated_at') && s.includes('current_timestamp') ? nowIso() : null,
+                last_gate_at: s.includes('last_gate_at = current_timestamp') ? nowIso() : null,
+                last_gate_session_id: p[8] == null ? null : Number(p[8])
             });
             return { affectedRows: 1 };
         }
@@ -593,6 +751,13 @@ function makeDb() {
             if (hit) hit.ranked = Number(p[0]);
             return { affectedRows: hit ? 1 : 0 };
         }
+        if (s.startsWith('select id, level, correct, ms, hints, ranked, session_id from arena_answer_events where user_id = ? and id > ? order by id desc limit 80')) {
+            return db.answerEvents
+                .filter((e) => Number(e.user_id) === Number(p[0]) && Number(e.id) > Number(p[1]))
+                .sort((a, b) => b.id - a.id)
+                .slice(0, 80)
+                .map((e) => ({ ...e }));
+        }
         if (s.startsWith('select id, level, correct, ms, hints, ranked from arena_answer_events where user_id = ? and id > ? order by id desc limit 60')) {
             return db.answerEvents
                 .filter((e) => Number(e.user_id) === Number(p[0]) && Number(e.id) > Number(p[1]))
@@ -682,6 +847,20 @@ function addAttempt(db, userId, sessionId, questionId, skillId, correct) {
         addUser(db, 3, 'Ada Learner');
         db.skills.push({ id: 7, name: 'Algebra', track: 'algebra1', grade_band: 9 });
         db.sessions.push({ id: 700, user_id: 3, course_id: null, status: 'active' });
+        db.profiles.set(3, {
+            user_id: 3,
+            coins: 0,
+            lifetime_coins: 0,
+            luck_streak: 0,
+            ranked_floor: 9,
+            outgrown: 0,
+            outgrown_from: null,
+            floor_since_id: null,
+            floor_updated_at: new Date(db.clock - 2 * 60 * 60 * 1000).toISOString(),
+            last_gate_at: null,
+            last_gate_session_id: null,
+            created_at: new Date(db.clock - 2 * 60 * 60 * 1000).toISOString()
+        });
         const arena = createArena({ query, now });
 
         const first = await arena.recordAnswer(3, {
@@ -697,7 +876,7 @@ function addAttempt(db, userId, sessionId, questionId, skillId, correct) {
         eq('coins are tracked on the profile', first.totalCoins, 12);
         eq('lifetime coins match', first.lifetimeCoins, 12);
         close('luck multiplier at streak 1 interpolates between 1 and 2.5', first.luckMultiplier, 2.5 ** 0.2, 1e-4);
-        ok('first correct is ranked and above the starting floor', first.ranked === true && first.practiceOnly === false && first.levelFit === 'above', JSON.stringify(first));
+        ok('first correct is ranked at the starting floor', first.ranked === true && first.practiceOnly === false && first.levelFit === 'at', JSON.stringify(first));
         ok('odds are returned with the answer', first.odds && first.odds.tiers.length === 10);
         eq('answer event is recorded', db.answerEvents.length, 1);
         eq('answer event is marked ranked', db.answerEvents[0].ranked, 1);
@@ -734,7 +913,8 @@ function addAttempt(db, userId, sessionId, questionId, skillId, correct) {
         eq('squad income from the top 5 pets is added to coins', withSquad.coinsEarned, 10 + 2 + squadSum);
         eq('total coins add up', withSquad.totalCoins, 12 + 10 + 2 + squadSum);
         const raise = await arena.recordAnswer(3, { sessionId: 700, questionId: 905, level: 9, correct: true, ms: 4000, hints: 0 });
-        eq('the 4th correct at grade 9 raises the floor', raise.rankedFloor, 9);
+        eq('the 4th correct at grade 9 no longer raises the floor', raise.rankedFloor, 9);
+        ok('a short burst does not bump the floor', raise.floorAfter === 9 && raise.gateTriggered === false, JSON.stringify({ floor: raise.floorAfter, reason: raise.floorReason }));
         eq('raise earns base + streak 2 bonus + squad', raise.coinsEarned, 10 + 4 + squadSum);
         const me = await arena.me(3);
         eq('me returns the top 5 squad', me.squad.pets.length, 5);
@@ -769,11 +949,15 @@ function addAttempt(db, userId, sessionId, questionId, skillId, correct) {
             ranked_floor: 8,
             outgrown: 0,
             outgrown_from: null,
-            floor_updated_at: null
+            floor_since_id: null,
+            floor_updated_at: new Date(db.clock - 2 * 60 * 60 * 1000).toISOString(),
+            last_gate_at: null,
+            last_gate_session_id: null,
+            created_at: new Date(db.clock - 2 * 60 * 60 * 1000).toISOString()
         });
         const arena = createArena({ query, now });
         let last = null;
-        for (let i = 0; i < 8; i += 1) {
+        for (let i = 0; i < 15; i += 1) {
             last = await arena.recordAnswer(4, {
                 sessionId: 701,
                 questionId: 1000 + i,
@@ -782,9 +966,9 @@ function addAttempt(db, userId, sessionId, questionId, skillId, correct) {
                 ms: 1800,
                 hints: 0
             });
-            if (i < 7) eq(`answer ${i + 1} at the floor is still ranked`, last.ranked, true);
+            if (i < 14) eq(`answer ${i + 1} at the floor is still ranked`, last.ranked, true);
         }
-        ok('the 8th fast correct at the floor raises it and opens the gate', last.rankedFloor === 9 && last.outgrown === true, JSON.stringify({ floor: last.rankedFloor, outgrown: last.outgrown }));
+        ok('the 15th fast correct at the floor raises it and opens the gate', last.rankedFloor === 9 && last.outgrown === true, JSON.stringify({ floor: last.rankedFloor, outgrown: last.outgrown }));
         ok('the triggering answer is practice only', last.practiceOnly === true && last.reason === 'outgrown', JSON.stringify(last));
         eq('the triggering answer earns no coins', last.coinsEarned, 0);
         ok(
@@ -811,6 +995,175 @@ function addAttempt(db, userId, sessionId, questionId, skillId, correct) {
             'the old level-8 grind does not immediately re-open the gate',
             afterClear.rankedFloor === 9 && afterClear.outgrown === false && afterClear.ranked === true,
             JSON.stringify({ floor: afterClear.rankedFloor, outgrown: afterClear.outgrown, ranked: afterClear.ranked })
+        );
+        let regrind = afterClear;
+        for (let i = 0; i < 15; i += 1) {
+            regrind = await arena.recordAnswer(4, {
+                sessionId: 702,
+                questionId: 1200 + i,
+                level: 8,
+                correct: true,
+                ms: 1800,
+                hints: 0
+            });
+        }
+        ok(
+            'grinding level 8 again inside the cooldown does not re-open the gate or raise the floor',
+            regrind.rankedFloor === 9 && regrind.outgrown === false,
+            JSON.stringify({ floor: regrind.rankedFloor, outgrown: regrind.outgrown })
+        );
+    }
+
+    // ---------------------------------------------- slow leveling integration
+    {
+        // 40 fast level-1 corrects in four minutes: floor stays 1, no cascade.
+        const { db, query, now } = makeDb();
+        addUser(db, 6, 'Speedy');
+        db.sessions.push({ id: 710, user_id: 6, course_id: null, status: 'active' });
+        const arena = createArena({ query, now });
+        let last = null;
+        for (let i = 0; i < 40; i += 1) {
+            db.clock += 6000; // 40 * 6s = 4 minutes
+            last = await arena.recordAnswer(6, {
+                sessionId: 710,
+                questionId: 2000 + i,
+                level: 1,
+                correct: true,
+                ms: 1500,
+                hints: 0
+            });
+        }
+        ok(
+            '40 fast level-1 corrects within 4 minutes keep the floor at 1 (never 2/3/4, no cascade)',
+            last.rankedFloor === 1 && last.floorAfter === 1 && last.outgrown === false && last.gateTriggered === false,
+            JSON.stringify({ floor: last.rankedFloor, outgrown: last.outgrown, reason: last.floorReason })
+        );
+        const summary = await arena.summaryFor(6, { skillId: null });
+        ok('HUD detected level reflects the slower floor', summary.detectedLevel === 1 && summary.activeGate === null, JSON.stringify({ detected: summary.detectedLevel }));
+
+        // Across sessions and days, sustained accurate work at level 2 raises the
+        // floor one level at a time.
+        db.clock += 11 * 60 * 1000;
+        let raised = null;
+        for (let i = 0; i < 6; i += 1) {
+            db.clock += 1000;
+            raised = await arena.recordAnswer(6, { sessionId: 711, questionId: 3000 + i, level: 2, correct: true, ms: 7000, hints: 0 });
+        }
+        ok('six level-2 corrects in one session are not enough for the floor', raised.rankedFloor === 1, JSON.stringify({ floor: raised.rankedFloor }));
+        db.clock += 60 * 60 * 1000;
+        for (let i = 0; i < 6; i += 1) {
+            db.clock += 1000;
+            raised = await arena.recordAnswer(6, { sessionId: 712, questionId: 3100 + i, level: 2, correct: true, ms: 7000, hints: 0 });
+        }
+        ok(
+            'twelve level-2 corrects across two sessions raise the floor one level, to 2',
+            raised.rankedFloor === 2 && raised.floorAfter === 2 && raised.floorReason === 'mastery',
+            JSON.stringify({ floor: raised.rankedFloor, reason: raised.floorReason })
+        );
+        // A further burst right after the bump cannot jump again (10 minute cooldown).
+        for (let i = 0; i < 12; i += 1) {
+            db.clock += 1000;
+            raised = await arena.recordAnswer(6, { sessionId: 713, questionId: 3200 + i, level: 3, correct: true, ms: 7000, hints: 0 });
+        }
+        ok('a second floor bump waits for the 10 minute cooldown', raised.rankedFloor === 2, JSON.stringify({ floor: raised.rankedFloor }));
+    }
+
+    // --------------------------------------- gate clearing, ack-move, activeGate
+    {
+        const { db, query, now } = makeDb();
+        addUser(db, 7, 'Gatekeeper');
+        db.skills.push(
+            { id: 8, name: 'Grade 8 math', track: 'math.g8', grade_band: 8 },
+            { id: 9, name: 'Grade 9 math', track: 'algebra1', grade_band: 9 }
+        );
+        db.profiles.set(7, {
+            user_id: 7,
+            coins: 0,
+            lifetime_coins: 0,
+            luck_streak: 0,
+            ranked_floor: 9,
+            outgrown: 1,
+            outgrown_from: 8,
+            floor_since_id: null,
+            floor_updated_at: new Date(db.clock - 60 * 60 * 1000).toISOString(),
+            last_gate_at: new Date(db.clock - 60 * 60 * 1000).toISOString(),
+            last_gate_session_id: 703,
+            created_at: new Date(db.clock - 60 * 60 * 1000).toISOString()
+        });
+        const arena = createArena({ query, now });
+        const belowSummary = await arena.summaryFor(7, { skillId: 8 });
+        ok(
+            'summaryFor shows activeGate only when the current skill is below the floor',
+            belowSummary.activeGate && belowSummary.activeGate.outgrown === true && belowSummary.outgrown === true && belowSummary.practiceOnly === true,
+            JSON.stringify({ activeGate: belowSummary.activeGate, outgrown: belowSummary.outgrown, level: belowSummary.questionLevel })
+        );
+        const atLevelSummary = await arena.summaryFor(7, { skillId: 9 });
+        ok(
+            'loading content at or above the floor clears outgrown and shows no gate',
+            atLevelSummary.outgrown === false && atLevelSummary.activeGate === null && atLevelSummary.nextMove.outgrown === false && db.profiles.get(7).outgrown === 0,
+            JSON.stringify({ outgrown: atLevelSummary.outgrown, gate: atLevelSummary.activeGate, profile: db.profiles.get(7).outgrown })
+        );
+
+        // Re-open the gate, then dismiss it with ackMove.
+        db.profiles.get(7).outgrown = 1;
+        db.profiles.get(7).outgrown_from = 8;
+        const acked = await arena.ackMove(7);
+        ok('ack-move clears the outgrown gate', acked.outgrown === false && db.profiles.get(7).outgrown === 0, JSON.stringify(acked));
+        const afterAck = await arena.summaryFor(7, { skillId: 8 });
+        ok('after ack-move a below-floor skill is practice only with no gate', afterAck.practiceOnly === true && afterAck.activeGate === null && afterAck.reason === 'below_level', JSON.stringify({ gate: afterAck.activeGate, reason: afterAck.reason }));
+
+        // clearOutgrownForLevel clears on load at level, keeps it below.
+        db.profiles.get(7).outgrown = 1;
+        db.profiles.get(7).outgrown_from = 8;
+        const kept = await arena.clearOutgrownForLevel(7, 8);
+        ok('loading below-floor content keeps the gate open', kept.outgrown === true, JSON.stringify(kept));
+        const clearedLoad = await arena.clearOutgrownForLevel(7, 9);
+        ok('loading at-level content clears the gate immediately', clearedLoad.outgrown === false && db.profiles.get(7).outgrown === 0, JSON.stringify(clearedLoad));
+    }
+
+    {
+        // A gate clear on load must only touch the gate columns: another request
+        // can record an answer (coins/luck/floor) between the profile read and write.
+        const { db, query: baseQuery, now } = makeDb();
+        addUser(db, 8, 'Racer');
+        db.skills.push({ id: 9, name: 'Grade 9 math', track: 'algebra1', grade_band: 9 });
+        db.profiles.set(8, {
+            user_id: 8,
+            coins: 40,
+            lifetime_coins: 40,
+            luck_streak: 3,
+            ranked_floor: 9,
+            outgrown: 1,
+            outgrown_from: 8,
+            floor_since_id: null,
+            floor_updated_at: new Date(db.clock - 60 * 60 * 1000).toISOString(),
+            last_gate_at: new Date(db.clock - 60 * 60 * 1000).toISOString(),
+            last_gate_session_id: 704,
+            created_at: new Date(db.clock - 60 * 60 * 1000).toISOString()
+        });
+        let raced = false;
+        const query = async (sql, params = []) => {
+            const res = await baseQuery(sql, params);
+            if (!raced && String(sql).toLowerCase().includes('from arena_profiles where user_id = ?')) {
+                raced = true;
+                const row = db.profiles.get(8);
+                row.coins = 250;
+                row.lifetime_coins = 400;
+                row.luck_streak = 7;
+            }
+            return res;
+        };
+        const arena = createArena({ query, now });
+        const summary = await arena.summaryFor(8, { skillId: 9 });
+        const row = db.profiles.get(8);
+        ok(
+            'clearing the gate on load preserves concurrent Arena progress',
+            summary.outgrown === false &&
+                row.outgrown === 0 &&
+                row.coins === 250 &&
+                row.lifetime_coins === 400 &&
+                row.luck_streak === 7,
+            JSON.stringify({ outgrown: summary.outgrown, row })
         );
     }
 

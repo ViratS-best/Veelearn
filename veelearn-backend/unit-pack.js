@@ -18,6 +18,8 @@
 const skill = require('./vee-teaching-skill');
 const toolDefs = require('./vee-tools');
 const { runVeeAgent } = require('./vee-agent');
+const readingLevel = require('./reading-level');
+const objectiveFit = require('./objective-fit');
 
 const LETTERS = 'ABCDEFGH';
 const PACK_MIN = 8;
@@ -48,13 +50,18 @@ function lessonPrompt({
     courseTitle,
     targetTier,
     level,
-    fresh
+    fresh,
+    gradeBand
 } = {}) {
     const traps = (Array.isArray(misconceptions) ? misconceptions : []).filter(Boolean).slice(0, 4);
+    const readingRules = readingLevel.readingRules(gradeBand);
+    const objectiveLine = objectiveFit.objectiveLockLine({ skillName: title, frameMd: scope, gradeBand });
     return [
         `Write the learning section of a course for this skill: ${title}.`,
         unitLabel ? `It is part of ${unitLabel}.` : '',
         courseTitle ? `Course: ${courseTitle}.` : '',
+        readingRules ? `\n${readingRules}` : '',
+        objectiveLine ? `\n${objectiveLine}` : '',
         '',
         'The course outline below is the syllabus, not the lesson. It is background only: use at most a',
         'small part of it to know the topic and the scope. It names the topic and the skills.',
@@ -123,13 +130,18 @@ function lessonToolPrompt({
     courseTitle,
     targetTier,
     level,
-    fresh
+    fresh,
+    gradeBand
 } = {}) {
     const traps = (Array.isArray(misconceptions) ? misconceptions : []).filter(Boolean).slice(0, 4);
+    const readingRules = readingLevel.readingRules(gradeBand);
+    const objectiveLine = objectiveFit.objectiveLockLine({ skillName: title, frameMd: scope, gradeBand });
     return [
         `Write the learning section of a course for this skill: ${title}.`,
         unitLabel ? `It is part of ${unitLabel}.` : '',
         courseTitle ? `Course: ${courseTitle}.` : '',
+        readingRules ? `\n${readingRules}` : '',
+        objectiveLine ? `\n${objectiveLine}` : '',
         '',
         'The course outline below is the syllabus, not the lesson. It is background only: use at most a',
         'small part of it to know the topic and the scope. It names the topic and the skills.',
@@ -197,7 +209,14 @@ const TOOL_LESSON_SYSTEM_PROMPT =
     'never emit diagram JSON, canvas code, HTML or fenced diagrams.\n\n' +
     skill.TEACHING_SKILL +
     '\n\n' +
+    skill.READING_SKILL +
+    '\n\n' +
     toolDefs.TOOL_GUIDE;
+
+function toolLessonSystemPrompt(gradeBand) {
+    const rules = readingLevel.readingRules(gradeBand);
+    return rules ? `${TOOL_LESSON_SYSTEM_PROMPT}\n\n${rules}` : TOOL_LESSON_SYSTEM_PROMPT;
+}
 
 function visualEventsFromBlocks(blocks) {
     return (Array.isArray(blocks) ? blocks : [])
@@ -250,13 +269,15 @@ function parseStoredBlocks(raw) {
 }
 
 /** The questions brief: written from the lesson, laddered 1 → target tier. */
-function questionsPrompt({ title, lessonMd, targetTier, count, avoid } = {}) {
+function questionsPrompt({ title, lessonMd, targetTier, count, avoid, gradeBand } = {}) {
     const howMany = Math.max(PACK_MIN, Math.min(PACK_MAX, Number(count) || PACK_MIN));
     const tier = Math.min(4, Math.max(2, Number(targetTier) || 3));
     const avoidStems = (Array.isArray(avoid) ? avoid : [])
         .map((s) => String(s || '').replace(/\s+/g, ' ').trim().slice(0, 180))
         .filter(Boolean)
         .slice(0, 12);
+    const readingRules = readingLevel.readingRules(gradeBand);
+    const objectiveLine = objectiveFit.objectiveLockLine({ skillName: title, lessonMd, gradeBand });
     return [
         `You write practice questions for the lesson below (skill: ${title}).`,
         '',
@@ -265,6 +286,7 @@ function questionsPrompt({ title, lessonMd, targetTier, count, avoid } = {}) {
         '',
         `Write ${howMany} questions, easiest first, climbing from tier 1 to tier ${tier}.`,
         `The last two must be tier ${tier}: the same kind of question, and the same difficulty, as the hardest worked example in the lesson.`,
+        'Every question must test exactly the skill just taught in the lesson: the same operation, the same representation and grade-appropriate numbers. Never introduce a new operation. If the lesson teaches counting objects, every question counts objects - no addition or subtraction equations. If the lesson teaches addition, no subtraction questions, and vice versa.',
         'Every question must be solvable with the method the lesson teaches. Never use a technique the lesson does not show.',
         'Do not repeat a worked example from the lesson with the same numbers.',
         'Write your own fresh questions from the idea; the lesson is your guide to the level and method, not a list to copy.',
@@ -274,6 +296,8 @@ function questionsPrompt({ title, lessonMd, targetTier, count, avoid } = {}) {
         'hints are a ladder of exactly three: hint 1 names what to notice, hint 2 names the next concrete step, hint 3 leaves only the final arithmetic. No hint may state the answer or name the correct option.',
         'steps are the worked method in 2 to 4 short lines, the last line being the result.',
         'explanation says why the right answer works and why the tempting wrong one fails.',
+        readingRules ? `\n${readingRules}` : '',
+        objectiveLine ? `\n${objectiveLine}` : '',
         '',
         avoidStems.length ? `Do not repeat or paraphrase these existing questions:\n- ${avoidStems.join('\n- ')}` : '',
         '',
@@ -378,33 +402,44 @@ function createUnitPack({ query, log, chatStream, clean, visualJobs, agentStream
     const lessonInflight = new Map();
     const agentInflight = new Map();
 
-    async function loadRow(skillId, learnerLevel) {
+    async function loadRow(skillId, learnerLevel, gradeBand) {
         try {
             const rows = await query(
-                'SELECT id, skill_id, learner_level, lesson_md, lesson_blocks, question_ids, lesson_at FROM unit_packs WHERE skill_id = ? AND learner_level = ? LIMIT 1',
+                'SELECT id, skill_id, learner_level, lesson_md, lesson_blocks, question_ids, lesson_at, prompt_version FROM unit_packs WHERE skill_id = ? AND learner_level = ? LIMIT 1',
                 [Number(skillId), Number(learnerLevel || 0)]
             );
-            return rows[0] || null;
+            const row = rows[0] || null;
+            if (!row) return null;
+            // Low-grade packs written before the reading-level rules are stale:
+            // treat them as a cache miss so the lesson regenerates in simple words.
+            if (!readingLevel.packCacheFresh(row, gradeBand)) return null;
+            return row;
         } catch (e) {
             info(`[unit-pack] cache read skipped: ${e.message}`);
             return null;
         }
     }
 
-    async function saveRow(skillId, learnerLevel, { lessonMd, lessonBlocks, questionIds } = {}) {
+    async function saveRow(
+        skillId,
+        learnerLevel,
+        { lessonMd, lessonBlocks, questionIds, gradeBand, invalidateQuestions = false } = {}
+    ) {
         const level = Number(learnerLevel || 0);
         const blocksJson =
             lessonBlocks !== undefined && lessonBlocks !== null ? JSON.stringify(lessonBlocks).slice(0, 1000000) : null;
+        const promptVersion = readingLevel.packPromptVersion(gradeBand);
         try {
             await query(
-                `INSERT IGNORE INTO unit_packs (skill_id, learner_level, lesson_md, question_ids, lesson_blocks, lesson_at)
-                 VALUES (?, ?, ?, ?, ?, NOW())`,
+                `INSERT IGNORE INTO unit_packs (skill_id, learner_level, lesson_md, question_ids, lesson_blocks, lesson_at, prompt_version)
+                 VALUES (?, ?, ?, ?, ?, NOW(), ?)`,
                 [
                     Number(skillId),
                     level,
                     lessonMd != null ? String(lessonMd).slice(0, 60000) : null,
                     questionIds ? JSON.stringify(questionIds.slice(0, 40)) : null,
-                    blocksJson
+                    blocksJson,
+                    promptVersion
                 ]
             );
             if (lessonMd != null) {
@@ -414,7 +449,9 @@ function createUnitPack({ query, log, chatStream, clean, visualJobs, agentStream
                     level
                 ]);
             }
-            if (blocksJson != null) {
+            if (lessonMd != null || blocksJson != null) {
+                // A markdown-only rewrite must drop old ordered blocks, or the next
+                // cached read would keep rendering the previous lesson's blocks.
                 await query('UPDATE unit_packs SET lesson_blocks = ?, lesson_at = NOW() WHERE skill_id = ? AND learner_level = ?', [
                     blocksJson,
                     Number(skillId),
@@ -427,7 +464,20 @@ function createUnitPack({ query, log, chatStream, clean, visualJobs, agentStream
                     Number(skillId),
                     level
                 ]);
+            } else if (invalidateQuestions) {
+                // A new lesson invalidates the questions written from the old one;
+                // prompt_version alone would make the stale ids look fresh.
+                await query('UPDATE unit_packs SET question_ids = ? WHERE skill_id = ? AND learner_level = ?', [
+                    null,
+                    Number(skillId),
+                    level
+                ]);
             }
+            await query('UPDATE unit_packs SET prompt_version = ? WHERE skill_id = ? AND learner_level = ?', [
+                promptVersion,
+                Number(skillId),
+                level
+            ]);
         } catch (e) {
             info(`[unit-pack] cache write skipped: ${e.message}`);
         }
@@ -446,6 +496,7 @@ function createUnitPack({ query, log, chatStream, clean, visualJobs, agentStream
         unitLabel,
         courseTitle,
         targetTier = 3,
+        gradeBand,
         onDelta,
         onBlock,
         onBlockDelta,
@@ -476,7 +527,7 @@ function createUnitPack({ query, log, chatStream, clean, visualJobs, agentStream
                 }
             }
         };
-        const cached = fresh ? null : await loadRow(skillId, learnerLevel);
+        const cached = fresh ? null : await loadRow(skillId, learnerLevel, gradeBand);
         if (cached && cached.lesson_md && String(cached.lesson_md).trim().length >= 120) {
             const stored = String(cached.lesson_md);
             const storedBlocks = parseStoredBlocks(cached.lesson_blocks);
@@ -502,7 +553,7 @@ function createUnitPack({ query, log, chatStream, clean, visualJobs, agentStream
                 // Older cached lessons may have no diagram (or a broken one): repair on
                 // read so every lesson the learner opens has a picture to look at.
                 const fixed = skill.ensureLessonDiagram(stored);
-                if (fixed.changed) await saveRow(skillId, learnerLevel, { lessonMd: fixed.text });
+                if (fixed.changed) await saveRow(skillId, learnerLevel, { lessonMd: fixed.text, gradeBand });
                 const text = fixed.text;
                 if (typeof onDelta === 'function') onDelta(text);
                 return { ok: true, text, cached: true, fallback: false };
@@ -538,7 +589,8 @@ function createUnitPack({ query, log, chatStream, clean, visualJobs, agentStream
                     courseTitle,
                     targetTier,
                     level: Number(learnerLevel || 0),
-                    fresh
+                    fresh,
+                    gradeBand
                 });
                 const context =
                     `Lesson on ${title || 'this skill'}. ` +
@@ -547,7 +599,7 @@ function createUnitPack({ query, log, chatStream, clean, visualJobs, agentStream
                 const work = (async () => {
                     const agentOut = await runVeeAgent({
                         messages: [
-                            { role: 'system', content: TOOL_LESSON_SYSTEM_PROMPT },
+                            { role: 'system', content: toolLessonSystemPrompt(gradeBand) },
                             { role: 'user', content: prompt }
                         ],
                         maxVisuals: 3,
@@ -627,9 +679,16 @@ function createUnitPack({ query, log, chatStream, clean, visualJobs, agentStream
                         }
                     }
                     const lessonText = toolDefs.blocksToMarkdown(blocks);
+                    const guard = readingLevel.readabilityGuard(lessonText, gradeBand);
+                    if (!guard.ok) {
+                        info(`[unit-pack] tool lesson readability guard: ${guard.issues.join('; ')} — falling back to the guarded lesson writer`);
+                        return null;
+                    }
                     await saveRow(skillId, learnerLevel, {
                         lessonMd: lessonText,
-                        lessonBlocks: blocks
+                        lessonBlocks: blocks,
+                        gradeBand,
+                        invalidateQuestions: true
                     });
                     return {
                         ok: true,
@@ -675,7 +734,8 @@ function createUnitPack({ query, log, chatStream, clean, visualJobs, agentStream
             courseTitle,
             targetTier,
             level: Number(learnerLevel || 0),
-            fresh
+            fresh,
+            gradeBand
         });
 
         if (typeof chatStream !== 'function') {
@@ -687,7 +747,7 @@ function createUnitPack({ query, log, chatStream, clean, visualJobs, agentStream
             try {
                 return await chatStream(
                     [
-                        { role: 'system', content: skill.LESSON_SYSTEM_PROMPT },
+                        { role: 'system', content: skill.lessonSystemPrompt(gradeBand) },
                         { role: 'user', content: body }
                     ],
                     {
@@ -719,9 +779,19 @@ function createUnitPack({ query, log, chatStream, clean, visualJobs, agentStream
                 text = cleanLesson(String(raw || '').trim(), { requireHeading: true });
             }
             if (!text) return '';
+            const guard = readingLevel.readabilityGuard(text, gradeBand);
+            if (!guard.ok) {
+                info(`[unit-pack] readability retry: ${guard.issues.join('; ')}`);
+                const retryRaw = await attempt(guard.retryInstruction);
+                const retryText = cleanLesson(String(retryRaw || '').trim(), { requireHeading: true });
+                if (retryText) {
+                    const retryGuard = readingLevel.readabilityGuard(retryText, gradeBand);
+                    if (retryGuard.ok || retryGuard.issues.length <= guard.issues.length) text = retryText;
+                }
+            }
             const fixed = skill.ensureLessonDiagram(text);
             text = fixed.text;
-            await saveRow(skillId, learnerLevel, { lessonMd: text });
+            await saveRow(skillId, learnerLevel, { lessonMd: text, gradeBand, invalidateQuestions: true });
             return text;
         })();
 
@@ -736,8 +806,8 @@ function createUnitPack({ query, log, chatStream, clean, visualJobs, agentStream
     }
 
     /** The cached question ids for a pack, in the order they were written. */
-    async function cachedQuestions(skillId, learnerLevel) {
-        const row = await loadRow(skillId, learnerLevel);
+    async function cachedQuestions(skillId, learnerLevel, gradeBand) {
+        const row = await loadRow(skillId, learnerLevel, gradeBand);
         if (!row || !row.question_ids) return [];
         try {
             const ids = JSON.parse(row.question_ids);
@@ -790,6 +860,7 @@ function createUnitPack({ query, log, chatStream, clean, visualJobs, agentStream
         courseTitle,
         courseId,
         targetTier = 3,
+        gradeBand,
         count = PACK_MIN,
         force = false
     } = {}) {
@@ -799,7 +870,7 @@ function createUnitPack({ query, log, chatStream, clean, visualJobs, agentStream
         const busy = running.get(key);
         if (busy) return busy;
         if (!force) {
-            const have = await cachedQuestions(skillId, learnerLevel);
+            const have = await cachedQuestions(skillId, learnerLevel, gradeBand);
             // A usable pack is not rewritten just because the model returned fewer
             // questions than asked: four is enough to teach and practise with.
             if (have.length >= 4) return have;
@@ -808,7 +879,7 @@ function createUnitPack({ query, log, chatStream, clean, visualJobs, agentStream
         const work = (async () => {
             // The questions are written from the lesson, so a pack with no lesson
             // yet writes one first (no streaming: nobody is watching this one).
-            let row = await loadRow(skillId, learnerLevel);
+            let row = await loadRow(skillId, learnerLevel, gradeBand);
             let lessonMd = row && row.lesson_md ? String(row.lesson_md) : '';
             if (!lessonMd) {
                 // The intro may be streaming this lesson right now; take its text
@@ -825,13 +896,14 @@ function createUnitPack({ query, log, chatStream, clean, visualJobs, agentStream
                     misconceptions,
                     unitLabel,
                     courseTitle,
-                    targetTier
+                    targetTier,
+                    gradeBand
                 });
                 lessonMd = made && made.text ? String(made.text) : '';
             }
-            if (!lessonMd) return cachedQuestions(skillId, learnerLevel);
+            if (!lessonMd) return cachedQuestions(skillId, learnerLevel, gradeBand);
 
-            const existing = await cachedQuestions(skillId, learnerLevel);
+            const existing = await cachedQuestions(skillId, learnerLevel, gradeBand);
             let raw = '';
             try {
                 raw = await require('./ai-chat').aiChatCompletion(
@@ -840,7 +912,8 @@ function createUnitPack({ query, log, chatStream, clean, visualJobs, agentStream
                             role: 'system',
                             content:
                                 'You are Vee, writing practice questions for your own lesson. Reply with JSON only, no prose, no code fences. ' +
-                                'Work every question yourself before you set its key, and never use emojis or ASCII art.'
+                                'Work every question yourself before you set its key, and never use emojis or ASCII art. ' +
+                                skill.READING_SKILL
                         },
                         {
                             role: 'user',
@@ -849,7 +922,8 @@ function createUnitPack({ query, log, chatStream, clean, visualJobs, agentStream
                                 lessonMd,
                                 targetTier,
                                 count,
-                                avoid: existing
+                                avoid: existing,
+                                gradeBand
                             })
                         }
                     ],
@@ -870,9 +944,14 @@ function createUnitPack({ query, log, chatStream, clean, visualJobs, agentStream
             const tierMax = Math.min(4, Math.max(2, Number(targetTier) || 3));
             const seen = new Set();
             const ids = existing.slice();
+            const fitCtx = { skillName: title || 'this skill', lessonMd, gradeBand };
             for (const rawQuestion of list) {
                 const item = cleanQuestion(rawQuestion, { tierMax });
                 if (!item) continue;
+                if (!objectiveFit.questionFitsObjective(item, fitCtx)) {
+                    info(`[unit-pack] dropped a question that did not match the lesson objective: ${item.stem.slice(0, 80)}`);
+                    continue;
+                }
                 const dedupe = item.stem.toLowerCase();
                 if (seen.has(dedupe)) continue;
                 seen.add(dedupe);
@@ -880,7 +959,7 @@ function createUnitPack({ query, log, chatStream, clean, visualJobs, agentStream
                 if (id && !ids.includes(id)) ids.push(id);
             }
             if (ids.length) {
-                await saveRow(skillId, learnerLevel, { questionIds: ids });
+                await saveRow(skillId, learnerLevel, { questionIds: ids, gradeBand });
                 try {
                     require('./embeddings').queueQuestions(ids);
                 } catch (_) {
@@ -913,6 +992,8 @@ module.exports = createUnitPack;
 module.exports.lessonPrompt = lessonPrompt;
 module.exports.lessonToolPrompt = lessonToolPrompt;
 module.exports.questionsPrompt = questionsPrompt;
+module.exports.toolLessonSystemPrompt = toolLessonSystemPrompt;
+module.exports.TOOL_LESSON_SYSTEM_PROMPT = TOOL_LESSON_SYSTEM_PROMPT;
 module.exports.cleanQuestion = cleanQuestion;
 module.exports.parseJsonLoose = parseJsonLoose;
 module.exports.LESSON_HEADINGS = LESSON_HEADINGS;
