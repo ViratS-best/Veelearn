@@ -1,0 +1,79 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 640" role="img" aria-labelledby="t d">
+  <title id="t">Three views of the same algebra idea</title>
+  <desc id="d">A balance scale with three x triangles, a parabola on a grid, and a row of growing blocks sit beside the equation 3x plus 5 equals 11.</desc>
+  <rect width="1200" height="640" rx="40" fill="#FAEFE1"/>
+  <circle cx="198" cy="150" r="182" fill="#F8DEC6"/>
+  <circle cx="1010" cy="532" r="170" fill="#F4E2CC"/>
+  <g fill="#DCC5AB" opacity=".55">
+    <circle cx="72" cy="72" r="5"/><circle cx="112" cy="72" r="5"/><circle cx="72" cy="112" r="5"/><circle cx="112" cy="112" r="5"/>
+    <circle cx="1084" cy="82" r="5"/><circle cx="1124" cy="82" r="5"/><circle cx="1084" cy="122" r="5"/><circle cx="1124" cy="122" r="5"/>
+  </g>
+
+  <!-- large balance scale -->
+  <g>
+    <rect x="252" y="512" width="270" height="28" rx="14" fill="#8F7C6A"/>
+    <path d="M360 512V392h54v120z" fill="#B6A28D"/>
+    <circle cx="387" cy="374" r="26" fill="#7B6755"/>
+    <circle cx="387" cy="374" r="10" fill="#F3E7D8"/>
+    <rect x="132" y="358" width="510" height="22" rx="11" fill="#4B3A2E"/>
+    <rect x="132" y="358" width="510" height="7" rx="3.5" fill="#6B5544" opacity=".7"/>
+
+    <g stroke="#BCA791" stroke-width="5" stroke-linecap="round"><path d="M202 380V482M290 380V482"/></g>
+    <rect x="86" y="476" width="320" height="20" rx="10" fill="#D9C8B6"/>
+    <path d="M106 496h280c-16 36-70 58-140 58s-124-22-140-58z" fill="#EFE2D2"/>
+    <circle cx="246" cy="482" r="11" fill="#B6A28D"/>
+
+    <g stroke="#BCA791" stroke-width="5" stroke-linecap="round"><path d="M492 380V482M580 380V482"/></g>
+    <rect x="436" y="476" width="200" height="20" rx="10" fill="#D9C8B6"/>
+    <path d="M452 496h168c-12 34-48 54-84 54s-72-20-84-54z" fill="#EFE2D2"/>
+    <circle cx="536" cy="482" r="11" fill="#B6A28D"/>
+
+    <!-- x triangles -->
+    <g font-family="Georgia, 'Times New Roman', serif" font-style="italic" font-weight="700" font-size="44" text-anchor="middle" fill="#3E2408">
+      <path d="M204 476L246 400l42 76z" fill="#F59E0B" stroke="#C8780B" stroke-width="4" stroke-linejoin="round"/><text x="246" y="460">x</text>
+      <path d="M204 406L246 330l42 76z" fill="#F59E0B" stroke="#C8780B" stroke-width="4" stroke-linejoin="round"/><text x="246" y="390">x</text>
+      <path d="M204 336L246 260l42 76z" fill="#F59E0B" stroke="#C8780B" stroke-width="4" stroke-linejoin="round"/><text x="246" y="320">x</text>
+    </g>
+    <!-- weight 5 -->
+    <path d="M300 420v-14a10 10 0 0 1 10-10h16a10 10 0 0 1 10 10v14" fill="none" stroke="#9D9387" stroke-width="5"/>
+    <path d="M288 420h60l10 54h-80z" fill="#DDD7CE" stroke="#9D9387" stroke-width="4" stroke-linejoin="round"/>
+    <text x="318" y="460" text-anchor="middle" font-family="Georgia, 'Times New Roman', serif" font-weight="700" font-size="36" fill="#4B4036">5</text>
+    <!-- weight 11 -->
+    <path d="M516 392v-16a12 12 0 0 1 12-12h16a12 12 0 0 1 12 12v16" fill="none" stroke="#9D9387" stroke-width="5"/>
+    <path d="M492 392h88l12 82h-112z" fill="#DDD7CE" stroke="#9D9387" stroke-width="4" stroke-linejoin="round"/>
+    <text x="536" y="450" text-anchor="middle" font-family="Georgia, 'Times New Roman', serif" font-weight="700" font-size="42" fill="#4B4036">11</text>
+  </g>
+
+  <!-- equation card -->
+  <g transform="rotate(2 880 214)">
+    <rect x="682" y="108" width="402" height="214" rx="34" fill="#FFFDF9" stroke="#E8D6C1" stroke-width="4"/>
+    <text x="883" y="168" text-anchor="middle" font-family="Segoe UI, system-ui, sans-serif" font-size="16" font-weight="700" letter-spacing="2.4" fill="#9A7B63">ONE IDEA, THREE DOORS</text>
+    <text x="883" y="240" text-anchor="middle" font-family="Georgia, 'Times New Roman', serif" font-style="italic" font-size="58" fill="#2A1B12">3x + 5 = 11</text>
+    <rect x="810" y="266" width="146" height="40" rx="20" fill="#FCE3D2"/>
+    <text x="883" y="294" text-anchor="middle" font-family="Georgia, 'Times New Roman', serif" font-style="italic" font-weight="700" font-size="25" fill="#9A3412">x = 2</text>
+  </g>
+
+  <!-- parabola mini card -->
+  <g transform="rotate(-3 930 434)">
+    <rect x="748" y="342" width="356" height="220" rx="28" fill="#FFFDF9" stroke="#E8D6C1" stroke-width="4"/>
+    <g stroke="#EFE0CE" stroke-width="1.5"><path d="M778 382h296M778 416h296M778 450h296M778 484h296M778 518h296M808 360v180M858 360v180M908 360v180M958 360v180M1008 360v180M1058 360v180"/></g>
+    <path d="M796 432h262" stroke="#2A1B12" stroke-width="3" stroke-linecap="round"/>
+    <path d="M950 362v168" stroke="#2A1B12" stroke-width="3" stroke-linecap="round"/>
+    <path d="M822 398Q950 620 1078 398" fill="none" stroke="#C2410C" stroke-width="6" stroke-linecap="round"/>
+    <circle cx="880" cy="432" r="8" fill="#F59E0B" stroke="#2A1B12" stroke-width="2.5"/>
+    <circle cx="1020" cy="432" r="8" fill="#F59E0B" stroke="#2A1B12" stroke-width="2.5"/>
+    <circle cx="950" cy="501" r="9" fill="#0F766E" stroke="#FFFDF9" stroke-width="3"/>
+    <text x="1072" y="384" text-anchor="end" font-family="Georgia, 'Times New Roman', serif" font-style="italic" font-size="20" fill="#7C6656">y = x² − 4</text>
+  </g>
+
+  <!-- block pattern card -->
+  <g transform="rotate(4 1000 160)">
+    <rect x="906" y="42" width="238" height="122" rx="24" fill="#FFFDF9" stroke="#E8D6C1" stroke-width="4"/>
+    <g>
+      <rect x="934" y="116" width="18" height="18" rx="4" fill="#F6BA45" stroke="#DA961E" stroke-width="2"/><rect x="956" y="116" width="18" height="18" rx="4" fill="#F6BA45" stroke="#DA961E" stroke-width="2"/><rect x="978" y="116" width="18" height="18" rx="4" fill="#F6BA45" stroke="#DA961E" stroke-width="2"/><rect x="1000" y="116" width="18" height="18" rx="4" fill="#F6BA45" stroke="#DA961E" stroke-width="2"/>
+      <rect x="1000" y="94" width="18" height="18" rx="4" fill="#F28B1E" stroke="#C96C0C" stroke-width="2"/><rect x="1000" y="72" width="18" height="18" rx="4" fill="#F28B1E" stroke="#C96C0C" stroke-width="2"/><rect x="1000" y="50" width="18" height="18" rx="4" fill="#F28B1E" stroke="#C96C0C" stroke-width="2"/>
+    </g>
+    <text x="1054" y="96" font-family="Georgia, 'Times New Roman', serif" font-style="italic" font-size="25" fill="#2A1B12">+3 each</text>
+    <text x="1054" y="128" font-family="Segoe UI, system-ui, sans-serif" font-size="15" font-weight="700" fill="#9A6B1F">STEP</text>
+  </g>
+</svg>

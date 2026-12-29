@@ -794,14 +794,16 @@ function createUnitPack({ query, log, chatStream, clean, visualJobs, agentStream
         force = false
     } = {}) {
         const key = `${Number(skillId)}|${Number(learnerLevel || 0)}`;
+        // A pack that is being written or expanded right now already has a
+        // promise: join it instead of handing back the stale cached list.
+        const busy = running.get(key);
+        if (busy) return busy;
         if (!force) {
             const have = await cachedQuestions(skillId, learnerLevel);
             // A usable pack is not rewritten just because the model returned fewer
             // questions than asked: four is enough to teach and practise with.
             if (have.length >= 4) return have;
         }
-        const busy = running.get(key);
-        if (busy) return busy;
 
         const work = (async () => {
             // The questions are written from the lesson, so a pack with no lesson

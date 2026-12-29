@@ -98,12 +98,13 @@
     ]
   }
   </script>
-  <link rel="stylesheet" href="../vee-warm.css?v=3" />
-  <link rel="stylesheet" href="../blog-warm.css?v=11" />
+  <link rel="stylesheet" href="../vee-warm.css?v=4" />
+  <link rel="stylesheet" href="../blog-warm.css?v=12" />
   <link rel="stylesheet" href="../site-motion.css?v=1" />
   <link rel="stylesheet" href="../blog-motion.css?v=3" />
+  <link rel="stylesheet" href="../blog-enhance.css?v=1" />
 </head>
-<body class="blog-article">
+<body class="blog-article" data-subject="chemistry" data-slug="chemistry-practice-problems" data-cover="cover-chemistry" data-art="fig-molecule" data-date="2026-12-01" data-readtime="20 min read">
   <a class="vl-skip" href="#main">Skip to content</a>
   <header class="site-head">
     <div class="wrap">
@@ -124,7 +125,7 @@
     <section class="hero">
       <div class="wrap">
         <h1>Chemistry practice problems: <span class="hl">one mole map</span>, ten questions, no guessing</h1>
-        <p class="lede">Stoichiometry feels like a different problem every week because the surface changes and the structure does not. A gram-to-gram question, a titration, a gas volume and a limiting-reagent question are the same four moves in a different order. This page gives you the map first — the four boxes and the only arrows you are allowed to travel — and then ten problems that climb from a one-step conversion to a reaction where one reactant runs out and you have to say how much of the other is left. Every solution is worked in full, with the units carried, and each one names the step where students usually stop.</p>
+        <p class="lede">Stoichiometry feels like a different problem every week because the surface changes and the structure does not. A gram-to-gram question, a titration, a gas volume and a limiting-reagent question are the same four moves in a different order. This page gives you the map first, the four boxes and the only arrows you are allowed to travel, and then ten problems that climb from a one-step conversion to a reaction where one reactant runs out and you have to say how much of the other is left. Every solution is worked in full, with the units carried, and each one names the step where students usually stop.</p>
         <div class="hero-cta">
           <a class="btn btn-primary btn-lg" href="/index.html?auth=register&amp;from=blog-chemistry-practice-problems-hero">Practise with feedback</a>
           <a class="btn btn-ghost btn-lg" href="#mole-map">See the mole map</a>
@@ -169,7 +170,7 @@
           <h2>Why stoichiometry feels different every time (it is not)</h2>
           <p>The surface changes because the units change. The structure never does.</p>
         </div>
-        <p>In one week you are converting grams of zinc to grams of zinc chloride, the next you are finding the volume of gas produced by decomposing a carbonate, and the week after you are given a solution's concentration and asked how much precipitate forms. Those look like three topics. They are one procedure with three different front doors and three different back doors. The front door is whichever quantity you were given — a mass, a volume of solution, a volume of gas, a number of particles. The back door is whichever quantity you were asked for. The middle is always the same.</p>
+        <p>In one week you are converting grams of zinc to grams of zinc chloride, the next you are finding the volume of gas produced by decomposing a carbonate, and the week after you are given a solution's concentration and asked how much precipitate forms. Those look like three topics. They are one procedure with three different front doors and three different back doors. The front door is whichever quantity you were given, a mass, a volume of solution, a volume of gas, a number of particles. The back door is whichever quantity you were asked for. The middle is always the same.</p>
         <p>That is why students who memorise formulas per problem type struggle while students who learn the map once do not. If you have five separate procedures you must first decide which one applies, and under exam pressure you will sometimes decide wrong. If you have one procedure with interchangeable doors, the decision disappears.</p>
         <p>There is a second reason the topic feels inconsistent, and it is worth saying plainly: most textbook problems are chosen so the arithmetic comes out tidily, and real chemistry does not. When a homework answer is exactly 0.500 mol you can be fairly sure you are right. When it is 0.4995 you have to trust the method instead of the neatness. That is precisely why the method needs to be automatic before the numbers get ugly.</p>
       </div>
@@ -200,18 +201,18 @@
             </table>
           </div>
         </div>
-        <p style="margin-top:20px;">The constraint is the whole point: <strong>there is exactly one arrow out of box 1 and exactly one arrow into box 4.</strong> You never convert grams of A directly to grams of B. You never use the mole ratio on a mass. If you find yourself writing a ratio between two masses, stop — that is the error, and it usually comes from trying to skip the middle because the middle feels like extra work. It is not extra work; it is the only work.</p>
+        <p style="margin-top:20px;">The constraint is the whole point: <strong>there is exactly one arrow out of box 1 and exactly one arrow into box 4.</strong> You never convert grams of A directly to grams of B. You never use the mole ratio on a mass. If you find yourself writing a ratio between two masses, stop, that is the error, and it usually comes from trying to skip the middle because the middle feels like extra work. It is not extra work; it is the only work.</p>
       </div>
     </section>
 
     <section class="section">
       <div class="wrap">
         <div class="section-head">
-          <h2>Step 1 — grams to moles, and the molar mass mistake that starts everything wrong</h2>
+          <h2>Step 1: grams to moles, and the molar mass mistake that starts everything wrong</h2>
           <p>Almost every wrong answer downstream begins with a molar mass that was read too quickly.</p>
         </div>
         <p>Molar mass is the sum of the atomic masses of every atom in the formula, and the errors are consistent enough to list. <strong>Subscripts are per element, not per formula.</strong> In Ca(OH)<sub>2</sub> there are two oxygens and two hydrogens, because the bracket multiplies the whole group, which is why its molar mass is 40.08 + 2(16.00) + 2(1.01) = 74.10 g/mol rather than 56.08. <strong>Hydrates carry their water.</strong> CuSO<sub>4</sub>·5H<sub>2</sub>O is 249.7 g/mol, not 159.6, and a student who forgets the five waters is off by more than half. <strong>Diatomic elements are pairs.</strong> Hydrogen gas is H<sub>2</sub> at 2.016 g/mol, chlorine is Cl<sub>2</sub> at 70.90, and using 35.45 for chlorine gas is the single most common molar mass error in limiting-reagent problems.</p>
-        <p>Two habits make this reliable. First, write the molar mass calculation out — "N<sub>2</sub>: 2 × 14.007 = 28.014 g/mol" — rather than retrieving a number you half-remember. Second, do a rough order-of-magnitude check: a small organic molecule is tens of grams per mole, a transition-metal salt is often one to three hundred. If you compute 4.4 g/mol for something containing carbon and oxygen, you have dropped a digit rather than discovered something new.</p>
+        <p>Two habits make this reliable. First, write the molar mass calculation out, "N<sub>2</sub>: 2 × 14.007 = 28.014 g/mol", rather than retrieving a number you half-remember. Second, do a rough order-of-magnitude check: a small organic molecule is tens of grams per mole, a transition-metal salt is often one to three hundred. If you compute 4.4 g/mol for something containing carbon and oxygen, you have dropped a digit rather than discovered something new.</p>
         <p>Significant figures matter here more than students expect, because the molar mass is often the limiting precision. Use at least four significant figures in atomic masses, keep the extra digits through the calculation, and round only at the end. Rounding 28.014 to 28 midway through a problem is usually harmless; rounding 44.009 to 44 is usually harmless too. Rounding 100.086 to 100 is not, and it is the kind of shortcut that turns a correct method into an answer the grader marks wrong.</p>
       </div>
     </section>
@@ -219,11 +220,11 @@
     <section class="section">
       <div class="wrap">
         <div class="section-head">
-          <h2>Step 2 — the mole ratio, and how to read it off a balanced equation</h2>
+          <h2>Step 2: the mole ratio, and how to read it off a balanced equation</h2>
           <p>The coefficients are a recipe, and the recipe is per mole, not per gram.</p>
         </div>
-        <p>In 2H<sub>2</sub> + O<sub>2</sub> → 2H<sub>2</sub>O, the coefficients say that two moles of hydrogen react with one mole of oxygen to make two moles of water. They do not say that two grams react with one gram — that would be a different and wrong statement, because a mole of oxygen weighs sixteen times a mole of hydrogen. This is why the ratio can only be applied at the mole box: it is a particle-level statement, and only moles count particles.</p>
-        <p>Reading the ratio in the direction you need is a small skill that causes a large number of errors. Write it as a fraction with the substance you want on top and the substance you have on the bottom, then check that the substance you have cancels. If you want moles of water from moles of hydrogen in the equation above, the fraction is 2 mol H<sub>2</sub>O over 2 mol H<sub>2</sub>, and the H<sub>2</sub> cancels. If you want moles of hydrogen from moles of water, you invert it. Getting this backwards produces an answer that is wrong by the square of the ratio, which is often a factor of four — suspiciously neat, and therefore easy to miss.</p>
+        <p>In 2H<sub>2</sub> + O<sub>2</sub> → 2H<sub>2</sub>O, the coefficients say that two moles of hydrogen react with one mole of oxygen to make two moles of water. They do not say that two grams react with one gram, that would be a different and wrong statement, because a mole of oxygen weighs sixteen times a mole of hydrogen. This is why the ratio can only be applied at the mole box: it is a particle-level statement, and only moles count particles.</p>
+        <p>Reading the ratio in the direction you need is a small skill that causes a large number of errors. Write it as a fraction with the substance you want on top and the substance you have on the bottom, then check that the substance you have cancels. If you want moles of water from moles of hydrogen in the equation above, the fraction is 2 mol H<sub>2</sub>O over 2 mol H<sub>2</sub>, and the H<sub>2</sub> cancels. If you want moles of hydrogen from moles of water, you invert it. Getting this backwards produces an answer that is wrong by the square of the ratio, which is often a factor of four, suspiciously neat, and therefore easy to miss.</p>
         <p>One more discipline: balance the equation before you do anything else, and write the balanced version at the top of your working. An unbalanced equation gives a ratio that is wrong in a way no amount of careful arithmetic can rescue, and it is the hardest error to spot afterwards because the working looks immaculate.</p>
       </div>
     </section>
@@ -231,10 +232,10 @@
     <section class="section">
       <div class="wrap">
         <div class="section-head">
-          <h2>Step 3 — moles back to grams, or to litres, or to particles</h2>
+          <h2>Step 3: moles back to grams, or to litres, or to particles</h2>
           <p>The exit door depends entirely on the unit in the question.</p>
         </div>
-        <p>If the question asks for a mass, multiply by molar mass and the answer is in grams. If it asks for a volume of gas, multiply by the molar volume — 22.4 L/mol at standard temperature and pressure (273 K, 1 atm), or about 24.5 L/mol at room temperature and pressure — and check which conditions the question specified, because using the wrong one is a 9% error that looks like a rounding problem. If it asks for a number of particles, multiply by 6.022 × 10²³. If it asks for a concentration, divide the moles by the volume of solution in litres, not the volume of solvent, and remember that the total volume after mixing is not usually the sum of the two volumes you started with.</p>
+        <p>If the question asks for a mass, multiply by molar mass and the answer is in grams. If it asks for a volume of gas, multiply by the molar volume, 22.4 L/mol at standard temperature and pressure (273 K, 1 atm), or about 24.5 L/mol at room temperature and pressure, and check which conditions the question specified, because using the wrong one is a 9% error that looks like a rounding problem. If it asks for a number of particles, multiply by 6.022 × 10²³. If it asks for a concentration, divide the moles by the volume of solution in litres, not the volume of solvent, and remember that the total volume after mixing is not usually the sum of the two volumes you started with.</p>
         <p>The frequent failure here is answering a question that was not asked. A stem that says "what mass of precipitate forms" wants grams, and a student who stops at 0.100 mol has done the chemistry correctly and the question incorrectly. Read the last line of the stem before you start, write the target unit at the top of the page, and finish there. That single habit prevents more lost marks than any amount of extra practice.</p>
       </div>
     </section>
@@ -246,27 +247,27 @@
           <p>Warm-ups, but do them in full. The routine is the point, not the difficulty.</p>
         </div>
 
-        <p><strong>Problem 1 — ammonia synthesis.</strong> Nitrogen reacts with hydrogen: N<sub>2</sub> + 3H<sub>2</sub> → 2NH<sub>3</sub>. What mass of ammonia forms from 28.0 g of nitrogen with excess hydrogen?</p>
+        <p><strong>Problem 1, ammonia synthesis.</strong> Nitrogen reacts with hydrogen: N<sub>2</sub> + 3H<sub>2</sub> → 2NH<sub>3</sub>. What mass of ammonia forms from 28.0 g of nitrogen with excess hydrogen?</p>
         <div class="callout">
           <p><strong>Solution.</strong> Molar mass of N<sub>2</sub> = 2 × 14.007 = 28.014 g/mol, so moles of N<sub>2</sub> = 28.0 / 28.014 = 0.9995 mol.</p>
           <p>Ratio: 1 mol N<sub>2</sub> gives 2 mol NH<sub>3</sub>, so moles of NH<sub>3</sub> = 0.9995 × 2 = 1.999 mol.</p>
           <p>Molar mass of NH<sub>3</sub> = 14.007 + 3(1.008) = 17.031 g/mol, so mass = 1.999 × 17.031 = <strong>34.0 g NH<sub>3</sub></strong>.</p>
-          <p><strong>Where students stop.</strong> At 1.999 mol, because the number looks finished. It is not: the question asked for a mass. Notice also that 28.0 g is almost exactly one mole of N<sub>2</sub>, which is why the answer is almost exactly two moles of ammonia. That kind of recognition is worth developing — it gives you a rough answer to check against.</p>
+          <p><strong>Where students stop.</strong> At 1.999 mol, because the number looks finished. It is not: the question asked for a mass. Notice also that 28.0 g is almost exactly one mole of N<sub>2</sub>, which is why the answer is almost exactly two moles of ammonia. That kind of recognition is worth developing, it gives you a rough answer to check against.</p>
         </div>
 
-        <p><strong>Problem 2 — methane combustion.</strong> Methane burns: CH<sub>4</sub> + 2O<sub>2</sub> → CO<sub>2</sub> + 2H<sub>2</sub>O. What mass of carbon dioxide forms from 16.0 g of methane with excess oxygen?</p>
+        <p><strong>Problem 2, methane combustion.</strong> Methane burns: CH<sub>4</sub> + 2O<sub>2</sub> → CO<sub>2</sub> + 2H<sub>2</sub>O. What mass of carbon dioxide forms from 16.0 g of methane with excess oxygen?</p>
         <div class="callout">
           <p><strong>Solution.</strong> Molar mass of CH<sub>4</sub> = 12.011 + 4(1.008) = 16.043 g/mol, so moles = 16.0 / 16.043 = 0.9973 mol.</p>
           <p>Ratio: 1 mol CH<sub>4</sub> gives 1 mol CO<sub>2</sub>, so moles of CO<sub>2</sub> = 0.9973 mol.</p>
           <p>Molar mass of CO<sub>2</sub> = 12.011 + 2(15.999) = 44.009 g/mol, so mass = 0.9973 × 44.009 = <strong>43.9 g CO<sub>2</sub></strong>.</p>
-          <p><strong>Where students stop.</strong> They assume the 1:1 ratio means equal masses. It means equal moles, and a mole of CO<sub>2</sub> is 2.7 times heavier than a mole of methane — which is why 16 g of fuel produces 44 g of gas. The mass appears to grow because oxygen is being added, and that is not a violation of conservation: count the oxygen atoms on both sides.</p>
+          <p><strong>Where students stop.</strong> They assume the 1:1 ratio means equal masses. It means equal moles, and a mole of CO<sub>2</sub> is 2.7 times heavier than a mole of methane, which is why 16 g of fuel produces 44 g of gas. The mass appears to grow because oxygen is being added, and that is not a violation of conservation: count the oxygen atoms on both sides.</p>
         </div>
 
-        <p><strong>Problem 3 — decomposing limestone.</strong> Calcium carbonate decomposes on heating: CaCO<sub>3</sub> → CaO + CO<sub>2</sub>. What mass of calcium oxide remains from 50.0 g of calcium carbonate?</p>
+        <p><strong>Problem 3, decomposing limestone.</strong> Calcium carbonate decomposes on heating: CaCO<sub>3</sub> → CaO + CO<sub>2</sub>. What mass of calcium oxide remains from 50.0 g of calcium carbonate?</p>
         <div class="callout">
           <p><strong>Solution.</strong> Molar mass of CaCO<sub>3</sub> = 40.078 + 12.011 + 3(15.999) = 100.086 g/mol, so moles = 50.0 / 100.086 = 0.4996 mol.</p>
           <p>Ratio 1:1, so moles of CaO = 0.4996 mol. Molar mass of CaO = 40.078 + 15.999 = 56.077 g/mol, so mass = 0.4996 × 56.077 = <strong>28.0 g CaO</strong>.</p>
-          <p><strong>Where students stop.</strong> They report 22.0 g, the mass of the CO<sub>2</sub> driven off, because the arithmetic for the gas is slightly easier. Both numbers are correct answers to different questions. The check that catches it: the solid should lose mass, so CaO must weigh less than the CaCO<sub>3</sub> you started with — 28.0 is less than 50.0, and 22.0 plus 28.0 is 50.0, which is conservation accounting for itself.</p>
+          <p><strong>Where students stop.</strong> They report 22.0 g, the mass of the CO<sub>2</sub> driven off, because the arithmetic for the gas is slightly easier. Both numbers are correct answers to different questions. The check that catches it: the solid should lose mass, so CaO must weigh less than the CaCO<sub>3</sub> you started with, 28.0 is less than 50.0, and 22.0 plus 28.0 is 50.0, which is conservation accounting for itself.</p>
         </div>
       </div>
     </section>
@@ -278,21 +279,21 @@
           <p>Three ways the same concentration idea goes wrong: the wrong volume, the wrong total, and the wrong molar volume.</p>
         </div>
 
-        <p><strong>Problem 4 — making a solution.</strong> 5.85 g of sodium chloride is dissolved in enough water to make 250.0 mL of solution. What is the molarity?</p>
+        <p><strong>Problem 4, making a solution.</strong> 5.85 g of sodium chloride is dissolved in enough water to make 250.0 mL of solution. What is the molarity?</p>
         <div class="callout">
           <p><strong>Solution.</strong> Molar mass of NaCl = 22.990 + 35.45 = 58.44 g/mol, so moles = 5.85 / 58.44 = 0.1001 mol.</p>
           <p>Volume must be in litres: 250.0 mL = 0.2500 L. Molarity = 0.1001 / 0.2500 = <strong>0.400 M</strong>.</p>
           <p><strong>Where students stop.</strong> They divide by 250 instead of 0.250 and get 0.0004 M, or they add the mass of the solid to the volume of water and use that as the total. Molarity is per litre of <em>solution</em>, and "enough water to make 250.0 mL" is the phrasing that tells you the total is already fixed. When a question says "dissolved in 250 mL of water" the total is slightly more than 250 mL, and that difference is exactly what examiners test.</p>
         </div>
 
-        <p><strong>Problem 5 — dilution.</strong> What volume of 2.00 M hydrochloric acid is needed to prepare 500.0 mL of 0.150 M solution?</p>
+        <p><strong>Problem 5, dilution.</strong> What volume of 2.00 M hydrochloric acid is needed to prepare 500.0 mL of 0.150 M solution?</p>
         <div class="callout">
           <p><strong>Solution.</strong> Dilution conserves moles of solute, so M<sub>1</sub>V<sub>1</sub> = M<sub>2</sub>V<sub>2</sub>.</p>
           <p>(2.00)(V<sub>1</sub>) = (0.150)(0.500) = 0.0750, so V<sub>1</sub> = 0.0375 L = <strong>37.5 mL</strong>.</p>
-          <p><strong>Where students stop.</strong> They compute 0.0375 and write it as millilitres, which is off by a factor of a thousand, or they subtract 37.5 from 500 to find the water — which is approximately right here but wrong in principle, because volumes are not always additive. The reliable statement is: take 37.5 mL of the concentrated acid and add solvent until the total is 500.0 mL. Say it that way and the arithmetic cannot drift.</p>
+          <p><strong>Where students stop.</strong> They compute 0.0375 and write it as millilitres, which is off by a factor of a thousand, or they subtract 37.5 from 500 to find the water, which is approximately right here but wrong in principle, because volumes are not always additive. The reliable statement is: take 37.5 mL of the concentrated acid and add solvent until the total is 500.0 mL. Say it that way and the arithmetic cannot drift.</p>
         </div>
 
-        <p><strong>Problem 6 — gas volume from a mass.</strong> 10.0 g of calcium carbonate is decomposed completely. What volume of carbon dioxide is produced at standard temperature and pressure?</p>
+        <p><strong>Problem 6, gas volume from a mass.</strong> 10.0 g of calcium carbonate is decomposed completely. What volume of carbon dioxide is produced at standard temperature and pressure?</p>
         <div class="callout">
           <p><strong>Solution.</strong> Moles of CaCO<sub>3</sub> = 10.0 / 100.086 = 0.09991 mol, and the ratio is 1:1, so moles of CO<sub>2</sub> = 0.09991 mol.</p>
           <p>At STP the molar volume is 22.414 L/mol, so volume = 0.09991 × 22.414 = <strong>2.24 L CO<sub>2</sub></strong>.</p>
@@ -308,19 +309,19 @@
           <p>Do not pick a reactant and hope. Test both, then commit.</p>
         </div>
 
-        <p><strong>Problem 7 — which reactant runs out.</strong> Aluminium reacts with chlorine: 2Al + 3Cl<sub>2</sub> → 2AlCl<sub>3</sub>. If 5.40 g of aluminium is mixed with 10.65 g of chlorine gas, which is limiting, and what mass of aluminium chloride forms?</p>
+        <p><strong>Problem 7, which reactant runs out.</strong> Aluminium reacts with chlorine: 2Al + 3Cl<sub>2</sub> → 2AlCl<sub>3</sub>. If 5.40 g of aluminium is mixed with 10.65 g of chlorine gas, which is limiting, and what mass of aluminium chloride forms?</p>
         <div class="callout">
           <p><strong>Solution.</strong> Moles of Al = 5.40 / 26.982 = 0.2001 mol. Moles of Cl<sub>2</sub> = 10.65 / 70.90 = 0.1502 mol. Note the molar mass of chlorine <em>gas</em>: 2 × 35.45 = 70.90, not 35.45.</p>
           <p>Chlorine needed to consume all the aluminium = 0.2001 × (3/2) = 0.3002 mol. Only 0.1502 mol is available, so <strong>chlorine is limiting</strong>.</p>
           <p>Aluminium chloride from the chlorine: 0.1502 × (2/3) = 0.1001 mol. Molar mass of AlCl<sub>3</sub> = 26.982 + 3(35.45) = 133.33 g/mol, so mass = 0.1001 × 133.33 = <strong>13.4 g AlCl<sub>3</sub></strong>.</p>
-          <p><strong>Where students stop.</strong> They compare 0.2001 with 0.1502, see that chlorine is smaller, and conclude it limits — which happens to be right here but is the wrong method, because the coefficients are 2 and 3. The quotient method makes the reasoning explicit: 0.2001/2 = 0.1001 and 0.1502/3 = 0.0501, and the smaller quotient limits. Use whichever version you find clearer, but use one of them every time.</p>
+          <p><strong>Where students stop.</strong> They compare 0.2001 with 0.1502, see that chlorine is smaller, and conclude it limits, which happens to be right here but is the wrong method, because the coefficients are 2 and 3. The quotient method makes the reasoning explicit: 0.2001/2 = 0.1001 and 0.1502/3 = 0.0501, and the smaller quotient limits. Use whichever version you find clearer, but use one of them every time.</p>
         </div>
 
-        <p><strong>Problem 8 — how much is left over.</strong> Using the same reaction and the same starting amounts, what mass of aluminium remains unreacted?</p>
+        <p><strong>Problem 8, how much is left over.</strong> Using the same reaction and the same starting amounts, what mass of aluminium remains unreacted?</p>
         <div class="callout">
           <p><strong>Solution.</strong> Aluminium consumed = moles of AlCl<sub>3</sub> formed = 0.1001 mol, because the ratio between Al and AlCl<sub>3</sub> is 1:1.</p>
           <p>Aluminium remaining = 0.2001 − 0.1001 = 0.1000 mol. Mass = 0.1000 × 26.982 = <strong>2.70 g Al</strong>.</p>
-          <p><strong>Where students stop.</strong> They subtract the masses directly — 5.40 − 10.65 — which is meaningless, or they subtract the moles of chlorine from the moles of aluminium, which mixes two different substances. Excess is always found in moles of the excess reagent, then converted. The sanity check is that the two starting masses add up to the product plus the leftover: 5.40 + 10.65 = 16.05 g in, and 13.35 + 2.70 = 16.05 g out. Use the unrounded yield for that check, not the 13.4 you report.</p>
+          <p><strong>Where students stop.</strong> They subtract the masses directly, 5.40 − 10.65, which is meaningless, or they subtract the moles of chlorine from the moles of aluminium, which mixes two different substances. Excess is always found in moles of the excess reagent, then converted. The sanity check is that the two starting masses add up to the product plus the leftover: 5.40 + 10.65 = 16.05 g in, and 13.35 + 2.70 = 16.05 g out. Use the unrounded yield for that check, not the 13.4 you report.</p>
         </div>
       </div>
     </section>
@@ -332,19 +333,19 @@
           <p>Two questions that look like stoichiometry and are really about bookkeeping.</p>
         </div>
 
-        <p><strong>Problem 9 — percent yield.</strong> The reaction in problem 7 has a theoretical yield of 13.35 g of aluminium chloride. A student obtains 11.2 g. What is the percent yield?</p>
+        <p><strong>Problem 9, percent yield.</strong> The reaction in problem 7 has a theoretical yield of 13.35 g of aluminium chloride. A student obtains 11.2 g. What is the percent yield?</p>
         <div class="callout">
           <p><strong>Solution.</strong> Percent yield = (actual / theoretical) × 100 = (11.2 / 13.35) × 100 = <strong>83.9%</strong>.</p>
           <p><strong>Where students stop.</strong> They divide the other way round and report 119%, which would mean creating matter. Percent yield cannot exceed 100% unless the product is wet or contaminated, and if you compute more than 100 the correct conclusion is that the sample is impure, not that the reaction overperformed. A yield in the eighties is normal for a school prep; a yield of 99% usually means the product was not dried.</p>
         </div>
 
-        <p><strong>Problem 10 — excess with a combustion.</strong> Propane burns: C<sub>3</sub>H<sub>8</sub> + 5O<sub>2</sub> → 3CO<sub>2</sub> + 4H<sub>2</sub>O. 22.0 g of propane is burned in 96.0 g of oxygen. Which reactant is in excess, by how much, and what mass of water forms?</p>
+        <p><strong>Problem 10, excess with a combustion.</strong> Propane burns: C<sub>3</sub>H<sub>8</sub> + 5O<sub>2</sub> → 3CO<sub>2</sub> + 4H<sub>2</sub>O. 22.0 g of propane is burned in 96.0 g of oxygen. Which reactant is in excess, by how much, and what mass of water forms?</p>
         <div class="callout">
           <p><strong>Solution.</strong> Moles of propane = 22.0 / 44.097 = 0.4989 mol. Moles of O<sub>2</sub> = 96.0 / 31.998 = 3.000 mol.</p>
           <p>Oxygen needed for all the propane = 0.4989 × 5 = 2.494 mol. Available is 3.000 mol, so <strong>oxygen is in excess</strong> and propane limits.</p>
           <p>Oxygen used = 2.494 × 31.998 = 79.82 g, so oxygen left = 96.0 − 79.82 = <strong>16.2 g O<sub>2</sub></strong>.</p>
           <p>Water from the propane: 0.4989 × 4 = 1.996 mol, and 1.996 × 18.015 = <strong>35.95 g H<sub>2</sub>O</strong>. For completeness the carbon dioxide is 0.4989 × 3 = 1.497 mol, or 65.87 g.</p>
-          <p><strong>Where students stop.</strong> They test only one reactant, find it is "used up", and never check the other. Here the arithmetic is suspiciously clean — 3.000 mol of oxygen — which is a hint that the question was designed for an excess, not a shortage. The mass check works too: 22.0 + 96.0 = 118.0 g in, and 35.95 + 65.87 + 16.2 = 118.0 g out.</p>
+          <p><strong>Where students stop.</strong> They test only one reactant, find it is "used up", and never check the other. Here the arithmetic is suspiciously clean, 3.000 mol of oxygen, which is a hint that the question was designed for an excess, not a shortage. The mass check works too: 22.0 + 96.0 = 118.0 g in, and 35.95 + 65.87 + 16.2 = 118.0 g out.</p>
         </div>
       </div>
     </section>
@@ -391,7 +392,7 @@
           <p>Three checks, in this order, before you move on.</p>
         </div>
         <p><strong>Check the units cancelled.</strong> Read your own working backwards and confirm that every intermediate has the unit you expected. Grams divided by grams per mole gives moles; moles multiplied by a ratio gives moles of something else; moles multiplied by grams per mole gives grams. A unit that did not cancel is a multiplication that should have been a division.</p>
-        <p><strong>Check the size against the starting amount.</strong> A reaction cannot turn 50 g of reactant into 500 g of product unless something from the air was added in bulk — and sometimes it is, as with a metal oxidising, but that has to be explainable. Rough orders of magnitude catch decimal-point errors, which are the most common error in timed conditions and the least likely to be noticed.</p>
+        <p><strong>Check the size against the starting amount.</strong> A reaction cannot turn 50 g of reactant into 500 g of product unless something from the air was added in bulk, and sometimes it is, as with a metal oxidising, but that has to be explainable. Rough orders of magnitude catch decimal-point errors, which are the most common error in timed conditions and the least likely to be noticed.</p>
         <p><strong>Check conservation of mass.</strong> Total mass in equals total mass out, counting leftover reagents. This is the check that catches the most errors in limiting-reagent problems, because it forces you to account for the excess you would otherwise ignore. In problem 10 it is the whole solution: 118.0 g in, 118.0 g out.</p>
         <p>If you want more practice with the underlying skills, the guide to <a href="how-to-balance-chemical-equations.html">balancing chemical equations</a> covers the step that everything else depends on, and the explanation of <a href="what-is-ph.html">pH</a> extends the concentration reasoning in problems 4 and 5 to acids and bases. The <a href="virtual-chemistry-lab.html">virtual chemistry lab guide</a> is useful if you want to see a reaction before you calculate it, and the <a href="best-of-chemistry-learning-resources.html">chemistry learning resources roundup</a> compares where else to practise. The <a href="../chemistry.html">chemistry courses</a> on Veelearn cover each skill as a lesson followed by practice written from that lesson, with hints that name the next move rather than restating the question.</p>
       </div>
@@ -445,7 +446,7 @@
     <section class="cta-band">
       <div class="wrap">
         <h2>Start free. No card, no trial, no subscription.</h2>
-        <p>Veelearn is a nonprofit, so every lesson, every practice card and every simulation is 100% free — and it stays that way. Bring problem 7 to the tutor and ask it to walk the limiting-reagent step again.</p>
+        <p>Veelearn is a nonprofit, so every lesson, every practice card and every simulation is 100% free, and it stays that way. Bring problem 7 to the tutor and ask it to walk the limiting-reagent step again.</p>
         <div class="hero-cta">
           <a class="btn btn-light btn-lg" href="/index.html?auth=register&amp;from=blog-chemistry-practice-problems-band">Start learning free</a>
           <a class="btn btn-ghost btn-lg" href="/teacher-signup.html" style="background:rgba(255,255,255,.12);color:#fff;border-color:rgba(255,255,255,.55);">Join as a teacher</a>
@@ -513,5 +514,6 @@
   </div>
   <script src="../mobile-responsive.js?v=2" defer></script>
   <script src="../site-motion.js?v=2" defer></script>
+  <script src="../blog-enhance.js?v=1" defer></script>
 </body>
 </html>

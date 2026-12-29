@@ -98,12 +98,13 @@
     ]
   }
   </script>
-  <link rel="stylesheet" href="../vee-warm.css?v=3" />
-  <link rel="stylesheet" href="../blog-warm.css?v=11" />
+  <link rel="stylesheet" href="../vee-warm.css?v=4" />
+  <link rel="stylesheet" href="../blog-warm.css?v=12" />
   <link rel="stylesheet" href="../site-motion.css?v=1" />
   <link rel="stylesheet" href="../blog-motion.css?v=3" />
+  <link rel="stylesheet" href="../blog-enhance.css?v=1" />
 </head>
-<body class="blog-article">
+<body class="blog-article" data-subject="physics" data-slug="physics-practice-problems" data-cover="cover-physics" data-art="fig-force" data-date="2026-12-01" data-readtime="20 min read">
   <a class="vl-skip" href="#main">Skip to content</a>
   <header class="site-head">
     <div class="wrap">
@@ -124,7 +125,7 @@
     <section class="hero">
       <div class="wrap">
         <h1>Physics practice problems with solutions that <span class="hl">name the mistake</span></h1>
-        <p class="lede">Most problem sets give you a number and an answer, and leave the gap between them unexplained. These twelve are built the other way round: each one starts from a specific error students actually make — the sign flip, the dropped component, the normal force assumed to be <em>mg</em> — and the solution names that error out loud. They climb from a one-step braking calculation to a three-stage problem that uses a spring, a ramp and a rough patch in sequence. Every solution carries its units, every intermediate value is shown, and the numbers are chosen so you can check the arithmetic without a calculator.</p>
+        <p class="lede">Most problem sets give you a number and an answer, and leave the gap between them unexplained. These twelve are built the other way round: each one starts from a specific error students actually make, the sign flip, the dropped component, the normal force assumed to be <em>mg</em>, and the solution names that error out loud. They climb from a one-step braking calculation to a three-stage problem that uses a spring, a ramp and a rough patch in sequence. Every solution carries its units, every intermediate value is shown, and the numbers are chosen so you can check the arithmetic without a calculator.</p>
         <div class="hero-cta">
           <a class="btn btn-primary btn-lg" href="/index.html?auth=register&amp;from=blog-physics-practice-problems-hero">Practise with feedback</a>
           <a class="btn btn-ghost btn-lg" href="#problems">Jump to problem 1</a>
@@ -207,15 +208,15 @@
           <p>Three problems, one idea: acceleration is a vector, and the sign you give it decides everything downstream.</p>
         </div>
 
-        <p><strong>Problem 1 — the braking distance.</strong> A car travelling at 24.0 m/s brakes at a constant 3.0 m/s². How long does it take to stop, and how far does it travel while stopping?</p>
+        <p><strong>Problem 1, the braking distance.</strong> A car travelling at 24.0 m/s brakes at a constant 3.0 m/s². How long does it take to stop, and how far does it travel while stopping?</p>
         <div class="callout">
           <p><strong>Solution.</strong> Take the direction of travel as positive, so <em>v</em><sub>0</sub> = +24.0 m/s and <em>a</em> = −3.0 m/s². At the moment it stops, <em>v</em> = 0.</p>
           <p>Time: <em>v</em> = <em>v</em><sub>0</sub> + <em>at</em> gives 0 = 24.0 − 3.0<em>t</em>, so <em>t</em> = 8.0 s.</p>
           <p>Distance: <em>x</em> = <em>v</em><sub>0</sub><em>t</em> + ½<em>at</em>² = (24.0)(8.0) + ½(−3.0)(64) = 192 − 96 = <strong>96 m</strong>. Check with <em>v</em>² = <em>v</em><sub>0</sub>² + 2<em>ax</em>: 0 = 576 + 2(−3.0)<em>x</em>, so <em>x</em> = 96 m. Both routes agree.</p>
-          <p><strong>The trap.</strong> Entering <em>a</em> = +3.0 because "it is slowing down so it is positive". With a positive acceleration the same algebra gives <em>t</em> = −8.0 s and <em>x</em> = 96 m — the distance happens to survive, the time does not. A negative time is the signal that the sign convention was never fixed.</p>
+          <p><strong>The trap.</strong> Entering <em>a</em> = +3.0 because "it is slowing down so it is positive". With a positive acceleration the same algebra gives <em>t</em> = −8.0 s and <em>x</em> = 96 m, the distance happens to survive, the time does not. A negative time is the signal that the sign convention was never fixed.</p>
         </div>
 
-        <p><strong>Problem 2 — the ball thrown upward from a cliff.</strong> A ball is thrown straight up at 15 m/s from the top of a 20 m cliff. Taking upward as positive and ignoring air resistance, how long is it in the air before it reaches the ground below?</p>
+        <p><strong>Problem 2, the ball thrown upward from a cliff.</strong> A ball is thrown straight up at 15 m/s from the top of a 20 m cliff. Taking upward as positive and ignoring air resistance, how long is it in the air before it reaches the ground below?</p>
         <div class="callout">
           <p><strong>Solution.</strong> The ground is 20 m below the launch point, so the displacement is <em>y</em> = −20 m. With <em>y</em><sub>0</sub> = 0, <em>v</em><sub>0</sub> = +15 m/s and <em>a</em> = −9.8 m/s²:</p>
           <p>−20 = 15<em>t</em> − 4.9<em>t</em>², so 4.9<em>t</em>² − 15<em>t</em> − 20 = 0.</p>
@@ -223,7 +224,7 @@
           <p><strong>The trap.</strong> Setting the final height equal to zero when the ball lands 20 m below where it started. The equation describes position, not height above the cliff, and the displacement is what belongs on the left. The second trap is dropping the 225 in the discriminant: the −4<em>ac</em> term becomes positive because <em>c</em> is negative, and losing it turns a real root into no solution at all.</p>
         </div>
 
-        <p><strong>Problem 3 — average velocity against average speed.</strong> A runner travels 400 m east in 80 s, then turns and walks 300 m west in 60 s. What is the average velocity for the whole trip, and what is the average speed?</p>
+        <p><strong>Problem 3, average velocity against average speed.</strong> A runner travels 400 m east in 80 s, then turns and walks 300 m west in 60 s. What is the average velocity for the whole trip, and what is the average speed?</p>
         <div class="callout">
           <p><strong>Solution.</strong> Displacement is a vector: 400 m east − 300 m west = 100 m east. Total time is 80 + 60 = 140 s. Average velocity = 100 / 140 ≈ <strong>0.71 m/s east</strong>.</p>
           <p>Distance is a scalar: 400 + 300 = 700 m. Average speed = 700 / 140 = <strong>5.0 m/s</strong>.</p>
@@ -239,14 +240,14 @@
           <p>A projectile is two independent one-dimensional problems sharing a clock.</p>
         </div>
 
-        <p><strong>Problem 4 — the horizontal launch.</strong> A ball rolls off a table 1.25 m high at 4.0 m/s, horizontally. How far from the base of the table does it land?</p>
+        <p><strong>Problem 4, the horizontal launch.</strong> A ball rolls off a table 1.25 m high at 4.0 m/s, horizontally. How far from the base of the table does it land?</p>
         <div class="callout">
           <p><strong>Solution.</strong> The vertical and horizontal motions share a time but nothing else. Vertically the ball starts from rest, so 1.25 = ½(9.8)<em>t</em>², giving <em>t</em>² = 0.255 and <em>t</em> ≈ 0.505 s.</p>
           <p>Horizontally there is no acceleration, so <em>x</em> = (4.0)(0.505) ≈ <strong>2.0 m</strong> from the base.</p>
           <p><strong>The trap.</strong> Using the 4.0 m/s in the vertical equation. The initial vertical velocity is zero however fast the ball leaves the table sideways. The other classic is finding the time and then forgetting to multiply by the horizontal speed, which leaves an answer in seconds where a distance was asked for.</p>
         </div>
 
-        <p><strong>Problem 5 — the angled launch.</strong> A ball is launched from level ground at 20 m/s at 30° above the horizontal. Find the maximum height and the horizontal range.</p>
+        <p><strong>Problem 5, the angled launch.</strong> A ball is launched from level ground at 20 m/s at 30° above the horizontal. Find the maximum height and the horizontal range.</p>
         <div class="callout">
           <p><strong>Solution.</strong> Resolve first. <em>v</em><sub>x</sub> = 20 cos 30° ≈ 17.3 m/s and <em>v</em><sub>y</sub> = 20 sin 30° = 10.0 m/s.</p>
           <p>Maximum height uses only the vertical component, with <em>v</em><sub>y</sub> = 0 at the top: <em>H</em> = <em>v</em><sub>y</sub>² / (2<em>g</em>) = 100 / 19.6 ≈ <strong>5.1 m</strong>.</p>
@@ -254,7 +255,7 @@
           <p><strong>The trap.</strong> Using 20 m/s as the vertical velocity. Only the component does vertical work, and using the full speed inflates the height by a factor of four. Notice also that the range formula is symmetric about 45°: 30° and 60° give the same range, which is a good way to sanity-check an answer.</p>
         </div>
 
-        <p><strong>Problem 6 — velocity at the top.</strong> A projectile is launched at 18 m/s at 35° above the horizontal. What are the horizontal and vertical components of its velocity, and what is its velocity at the highest point of the path?</p>
+        <p><strong>Problem 6, velocity at the top.</strong> A projectile is launched at 18 m/s at 35° above the horizontal. What are the horizontal and vertical components of its velocity, and what is its velocity at the highest point of the path?</p>
         <div class="callout">
           <p><strong>Solution.</strong> <em>v</em><sub>x</sub> = 18 cos 35° ≈ 14.7 m/s and <em>v</em><sub>y</sub> = 18 sin 35° ≈ 10.3 m/s.</p>
           <p>At the highest point the vertical component is zero, so the velocity is <strong>14.7 m/s, horizontal</strong>. It is not zero.</p>
@@ -270,25 +271,25 @@
           <p>Newton's second law is one equation per direction. The work is in listing the forces correctly.</p>
         </div>
 
-        <p><strong>Problem 7 — the elevator.</strong> A 60 kg person stands on a scale in a lift accelerating upward at 2.0 m/s². What does the scale read, and how does that compare with their weight?</p>
+        <p><strong>Problem 7, the elevator.</strong> A 60 kg person stands on a scale in a lift accelerating upward at 2.0 m/s². What does the scale read, and how does that compare with their weight?</p>
         <div class="callout">
           <p><strong>Solution.</strong> Two forces act on the person: the normal force <em>N</em> upward and weight <em>mg</em> downward. Take upward as positive: <em>N</em> − <em>mg</em> = <em>ma</em>.</p>
           <p><em>N</em> = <em>m</em>(<em>g</em> + <em>a</em>) = 60(9.8 + 2.0) = 60(11.8) = <strong>708 N</strong>. Their weight is 60(9.8) = 588 N, so the scale reads about 120 N more than they weigh.</p>
           <p><strong>The trap.</strong> Setting <em>N</em> = <em>mg</em> because "the scale measures weight". A scale measures the normal force, and the normal force only equals <em>mg</em> when the acceleration is zero. In free fall (<em>a</em> = −<em>g</em>) the same equation gives <em>N</em> = 0, which is exactly what a scale in a falling lift reads.</p>
         </div>
 
-        <p><strong>Problem 8 — friction on a horizontal floor.</strong> A 5.0 kg block is pushed across a floor by a 30 N horizontal force. The coefficient of kinetic friction is 0.25. What is the block's acceleration?</p>
+        <p><strong>Problem 8, friction on a horizontal floor.</strong> A 5.0 kg block is pushed across a floor by a 30 N horizontal force. The coefficient of kinetic friction is 0.25. What is the block's acceleration?</p>
         <div class="callout">
           <p><strong>Solution.</strong> The floor is horizontal, so the normal force balances weight: <em>N</em> = <em>mg</em> = 5.0(9.8) = 49 N. Kinetic friction is <em>f</em><sub>k</sub> = μ<sub>k</sub><em>N</em> = 0.25(49) = 12.25 N, directed against the motion.</p>
           <p>Net force = 30 − 12.25 = 17.75 N, so <em>a</em> = 17.75 / 5.0 ≈ <strong>3.6 m/s²</strong>.</p>
           <p><strong>The trap.</strong> Using μ<sub>k</sub> times the applied force instead of μ<sub>k</sub> times the normal force. Friction depends on how hard the surfaces are pressed together, not on how hard you push sideways. The second trap is writing the 30 N as the net force, which ignores friction entirely and gives 6.0 m/s².</p>
         </div>
 
-        <p><strong>Problem 9 — two blocks in contact.</strong> A 15 N horizontal force pushes a 3.0 kg block, which is in contact with a 2.0 kg block, across a frictionless floor. What is the acceleration of the pair, and what force does the 3.0 kg block exert on the 2.0 kg block?</p>
+        <p><strong>Problem 9, two blocks in contact.</strong> A 15 N horizontal force pushes a 3.0 kg block, which is in contact with a 2.0 kg block, across a frictionless floor. What is the acceleration of the pair, and what force does the 3.0 kg block exert on the 2.0 kg block?</p>
         <div class="callout">
           <p><strong>Solution.</strong> Treat the pair as one object first: <em>a</em> = 15 / (3.0 + 2.0) = <strong>3.0 m/s²</strong>.</p>
           <p>Now isolate the 2.0 kg block. The only horizontal force on it is the contact force from the bigger block, so <em>F</em><sub>contact</sub> = <em>m</em><sub>2</sub><em>a</em> = 2.0(3.0) = <strong>6.0 N</strong>. Check by isolating the 3.0 kg block: 15 − 6.0 = 9.0 N, and 9.0 / 3.0 = 3.0 m/s², which matches.</p>
-          <p><strong>The trap.</strong> Assuming the contact force is the full 15 N. It is not: the applied force has to accelerate both blocks, and only the part needed for the trailing block is transmitted. The reliable method is always the same — whole system for the acceleration, single body for the internal force.</p>
+          <p><strong>The trap.</strong> Assuming the contact force is the full 15 N. It is not: the applied force has to accelerate both blocks, and only the part needed for the trailing block is transmitted. The reliable method is always the same, whole system for the acceleration, single body for the internal force.</p>
         </div>
       </div>
     </section>
@@ -300,17 +301,17 @@
           <p>Energy is a shortcut. Like every shortcut, it only works when its conditions hold.</p>
         </div>
 
-        <p><strong>Problem 10 — the ramp and the rough floor.</strong> A 2.0 kg block is released from rest at the top of a 3.0 m high frictionless ramp and then slides across a rough horizontal floor with μ<sub>k</sub> = 0.20. How far along the floor does it travel before stopping?</p>
+        <p><strong>Problem 10, the ramp and the rough floor.</strong> A 2.0 kg block is released from rest at the top of a 3.0 m high frictionless ramp and then slides across a rough horizontal floor with μ<sub>k</sub> = 0.20. How far along the floor does it travel before stopping?</p>
         <div class="callout">
           <p><strong>Solution.</strong> On the ramp, energy is conserved: <em>mgh</em> = ½<em>mv</em>², so <em>v</em> = √(2<em>gh</em>) = √(2 × 9.8 × 3.0) = √58.8 ≈ 7.67 m/s at the bottom. The kinetic energy there is ½(2.0)(58.8) = 58.8 J, which equals the potential energy it started with, as it must.</p>
           <p>On the floor, friction removes that energy: <em>f</em><sub>k</sub> = μ<sub>k</sub><em>mg</em> = 0.20(2.0)(9.8) = 3.92 N. Distance = energy / force = 58.8 / 3.92 = <strong>15 m</strong>.</p>
-          <p><strong>The trap.</strong> Including the mass in the final division, or forgetting that the 3.0 m height is vertical while the floor distance is horizontal. Notice that the answer does not depend on the mass at all — the mass cancels in <em>mgh</em> = μ<sub>k</sub><em>mgd</em> — which is a useful check: if your answer contains <em>m</em>, something went wrong.</p>
+          <p><strong>The trap.</strong> Including the mass in the final division, or forgetting that the 3.0 m height is vertical while the floor distance is horizontal. Notice that the answer does not depend on the mass at all, the mass cancels in <em>mgh</em> = μ<sub>k</sub><em>mgd</em>, which is a useful check: if your answer contains <em>m</em>, something went wrong.</p>
         </div>
 
-        <p><strong>Problem 11 — the bouncing ball.</strong> A 0.50 kg ball is dropped from 2.0 m and rebounds to 1.2 m. How much mechanical energy was lost, and what fraction of the original energy is that?</p>
+        <p><strong>Problem 11, the bouncing ball.</strong> A 0.50 kg ball is dropped from 2.0 m and rebounds to 1.2 m. How much mechanical energy was lost, and what fraction of the original energy is that?</p>
         <div class="callout">
           <p><strong>Solution.</strong> Before: <em>PE</em> = 0.50(9.8)(2.0) = 9.8 J. After: <em>PE</em> = 0.50(9.8)(1.2) = 5.88 J. Energy lost = 9.8 − 5.88 = <strong>3.92 J</strong>, which is 3.92 / 9.8 = <strong>40%</strong> of the original.</p>
-          <p><strong>The trap.</strong> This is the problem where conservation of mechanical energy is the wrong tool, and using it anyway gives a rebound height of 2.0 m — the ball would have to return to where it started. Mechanical energy is conserved only when no non-conservative force does work; a bounce is inelastic by construction, and the missing energy went into deformation, sound and a little heat. When a question gives you a before and an after that differ, the difference <em>is</em> the question.</p>
+          <p><strong>The trap.</strong> This is the problem where conservation of mechanical energy is the wrong tool, and using it anyway gives a rebound height of 2.0 m, the ball would have to return to where it started. Mechanical energy is conserved only when no non-conservative force does work; a bounce is inelastic by construction, and the missing energy went into deformation, sound and a little heat. When a question gives you a before and an after that differ, the difference <em>is</em> the question.</p>
         </div>
       </div>
     </section>
@@ -374,8 +375,8 @@
           <p>The review is where the marks come from. The problems are only where you find out what to review.</p>
         </div>
         <p>After you mark a set, do not simply tick and move on. Take every problem you missed and write one sentence that names the cause, in one of four boxes. <strong>Concept:</strong> you did not know the rule, for example that the normal force is not always <em>mg</em>. <strong>Translation:</strong> you knew the rule and built the wrong equation, usually by misreading which quantity was asked for. <strong>Arithmetic:</strong> the setup was right and the last line went wrong. <strong>Pacing:</strong> you never got to it. These four have four different fixes, and only one of them is "do more problems".</p>
-        <p>Then rewrite the missed problem from a blank page two days later, without looking at the solution. If you can produce the first line — the diagram and the positive direction — the rest usually follows. If you cannot produce the first line, you have found a concept gap rather than a slip, and it is worth twenty minutes with a lesson rather than another twenty problems.</p>
-        <p>Keep a single page of "errors I have made twice". The second occurrence is the signal: once is a slip, twice is a gap. On the page, write the error as an instruction to yourself, not as a confession — "when a ball is thrown upward from a height, put the displacement on the left of the position equation" is useful; "I always mess up signs" is not.</p>
+        <p>Then rewrite the missed problem from a blank page two days later, without looking at the solution. If you can produce the first line, the diagram and the positive direction, the rest usually follows. If you cannot produce the first line, you have found a concept gap rather than a slip, and it is worth twenty minutes with a lesson rather than another twenty problems.</p>
+        <p>Keep a single page of "errors I have made twice". The second occurrence is the signal: once is a slip, twice is a gap. On the page, write the error as an instruction to yourself, not as a confession, "when a ball is thrown upward from a height, put the displacement on the left of the position equation" is useful; "I always mess up signs" is not.</p>
         <p>One last habit, and it is the one that transfers to exams. When you finish a problem, spend fifteen seconds asking whether the answer is physically possible. A car that stops in 96 m from 24 m/s is plausible; one that stops in 0.96 m is not. A block that slides 15 m after a 3 m ramp is plausible; one that slides 15 km is not. This check costs almost nothing and catches a large share of the errors that survive the algebra.</p>
       </div>
     </section>
@@ -389,7 +390,7 @@
         <p>If <strong>kinematics</strong> was the weak part, the next step is graphs: position-time and velocity-time, and reading acceleration as a slope. Most kinematics mistakes are really graph-reading mistakes in disguise. If <strong>projectiles</strong> were weak, practise resolving vectors at 20°, 35°, 45°, 60° and 70° until the sine and cosine choice is automatic, then redo problems 4 to 6 with the launch height above the landing point rather than level ground.</p>
         <p>If <strong>forces</strong> were weak, the fix is volume on free-body diagrams alone, without solving anything: draw the diagram for a block on an incline, a block in a lift, a block pushed at an angle, two blocks tied together. The algebra is trivial once the diagram is right, and impossible when it is wrong. If <strong>energy</strong> was weak, sort a list of twenty situations into "mechanical energy conserved" and "not conserved" before calculating anything; that classification is the actual skill.</p>
         <p>For a fuller treatment of the method behind these problems, the guide to <a href="how-to-calculate-physics-problems.html">calculating physics problems</a> walks through the four-move routine in more detail, and the <a href="../blog/what-is-newtons-second-law.html">explanation of Newton's second law</a> covers the force reasoning that problems 7 to 9 depend on. If you want exam-style multiple choice rather than free-response practice, the <a href="../blog/ap-physics-1-practice-mcq.html">AP Physics 1 multiple-choice guide</a> has a timing plan and four worked questions with every distractor explained. The <a href="../physics.html">physics courses</a> cover each of these topics as a sequence of skills with practice that adapts to the one you are on.</p>
-        <p>On Veelearn, every skill opens with a written lesson — the idea, a reusable method, worked examples that end at the difficulty of the questions you are about to get — and then practice written from that lesson, with a three-rung hint ladder when you stall and a mastery level that has to reach three before the unit closes. The tutor will also draw a simulation of the situation on the board, which is often the fastest way to see why the normal force is not <em>mg</em>. It is free, including the tutor, because Veelearn is a nonprofit.</p>
+        <p>On Veelearn, every skill opens with a written lesson, the idea, a reusable method, worked examples that end at the difficulty of the questions you are about to get, and then practice written from that lesson, with a three-rung hint ladder when you stall and a mastery level that has to reach three before the unit closes. The tutor will also draw a simulation of the situation on the board, which is often the fastest way to see why the normal force is not <em>mg</em>. It is free, including the tutor, because Veelearn is a nonprofit.</p>
       </div>
     </section>
 
@@ -434,14 +435,14 @@
             </table>
           </div>
         </div>
-        <p style="margin-top:20px;">Not sure which one fits? <a href="/index.html?auth=register&amp;from=blog-physics-practice-problems-join">Create a free account</a> and choose a role once you are in — you can change it later without losing progress.</p>
+        <p style="margin-top:20px;">Not sure which one fits? <a href="/index.html?auth=register&amp;from=blog-physics-practice-problems-join">Create a free account</a> and choose a role once you are in, you can change it later without losing progress.</p>
       </div>
     </section>
 
     <section class="cta-band">
       <div class="wrap">
         <h2>Start free. No card, no trial, no subscription.</h2>
-        <p>Veelearn is a nonprofit, so every lesson, every practice card and every simulation is 100% free — and it stays that way. Bring these twelve problems to the tutor and ask it to explain the one that did not make sense.</p>
+        <p>Veelearn is a nonprofit, so every lesson, every practice card and every simulation is 100% free, and it stays that way. Bring these twelve problems to the tutor and ask it to explain the one that did not make sense.</p>
         <div class="hero-cta">
           <a class="btn btn-light btn-lg" href="/index.html?auth=register&amp;from=blog-physics-practice-problems-band">Start learning free</a>
           <a class="btn btn-ghost btn-lg" href="/student-signup.html" style="background:rgba(255,255,255,.12);color:#fff;border-color:rgba(255,255,255,.55);">Join as a student</a>
@@ -509,5 +510,6 @@
   </div>
   <script src="../mobile-responsive.js?v=2" defer></script>
   <script src="../site-motion.js?v=2" defer></script>
+  <script src="../blog-enhance.js?v=1" defer></script>
 </body>
 </html>

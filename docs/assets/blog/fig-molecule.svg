@@ -1,0 +1,71 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 480" role="img" aria-labelledby="t d">
+  <title id="t">Water forming from hydrogen and oxygen</title>
+  <desc id="d">A flask of water sits beside ball models of two hydrogen molecules and one oxygen molecule. An arrow shows them forming two water molecules. The equation is 2 H2 plus O2 gives 2 H2O.</desc>
+  <rect width="800" height="480" rx="36" fill="#FBF1E1"/>
+  <circle cx="694" cy="96" r="72" fill="#F8E0BE"/>
+  <circle cx="92" cy="398" r="56" fill="#F6E4CC"/>
+
+  <!-- flask -->
+  <g>
+    <path d="M122 84h76v34l72 130v152a22 22 0 0 1-22 22H72a22 22 0 0 1-22-22V248l72-130z" fill="#FFFDF9" stroke="#2A1B12" stroke-width="5" stroke-linejoin="round"/>
+    <path d="M66 300h188v78a22 22 0 0 1-22 22H88a22 22 0 0 1-22-22z" fill="#9ED9D2"/>
+    <path d="M66 300c30-16 52 14 84 0s74 14 104 0v24H66z" fill="#B9E6E0"/>
+    <rect x="108" y="70" width="104" height="20" rx="10" fill="#D9C6B0" stroke="#2A1B12" stroke-width="4"/>
+    <g fill="#0F766E" opacity=".55">
+      <circle cx="108" cy="348" r="12"/><circle cx="150" cy="378" r="9"/><circle cx="192" cy="342" r="14"/><circle cx="226" cy="376" r="8"/>
+    </g>
+    <g fill="none" stroke="#FFFDF9" stroke-width="3">
+      <circle cx="138" cy="250" r="11"/><circle cx="180" cy="208" r="7"/><circle cx="155" cy="326" r="6"/>
+    </g>
+    <g stroke="#0F766E" stroke-width="4" stroke-linecap="round"><path d="M134 272c7-9 14-14 24-19M182 232c5-7 11-12 18-16M210 280c7-8 14-12 22-15"/></g>
+  </g>
+
+  <!-- equation card -->
+  <rect x="330" y="72" width="414" height="336" rx="28" fill="#FFFDF9" stroke="#EAD5B8" stroke-width="3"/>
+  <text x="362" y="118" font-family="Segoe UI, system-ui, sans-serif" font-size="14" font-weight="700" letter-spacing="1.6" fill="#9A6B1F">BALANCE THE ATOMS</text>
+  <text x="537" y="176" text-anchor="middle" font-family="Georgia, 'Times New Roman', serif" font-size="38" fill="#2A1B12">2H₂ + O₂ → 2H₂O</text>
+
+  <!-- left: 2 H2 + O2 -->
+  <g stroke="#2A1B12" stroke-width="4" stroke-linecap="round">
+    <line x1="382" y1="246" x2="414" y2="246"/><line x1="382" y1="290" x2="414" y2="290"/>
+  </g>
+  <g stroke="#2A1B12" stroke-width="3">
+    <circle cx="382" cy="246" r="15" fill="#FFFDF9"/><circle cx="414" cy="246" r="15" fill="#FFFDF9"/>
+    <circle cx="382" cy="290" r="15" fill="#FFFDF9"/><circle cx="414" cy="290" r="15" fill="#FFFDF9"/>
+  </g>
+  <g font-family="Georgia, 'Times New Roman', serif" font-size="17" font-weight="700" fill="#2A1B12" text-anchor="middle">
+    <text x="382" y="252">H</text><text x="414" y="252">H</text><text x="382" y="296">H</text><text x="414" y="296">H</text>
+  </g>
+  <text x="398" y="328" text-anchor="middle" font-family="Segoe UI, system-ui, sans-serif" font-size="14" font-weight="700" fill="#7C6656">2 H₂</text>
+
+  <text x="450" y="278" text-anchor="middle" font-family="Georgia, 'Times New Roman', serif" font-size="30" fill="#9A3412">+</text>
+
+  <g>
+    <line x1="478" y1="270" x2="528" y2="270" stroke="#2A1B12" stroke-width="5" stroke-linecap="round"/>
+    <circle cx="478" cy="270" r="20" fill="#F87171" stroke="#2A1B12" stroke-width="3"/>
+    <circle cx="528" cy="270" r="20" fill="#F87171" stroke="#2A1B12" stroke-width="3"/>
+    <text x="503" y="325" text-anchor="middle" font-family="Segoe UI, system-ui, sans-serif" font-size="14" font-weight="700" fill="#7C6656">O₂</text>
+  </g>
+
+  <path d="M568 270h28M584 258l12 12-12 12" fill="none" stroke="#2A1B12" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+
+  <!-- right: 2 H2O -->
+  <g>
+    <circle cx="640" cy="246" r="18" fill="#F87171" stroke="#2A1B12" stroke-width="3"/>
+    <circle cx="618" cy="280" r="13" fill="#FFFDF9" stroke="#2A1B12" stroke-width="3"/>
+    <circle cx="662" cy="280" r="13" fill="#FFFDF9" stroke="#2A1B12" stroke-width="3"/>
+    <path d="M630 260l-7 10M650 260l7 10" stroke="#2A1B12" stroke-width="4" stroke-linecap="round"/>
+  </g>
+  <g>
+    <circle cx="714" cy="246" r="18" fill="#F87171" stroke="#2A1B12" stroke-width="3"/>
+    <circle cx="692" cy="280" r="13" fill="#FFFDF9" stroke="#2A1B12" stroke-width="3"/>
+    <circle cx="736" cy="280" r="13" fill="#FFFDF9" stroke="#2A1B12" stroke-width="3"/>
+    <path d="M704 260l-7 10M724 260l7 10" stroke="#2A1B12" stroke-width="4" stroke-linecap="round"/>
+  </g>
+  <text x="677" y="325" text-anchor="middle" font-family="Segoe UI, system-ui, sans-serif" font-size="14" font-weight="700" fill="#7C6656">2 H₂O</text>
+
+  <g font-family="Segoe UI, system-ui, sans-serif" font-size="14" font-weight="700" fill="#7C6656">
+    <text x="362" y="382">4 H on the left</text><text x="500" y="382">4 H on the right</text>
+    <text x="362" y="402" fill="#0F766E">2 O on the left</text><text x="500" y="402" fill="#0F766E">2 O on the right</text>
+  </g>
+</svg>

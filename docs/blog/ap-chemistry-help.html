@@ -98,12 +98,13 @@
     ]
   }
   </script>
-  <link rel="stylesheet" href="../vee-warm.css?v=3" />
-  <link rel="stylesheet" href="../blog-warm.css?v=11" />
+  <link rel="stylesheet" href="../vee-warm.css?v=4" />
+  <link rel="stylesheet" href="../blog-warm.css?v=12" />
   <link rel="stylesheet" href="../site-motion.css?v=1" />
   <link rel="stylesheet" href="../blog-motion.css?v=3" />
+  <link rel="stylesheet" href="../blog-enhance.css?v=1" />
 </head>
-<body class="blog-article">
+<body class="blog-article" data-subject="chemistry" data-slug="ap-chemistry-help" data-cover="cover-chemistry" data-art="fig-molecule" data-date="2026-12-01" data-readtime="20 min read">
   <a class="vl-skip" href="#main">Skip to content</a>
   <header class="site-head">
     <div class="wrap">
@@ -170,7 +171,7 @@
           <p>The course does not get harder. It starts asking several earlier skills at the same time.</p>
         </div>
         <p>For the first five units, most students survive on pattern recognition. Atomic structure is largely descriptive, bonding has rules you can memorise, intermolecular forces reward a good diagram, and reactions can be balanced by inspection. A student who is not fully secure still gets decent marks, because each question tests one idea at a time and the idea is usually visible in the stem.</p>
-        <p>Then thermodynamics arrives, and the questions stop being single-idea. A typical one asks you to decide whether a reaction is spontaneous, which requires a sign convention, an enthalpy value from a table, an entropy judgement that depends on counting moles of gas, and an arithmetic step where kilojoules and joules have to agree. Four skills, one question, and a mistake in any of them produces a confident wrong answer. That is the collapse, and it is why students describe Unit 6 as the point where chemistry "stopped making sense" when in fact nothing new became impossible — the dependencies simply became visible.</p>
+        <p>Then thermodynamics arrives, and the questions stop being single-idea. A typical one asks you to decide whether a reaction is spontaneous, which requires a sign convention, an enthalpy value from a table, an entropy judgement that depends on counting moles of gas, and an arithmetic step where kilojoules and joules have to agree. Four skills, one question, and a mistake in any of them produces a confident wrong answer. That is the collapse, and it is why students describe Unit 6 as the point where chemistry "stopped making sense" when in fact nothing new became impossible, the dependencies simply became visible.</p>
         <p>Two consequences follow. When you are behind, the useful question is not "which topic have I not read" but "which earlier habit is producing errors in the later questions". And a diagnostic has to use mixed questions, because single-topic practice hides the transfer problem that costs marks.</p>
         <p>For scope and constants, the authoritative source is the College Board's course and exam description; check it before you revise rather than trusting a summary, including this one. The current exam runs three hours and fifteen minutes: Section I is 60 multiple-choice questions in 90 minutes, Section II is seven free-response questions in 105 minutes (three long, four short), and each section is worth half the score. Formats change, so confirm the details for your exam year. AP is a trademark of the College Board, which does not endorse this page.</p>
       </div>
@@ -230,27 +231,27 @@
     <section class="section">
       <div class="wrap">
         <div class="section-head">
-          <h2>Topic 1 — thermodynamics: the sign convention is the whole unit</h2>
+          <h2>Topic 1: thermodynamics: the sign convention is the whole unit</h2>
           <p>Not the equations. The signs, and the units those signs are attached to.</p>
         </div>
-        <p>Thermodynamics has very few equations and an enormous number of ways to get the sign wrong. Fix three statements and most of the unit follows. <strong>Enthalpy:</strong> ΔH is negative when the system releases heat to the surroundings, which is what "exothermic" means. <strong>Entropy:</strong> ΔS is positive when the system becomes more dispersed — more moles of gas, more particles, fewer constraints. <strong>Gibbs energy:</strong> ΔG = ΔH − TΔS, and the reaction is spontaneous in the forward direction when ΔG is negative.</p>
+        <p>Thermodynamics has very few equations and an enormous number of ways to get the sign wrong. Fix three statements and most of the unit follows. <strong>Enthalpy:</strong> ΔH is negative when the system releases heat to the surroundings, which is what "exothermic" means. <strong>Entropy:</strong> ΔS is positive when the system becomes more dispersed, more moles of gas, more particles, fewer constraints. <strong>Gibbs energy:</strong> ΔG = ΔH − TΔS, and the reaction is spontaneous in the forward direction when ΔG is negative.</p>
         <p>The single misconception that costs the most marks is mixing kilojoules and joules inside the Gibbs equation. ΔH is almost always tabulated in kJ/mol; ΔS is almost always tabulated in J/(mol·K). Multiplying a J/(mol·K) value by a temperature in kelvin gives joules, and subtracting joules from kilojoules produces a number that is wrong by a factor of a thousand and looks perfectly reasonable. Convert ΔS to kJ/(mol·K) by dividing by 1000 <em>before</em> you subtract, every single time, and write the conversion down so you can see it.</p>
         <div class="callout">
           <p><strong>A worked example.</strong> For a reaction, ΔH° = +50.0 kJ/mol and ΔS° = +150. J/(mol·K). Is it spontaneous at 298 K, and at what temperature does the behaviour change?</p>
           <p>Convert: ΔS° = 0.150 kJ/(mol·K). Then ΔG° = 50.0 − (298)(0.150) = 50.0 − 44.7 = <strong>+5.3 kJ/mol</strong>. Positive, so not spontaneous at 298 K.</p>
           <p>The transition is where ΔG° = 0, so T = ΔH°/ΔS° = 50.0 / 0.150 ≈ <strong>333 K</strong>. Above that temperature the entropy term outweighs the enthalpy term and the reaction becomes spontaneous. That is the whole shape of the topic: endothermic reactions can be spontaneous if they are messy enough.</p>
         </div>
-        <p>Two secondary traps. Entropy is a property of the system, not of "disorder" in a vague sense; count moles of gas first, because that term usually dominates. And a spontaneous reaction is not necessarily a fast one — thermodynamics says nothing about rate, which is the bridge to kinetics and a favourite exam distinction.</p>
+        <p>Two secondary traps. Entropy is a property of the system, not of "disorder" in a vague sense; count moles of gas first, because that term usually dominates. And a spontaneous reaction is not necessarily a fast one, thermodynamics says nothing about rate, which is the bridge to kinetics and a favourite exam distinction.</p>
       </div>
     </section>
 
     <section class="section">
       <div class="wrap">
         <div class="section-head">
-          <h2>Topic 2 — equilibrium: ICE tables are bookkeeping, not chemistry</h2>
+          <h2>Topic 2: equilibrium: ICE tables are bookkeeping, not chemistry</h2>
           <p>The chemistry is one sentence. Everything else is a table you have to keep straight.</p>
         </div>
-        <p>The sentence is: at equilibrium, the ratio of products to reactants, each raised to its coefficient, equals a constant at a given temperature. The rest is arithmetic, and the arithmetic is where the marks go. An ICE table — Initial, Change, Equilibrium — is the reliable way to do that arithmetic, and students who try to do it in their heads are the ones who lose the <em>x</em>.</p>
+        <p>The sentence is: at equilibrium, the ratio of products to reactants, each raised to its coefficient, equals a constant at a given temperature. The rest is arithmetic, and the arithmetic is where the marks go. An ICE table, Initial, Change, Equilibrium, is the reliable way to do that arithmetic, and students who try to do it in their heads are the ones who lose the <em>x</em>.</p>
         <p>Set it up in three rows and never skip the third. Write the balanced equation across the top, put the starting concentrations in the first row, put the changes in the second using the coefficients as multipliers of <em>x</em>, add them for the third, and substitute that row into the equilibrium expression. The two errors that account for most wrong answers are forgetting to subtract the change from the initial value, and forgetting that a change of −<em>x</em> for one species can be +2<em>x</em> for another.</p>
         <div class="callout">
           <p><strong>A worked example.</strong> H<sub>2</sub> + I<sub>2</sub> ⇌ 2HI has K<sub>c</sub> = 4.0 at a given temperature. Starting from 1.0 M H<sub>2</sub> and 1.0 M I<sub>2</sub> with no HI, find the equilibrium concentrations.</p>
@@ -258,7 +259,7 @@
           <p>Substituting: (2<em>x</em>)² / (1.0 − <em>x</em>)² = 4.0. Taking the square root of both sides is legal here because both are perfect squares, and it turns a quadratic into a linear equation: 2<em>x</em> / (1.0 − <em>x</em>) = 2.0, so 2<em>x</em> = 2.0 − 2<em>x</em> and <em>x</em> = 0.50.</p>
           <p>Therefore [HI] = <strong>1.0 M</strong> and [H<sub>2</sub>] = [I<sub>2</sub>] = <strong>0.50 M</strong>. Check: (1.0)² / (0.50 × 0.50) = 4.0, which matches K<sub>c</sub>.</p>
         </div>
-        <p>The square-root shortcut appears repeatedly, but only use it when both sides are genuinely squares. Otherwise solve the quadratic and reject the root that makes a concentration negative — that is the algebra telling you an assumption was wrong. Also remember that pure solids and liquids do not appear in the expression, and that K has no units in the thermodynamic treatment even though K<sub>c</sub> appears to.</p>
+        <p>The square-root shortcut appears repeatedly, but only use it when both sides are genuinely squares. Otherwise solve the quadratic and reject the root that makes a concentration negative, that is the algebra telling you an assumption was wrong. Also remember that pure solids and liquids do not appear in the expression, and that K has no units in the thermodynamic treatment even though K<sub>c</sub> appears to.</p>
         <p>Finally, Q against K is the whole of Le Châtelier in one comparison. If Q &lt; K the forward reaction is favoured, if Q &gt; K the reverse is, and if Q = K the system is at equilibrium. Learn it that way rather than as a list of rules about pressure and temperature, because the comparison survives any perturbation the exam can invent.</p>
       </div>
     </section>
@@ -266,12 +267,12 @@
     <section class="section">
       <div class="wrap">
         <div class="section-head">
-          <h2>Topic 3 — acid-base: one proton, three different questions</h2>
+          <h2>Topic 3: acid-base: one proton, three different questions</h2>
           <p>Weak acid, strong-strong mixing and buffers are three procedures, and students apply the wrong one.</p>
         </div>
         <p>Almost every acid-base question is one of three, and the first job is to identify which. <strong>Type one:</strong> a single weak acid or base in water, where you set up an equilibrium and solve for <em>x</em>. <strong>Type two:</strong> a strong acid and a strong base mixed, where the reaction goes to completion and you find the leftover in moles, then divide by the new total volume. <strong>Type three:</strong> a buffer, where you have both a weak acid and its conjugate base present in comparable amounts and use Henderson–Hasselbalch. Applying type one arithmetic to a type two problem is the most common error in the unit, because both start with a concentration and both look like they want a pH.</p>
         <div class="callout">
-          <p><strong>Type one.</strong> 0.10 M acetic acid, K<sub>a</sub> = 1.8 × 10<sup>−5</sup>. Let <em>x</em> = [H<sup>+</sup>]. Then <em>x</em>² / (0.10 − <em>x</em>) = 1.8 × 10<sup>−5</sup>. Solving the quadratic gives <em>x</em> = 1.33 × 10<sup>−3</sup> M, so pH = −log(1.33 × 10<sup>−3</sup>) = <strong>2.88</strong>. The approximation that drops <em>x</em> from the denominator gives the same answer to two decimal places here, which is why it is usually allowed — but check that <em>x</em> is under about 5% of the initial concentration before you rely on it.</p>
+          <p><strong>Type one.</strong> 0.10 M acetic acid, K<sub>a</sub> = 1.8 × 10<sup>−5</sup>. Let <em>x</em> = [H<sup>+</sup>]. Then <em>x</em>² / (0.10 − <em>x</em>) = 1.8 × 10<sup>−5</sup>. Solving the quadratic gives <em>x</em> = 1.33 × 10<sup>−3</sup> M, so pH = −log(1.33 × 10<sup>−3</sup>) = <strong>2.88</strong>. The approximation that drops <em>x</em> from the denominator gives the same answer to two decimal places here, which is why it is usually allowed, but check that <em>x</em> is under about 5% of the initial concentration before you rely on it.</p>
           <p><strong>Type two.</strong> 25.0 mL of 0.100 M HCl is mixed with 15.0 mL of 0.100 M NaOH. Moles of H<sup>+</sup> = 2.50 mmol, moles of OH<sup>−</sup> = 1.50 mmol, so 1.00 mmol of H<sup>+</sup> remains in a total volume of 40.0 mL. [H<sup>+</sup>] = 1.00 / 40.0 = 0.0250 M, so pH = <strong>1.60</strong>.</p>
           <p><strong>Type three.</strong> A buffer with equal concentrations of acetic acid and acetate has pH = pK<sub>a</sub> ≈ 4.76. Change the ratio to 10:1 acid-to-base and pH = 4.76 + log(0.1) = 4.76 − 1.00 = <strong>3.76</strong>; invert the ratio and it goes the other way to 5.76. The logarithm is doing the work, which is why buffers resist pH change: a tenfold change in ratio moves the pH by one unit, not by ten.</p>
         </div>
@@ -282,10 +283,10 @@
     <section class="section">
       <div class="wrap">
         <div class="section-head">
-          <h2>Topic 4 — electrochemistry: cell potential signs, and why the table is not lying to you</h2>
+          <h2>Topic 4: electrochemistry: cell potential signs, and why the table is not lying to you</h2>
           <p>The standard reduction table is consistent. The way it gets read usually is not.</p>
         </div>
-        <p>A standard reduction potential table lists every half-reaction in the reduction direction, with the electrons on the left — which explains most of the confusion. A very negative value, such as −0.76 V for Zn<sup>2+</sup> + 2e<sup>−</sup> → Zn, does not mean zinc is a bad metal. It means zinc ions are poor at accepting electrons, which is the same statement as zinc metal being a good electron donor — a good reducing agent. The table looks like a ranking of "goodness" only if you forget which direction is written.</p>
+        <p>A standard reduction potential table lists every half-reaction in the reduction direction, with the electrons on the left, which explains most of the confusion. A very negative value, such as −0.76 V for Zn<sup>2+</sup> + 2e<sup>−</sup> → Zn, does not mean zinc is a bad metal. It means zinc ions are poor at accepting electrons, which is the same statement as zinc metal being a good electron donor, a good reducing agent. The table looks like a ranking of "goodness" only if you forget which direction is written.</p>
         <p>For a cell, E°<sub>cell</sub> = E°<sub>cathode</sub> − E°<sub>anode</sub>, using the values exactly as they appear in the reduction table for both electrodes. Cathode is where reduction happens, anode is where oxidation happens, and the subtraction handles the sign flip for you. The other reliable route is to reverse the anode half-reaction and negate its potential, then add. Both give the same number; pick one and stop switching.</p>
         <div class="callout">
           <p><strong>A worked example.</strong> A zinc-copper cell uses Zn<sup>2+</sup>/Zn at −0.76 V and Cu<sup>2+</sup>/Cu at +0.34 V. Copper has the more positive reduction potential, so copper is the cathode.</p>
@@ -293,14 +294,14 @@
           <p>The free energy follows from ΔG° = −<em>nFE</em>°, with <em>n</em> = 2 electrons and <em>F</em> = 96,485 C/mol: ΔG° = −2(96,485)(1.10) = −212,000 J/mol ≈ <strong>−212 kJ/mol</strong>. Negative, as a spontaneous cell must be.</p>
         </div>
         <p>The misconception that produces the most wrong answers is scaling the potential. Doubling a half-reaction to balance electrons does <strong>not</strong> double E°. Potential is an intensive property, like temperature: two identical cells in parallel have the same voltage, not twice the voltage. Free energy does scale with <em>n</em>, which is why ΔG° changes when you multiply the equation and E° does not. Students who multiply the voltage by two get a plausible answer and every later calculation inherits the error.</p>
-        <p>Two smaller points. A negative E°<sub>cell</sub> means the reaction is non-spontaneous as written and needs an external supply — that is electrolysis, the same arithmetic with a different sign. And E°<sub>cell</sub> relates to K through ΔG° = −RT ln K, so a large positive cell potential implies a large equilibrium constant: electrochemistry is thermodynamics wearing a wire.</p>
+        <p>Two smaller points. A negative E°<sub>cell</sub> means the reaction is non-spontaneous as written and needs an external supply, that is electrolysis, the same arithmetic with a different sign. And E°<sub>cell</sub> relates to K through ΔG° = −RT ln K, so a large positive cell potential implies a large equilibrium constant: electrochemistry is thermodynamics wearing a wire.</p>
       </div>
     </section>
 
     <section class="section">
       <div class="wrap">
         <div class="section-head">
-          <h2>Topic 5 — kinetics: rate law versus stoichiometry, the most-confused pair</h2>
+          <h2>Topic 5: kinetics: rate law versus stoichiometry, the most-confused pair</h2>
           <p>The coefficients tell you the ratio of rates. They do not tell you the orders.</p>
         </div>
         <p>For 2NO + O<sub>2</sub> → 2NO<sub>2</sub>, the coefficients say that NO is consumed twice as fast as O<sub>2</sub>, which is why the rate of reaction can be written as −½ Δ[NO]/Δt = −Δ[O<sub>2</sub>]/Δt = +½ Δ[NO<sub>2</sub>]/Δt. That is stoichiometry, and it is exact. What the coefficients do <em>not</em> tell you is the rate law. The rate law is determined by experiment, and for this reaction it happens to be second order in NO and first order in O<sub>2</sub>, giving rate = <em>k</em>[NO]²[O<sub>2</sub>] and an overall order of three. There is no way to read those exponents off the equation.</p>
@@ -321,8 +322,8 @@
         <p><strong>Block 1 (90 minutes, the evening before).</strong> Diagnose before you revise. Take ten mixed questions from the unit and do them closed-book, timed at roughly a minute and a half each. Mark them, then note beside each miss which topic it belongs to and whether the cause was a concept, a sign, a unit or arithmetic. You now have a ranked list instead of a feeling. Most students skip this block and spend two days revising what they already knew.</p>
         <p><strong>Block 2 (60 minutes, that same evening).</strong> Repair the top-ranked topic only. Read one lesson, then do five problems on it immediately, then stop. The problems matter more than the reading: reading creates recognition, problems create recall. If the top topic is thermodynamics, do only ΔG calculations with the kJ/J conversion written out every time.</p>
         <p><strong>Block 3 (75 minutes, the morning of the day before).</strong> Repair the second topic, same pattern: one lesson, five problems, stop. Then do three free-response parts that combine the two topics, because combining is what the exam does. If you cannot find a combining question, write one: take a ΔG calculation and ask whether the reaction is product-favoured at equilibrium, which forces you to connect ΔG to K.</p>
-        <p><strong>Block 4 (45 minutes, the evening before, then stop).</strong> Redo the three problems you got most wrong, cold. Then read the formula sheet and periodic table once, noting where each constant lives — <em>R</em>, <em>F</em>, standard conditions. Do not learn anything new. Sleep is worth more than a fifth block: a memorised procedure you cannot execute because you are exhausted scores nothing.</p>
-        <p>On the day, do the multiple-choice section in two passes. First pass: answer everything you recognise in under a minute each and mark the rest. Second pass: the marked ones, with the balance of the time. Never leave a blank, since there is no penalty for a wrong answer. In the free-response section, read all seven questions before starting, and begin with the one you can finish — free-response marks are per part, so a question you abandon halfway still earns what you completed.</p>
+        <p><strong>Block 4 (45 minutes, the evening before, then stop).</strong> Redo the three problems you got most wrong, cold. Then read the formula sheet and periodic table once, noting where each constant lives, <em>R</em>, <em>F</em>, standard conditions. Do not learn anything new. Sleep is worth more than a fifth block: a memorised procedure you cannot execute because you are exhausted scores nothing.</p>
+        <p>On the day, do the multiple-choice section in two passes. First pass: answer everything you recognise in under a minute each and mark the rest. Second pass: the marked ones, with the balance of the time. Never leave a blank, since there is no penalty for a wrong answer. In the free-response section, read all seven questions before starting, and begin with the one you can finish, free-response marks are per part, so a question you abandon halfway still earns what you completed.</p>
       </div>
     </section>
 
@@ -332,7 +333,7 @@
           <h2>How to use the free-response section to diagnose yourself</h2>
           <p>The long questions are a map of your gaps, if you read them that way.</p>
         </div>
-        <p>Free-response questions are scaffolded on purpose. Part (a) usually asks you to state or calculate something small; part (b) asks you to justify it; part (c) extends it to a new condition. That structure is a diagnostic gift, because <em>where</em> you stop tells you what is broken. If you can do (a) but not (b), you can calculate and cannot explain — usually a vocabulary problem, and the fix is writing justifications in words rather than more calculation. If you can do (a) and (b) but not (c), you have the concept and not the transfer, and the fix is mixed practice rather than topic practice.</p>
+        <p>Free-response questions are scaffolded on purpose. Part (a) usually asks you to state or calculate something small; part (b) asks you to justify it; part (c) extends it to a new condition. That structure is a diagnostic gift, because <em>where</em> you stop tells you what is broken. If you can do (a) but not (b), you can calculate and cannot explain, usually a vocabulary problem, and the fix is writing justifications in words rather than more calculation. If you can do (a) and (b) but not (c), you have the concept and not the transfer, and the fix is mixed practice rather than topic practice.</p>
         <p>The command words carry marks. "Calculate" wants a number with units. "Justify" or "explain" wants a sentence of reasoning in a claim-evidence-reasoning shape, and a bare calculation earns nothing. "Predict" wants a direction plus a reason. "Sketch" wants axes labelled with quantities and units, not a decorative curve. Students lose more free-response marks to unlabelled axes and missing units than to wrong chemistry.</p>
         <p>Significant figures and units are marked in the free-response section, so practise writing them until it is automatic: every number carries a unit, every final answer carries the right number of figures, and every graph has both axes labelled. This is cheap marks and it is the first thing to fix if your teacher's feedback keeps mentioning it.</p>
         <p>If you have written answers back, read the rubric rather than the score. A 4 that lost three marks for missing justification and two for a unit is a different problem from a 4 that lost five for the wrong concept, and only one needs revision rather than exam technique.</p>
@@ -345,11 +346,11 @@
           <h2>What to do if you are behind by three units or more</h2>
           <p>You cannot cover them. You can still pass, and here is the shape of that plan.</p>
         </div>
-        <p>First, accept the arithmetic: three units is more than you can learn properly in the time available, and a plan that tries produces three shallow units and no working spine. Choose instead. Build the spine — thermodynamics, equilibrium, acid-base — and treat the other units as recognition-level: you should be able to read a question from them and know what it asks, even if you cannot finish it. Recognition earns partial marks on multiple choice and often the first part of a free-response question, which is a real return on a small investment.</p>
+        <p>First, accept the arithmetic: three units is more than you can learn properly in the time available, and a plan that tries produces three shallow units and no working spine. Choose instead. Build the spine, thermodynamics, equilibrium, acid-base, and treat the other units as recognition-level: you should be able to read a question from them and know what it asks, even if you cannot finish it. Recognition earns partial marks on multiple choice and often the first part of a free-response question, which is a real return on a small investment.</p>
         <p>Second, make the formula sheet your syllabus. Every equation on it corresponds to a question type, so mark each one "can do", "can start" or "cannot begin". That is a more honest curriculum than a table of contents, and it is calibrated to what the exam actually provides.</p>
-        <p>Third, do one free-response question per topic rather than whole units. Question types repeat far more than content does, and reviewing one properly — reading the rubric, rewriting the justification in full sentences — takes thirty minutes and is worth hours of rereading notes.</p>
+        <p>Third, do one free-response question per topic rather than whole units. Question types repeat far more than content does, and reviewing one properly, reading the rubric, rewriting the justification in full sentences, takes thirty minutes and is worth hours of rereading notes.</p>
         <p>Fourth, tell your teacher. A teacher who knows which three topics are broken can give you the two highest-leverage worksheets instead of the whole packet, and can say which topics their own tests weight heavily. Students often hide being behind and discover in May that help was available in November.</p>
-        <p>Finally, be honest about the target. Three units behind in January makes a 5 unlikely and a 3 or 4 very achievable with a spine-first plan. The difference between those two is usually exam technique rather than content — units, justification, and not leaving blanks.</p>
+        <p>Finally, be honest about the target. Three units behind in January makes a 5 unlikely and a 3 or 4 very achievable with a spine-first plan. The difference between those two is usually exam technique rather than content, units, justification, and not leaving blanks.</p>
         <p>For the underlying skills, the <a href="how-to-balance-chemical-equations.html">guide to balancing equations</a> fixes the step that every stoichiometry and equilibrium question depends on, the <a href="what-is-thermodynamics.html">explanation of thermodynamics</a> covers the sign conventions in more depth, and the <a href="what-is-ph.html">guide to pH</a> walks through the acid-base calculations above from first principles. The <a href="chemistry-practice-problems.html">chemistry practice set</a> is a good diagnostic for the quantitative half of the course, and the <a href="best-of-chemistry-learning-resources.html">chemistry resources roundup</a> compares where else to practise. Veelearn's <a href="../chemistry.html">chemistry courses</a> run each of these topics as a lesson, then practice written from that lesson, with hints that name the next move.</p>
       </div>
     </section>
@@ -402,7 +403,7 @@
     <section class="cta-band">
       <div class="wrap">
         <h2>Start free. No card, no trial, no subscription.</h2>
-        <p>Veelearn is a nonprofit, so every lesson, every practice card and every simulation is 100% free — and it stays that way. Take the topic you ranked first and ask the tutor to teach it from the beginning.</p>
+        <p>Veelearn is a nonprofit, so every lesson, every practice card and every simulation is 100% free, and it stays that way. Take the topic you ranked first and ask the tutor to teach it from the beginning.</p>
         <div class="hero-cta">
           <a class="btn btn-light btn-lg" href="/index.html?auth=register&amp;from=blog-ap-chemistry-help-band">Start learning free</a>
           <a class="btn btn-ghost btn-lg" href="/parent-signup.html" style="background:rgba(255,255,255,.12);color:#fff;border-color:rgba(255,255,255,.55);">Join as a parent</a>
@@ -470,5 +471,6 @@
   </div>
   <script src="../mobile-responsive.js?v=2" defer></script>
   <script src="../site-motion.js?v=2" defer></script>
+  <script src="../blog-enhance.js?v=1" defer></script>
 </body>
 </html>

@@ -15,6 +15,7 @@
   <link rel="prefetch" href="physics.html">
   <link rel="prefetch" href="chemistry.html">
   <link rel="prefetch" href="math.html">
+  <link rel="preload" href="assets/fonts/inter-latin.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="compare.css" />
   <link rel="stylesheet" href="responsive.css?v=1" />
   <meta name="keywords" content="AI-assisted learning, free STEM courses, volunteer hours students, STEM education blog, physics learning tips, chemistry tutorials, math education, interactive learning, educational technology" />
@@ -52,6 +53,19 @@
     "logo": "https://veelearn.org/VEELEARN.png"
   },
   "blogPost": [
+    {
+      "@type": "BlogPosting",
+      "headline": "Three ways to see algebra",
+      "description": "Scales, growing patterns and real-world models: three visual routes into algebra that make variables feel concrete and useful.",
+      "url": "https://veelearn.org/blog/three-ways-to-see-algebra.html",
+      "author": {
+        "@type": "Organization",
+        "name": "Veelearn"
+      },
+      "datePublished": "2026-12-29",
+      "dateModified": "2026-12-29",
+      "articleSection": "math"
+    },
     {
       "@type": "BlogPosting",
       "headline": "Online High School Courses in Nova Scotia: Five Real Paths",
@@ -1197,10 +1211,12 @@
   ]
 }
 </script>
-  <link rel="stylesheet" href="vee-warm.css?v=3" />
-  <link rel="stylesheet" href="blog-warm.css?v=11" />
+  <link rel="stylesheet" href="vee-warm.css?v=4" />
+  <link rel="stylesheet" href="blog-warm.css?v=12" />
   <link rel="stylesheet" href="site-motion.css?v=2" />
   <link rel="stylesheet" href="blog-motion.css?v=3" />
+  <link rel="stylesheet" href="blog-enhance.css?v=4" />
+  <link rel="stylesheet" href="vee-home.css?v=7" />
 </head>
 
 <body class="blog-page">
@@ -1214,9 +1230,14 @@
         <a href="physics.html">Physics</a>
         <a href="chemistry.html">Chemistry</a>
         <a href="compare.html">Compare</a>
-        <a href="blog.html">Blog</a>
+        <a href="blog.html" aria-current="page">Blog</a>
       </nav>
-      <span class="head-cta"><a class="btn btn-primary btn-sm" href="/index.html?auth=register&amp;from=blog-nav">Start learning free</a></span>
+      <div class="head-actions">
+        <a class="head-link" href="outline.html" id="outline-link">Outlines</a>
+        <a class="head-link head-search" href="index.html?search=1" id="global-search-btn" title="Search Veelearn">Search</a>
+        <a class="head-link" href="index.html?auth=login" id="login-link">Login</a>
+        <a class="btn btn-primary btn-sm" href="index.html?auth=register&amp;from=blog-nav">Start learning free</a>
+      </div>
     </div>
   </header>
 
@@ -1224,11 +1245,11 @@
     <section class="vl-mast">
       <div class="wrap vl-mast-grid">
         <div class="vl-mast-copy">
-          <h1>Free STEM study guides that make the next study session <span class="hl">actually count.</span></h1>
-          <p class="vl-lede">Plain-language explainers, exam strategy and study systems for maths, physics, chemistry and biology — plus what really works when you learn with an AI tutor.</p>
+          <h1>Clear STEM study guides for <span class="hl">the next thing you need to learn.</span></h1>
+          <p class="vl-lede">Explainers, exam plans and study systems for math, physics, chemistry and biology. Plain words, worked examples, and no paywall.</p>
           <ul class="vl-mast-meta">
-            <li><span data-post-total>81</span> guides and counting</li>
-            <li>Maths, physics, chemistry, education</li>
+            <li><span data-post-total>83</span> guides and counting</li>
+            <li>Math, physics, chemistry, education</li>
             <li>Free to read, no paywall</li>
           </ul>
         </div>
@@ -1237,9 +1258,9 @@
             <h2 class="vl-library-title">The library</h2>
             <span class="vl-library-stamp">Weekly</span>
           </div>
-          <p class="vl-library-note">Pick a subject to narrow the shelf. Every guide is free, and new notes land every week.</p>
+          <p class="vl-library-note">Pick a subject to narrow the list. Every guide is free, and new notes land every week.</p>
           <ul class="vl-subject-list">
-            <li><button type="button" class="vl-subject-btn category-btn" data-category="all" aria-pressed="true"><span class="vl-subject-name">All guides</span><span class="vl-count" data-count="all">81</span></button></li>
+            <li><button type="button" class="vl-subject-btn category-btn" data-category="all" aria-pressed="true"><span class="vl-subject-name">All guides</span><span class="vl-count" data-count="83">83</span></button></li>
             <li><button type="button" class="vl-subject-btn category-btn" data-category="math" aria-pressed="false"><span class="vl-subject-name">Math</span><span class="vl-count" data-count="math">0</span></button></li>
             <li><button type="button" class="vl-subject-btn category-btn" data-category="physics" aria-pressed="false"><span class="vl-subject-name">Physics</span><span class="vl-count" data-count="physics">0</span></button></li>
             <li><button type="button" class="vl-subject-btn category-btn" data-category="chemistry" aria-pressed="false"><span class="vl-subject-name">Chemistry</span><span class="vl-count" data-count="chemistry">0</span></button></li>
@@ -1265,10 +1286,10 @@
         <div class="vl-index-head">
           <div class="vl-index-title-wrap">
             <h2 class="vl-index-title" id="index-title">The notebook</h2>
-            <p class="vl-index-count" id="blog-count" aria-live="polite">Showing 81 guides</p>
+            <p class="vl-index-count" id="blog-count" aria-live="polite">Showing 83 guides</p>
           </div>
           <div class="vl-filter-tabs blog-filters" role="group" aria-label="Filter articles by subject">
-            <button type="button" class="vl-tab category-btn" data-category="all" aria-pressed="true">All <span class="vl-count" data-count="all">81</span></button>
+            <button type="button" class="vl-tab category-btn" data-category="all" aria-pressed="true">All <span class="vl-count" data-count="83">83</span></button>
             <button type="button" class="vl-tab category-btn" data-category="math" aria-pressed="false">Math <span class="vl-count" data-count="math">0</span></button>
             <button type="button" class="vl-tab category-btn" data-category="physics" aria-pressed="false">Physics <span class="vl-count" data-count="physics">0</span></button>
             <button type="button" class="vl-tab category-btn" data-category="chemistry" aria-pressed="false">Chemistry <span class="vl-count" data-count="chemistry">0</span></button>
@@ -1342,6 +1363,16 @@
 
   <script>
     const blogPosts = [
+      {
+        id: 83,
+        title: "Three Ways to See Algebra: Scales, Patterns, Models",
+        excerpt: "Scales, growing patterns and real-world models: three visual routes into algebra that make variables feel concrete and useful.",
+        category: "math",
+        date: "2026-12-29",
+        readTime: "10 min read",
+        image: "",
+        url: "/blog/three-ways-to-see-algebra.html"
+      },
       {
         id: 82,
         title: "Online High School Courses Nova Scotia: 5 Real Paths",
@@ -1655,7 +1686,7 @@
       {
         id: 1,
         title: "AI-Assisted Learning for Students",
-        excerpt: "Use AI as a study partner for STEM explanations, practice, and planning — without letting it do the thinking for you.",
+        excerpt: "Use AI as a study partner for STEM explanations, practice, and planning, without letting it do the thinking for you.",
         category: "education",
         date: "2026-07-27",
         readTime: "10 min read",
@@ -1795,7 +1826,7 @@
       {
         id: 15,
         title: "What Is Cell Biology?",
-        excerpt: "Cell structure and function — how organelles work together as living systems.",
+        excerpt: "Cell structure and function: how organelles work together to keep a cell alive.",
         category: "chemistry",
         date: "2026-07-27",
         readTime: "9 min read",
@@ -1805,7 +1836,7 @@
       {
         id: 16,
         title: "What Is Robotics?",
-        excerpt: "Sensors, actuators, and the sense–compute–act loop that defines robotics.",
+        excerpt: "Sensors, actuators, and the sense-compute-act loop that makes a robot work.",
         category: "education",
         date: "2026-07-27",
         readTime: "9 min read",
@@ -1985,7 +2016,7 @@
       {
         id: 50,
         title: "What is Geometry?",
-        excerpt: "Learn what geometry is, shapes, angles, lines, polygons, circles, and spatial reasoning in this comprehensive guide.",
+        excerpt: "Geometry explained: shapes, angles, lines, polygons, circles, and the spatial reasoning that connects them.",
         category: "math",
         date: "2026-04-12",
         readTime: "4 min read",
@@ -1995,7 +2026,7 @@
       {
         id: 51,
         title: "What Is Light?",
-        excerpt: "Learn what light is: electromagnetic waves and photons, reflection, refraction, and color — a focused beginner optics and physics guide.",
+        excerpt: "What light is: electromagnetic waves and photons, reflection, refraction, and color. A clear beginner guide to optics and physics.",
         category: "physics",
         date: "2026-04-12",
         readTime: "4 min read",
@@ -2075,7 +2106,7 @@
       {
         id: 59,
         title: "What Is Sound?",
-        excerpt: "Learn what sound is: mechanical waves in a medium, frequency, amplitude, pitch, loudness, and how humans hear — a clear physics guide.",
+        excerpt: "What sound is: mechanical waves in a medium, frequency, amplitude, pitch, loudness, and how people hear it.",
         category: "physics",
         date: "2026-04-12",
         readTime: "8 min read",
@@ -2168,7 +2199,7 @@
 
   </script>
 
-  <script src="blog-index.js?v=1" defer></script>
+  <script src="blog-index.js?v=2" defer></script>
   <script src="mobile-responsive.js?v=2" defer></script>
   <script src="site-motion.js?v=2" defer></script>
 </body>

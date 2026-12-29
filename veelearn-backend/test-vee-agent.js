@@ -719,7 +719,7 @@ const VALID_HTML =
         ok('teach SSE emits block_delta, block, visual and done', /send\('block_delta'/.test(routesSrc) && /send\('block'/.test(routesSrc) && /send\('visual'/.test(routesSrc) && /send\('done'/.test(routesSrc));
         ok('engine ask withholds visual answers on unanswered cards', /leaksAnswer: !askingFromLesson && !!onCard && !answeredCard/.test(engineSrc));
         ok('engine guarantees a visual when the learner asks to draw', /asksForDrawing/.test(engineSrc) && /draw fallback visual skipped/.test(engineSrc));
-        ok('session page loads VeeVisual with a bumped script version', /vee-visual\.js\?v=1/.test(htmlSrc) && /vee-lesson\.js\?v=5/.test(htmlSrc) && /session-app\.js\?v=33/.test(htmlSrc));
+        ok('session page loads VeeVisual with a bumped script version', /vee-visual\.js\?v=1/.test(htmlSrc) && /vee-lesson\.js\?v=5/.test(htmlSrc) && /session-app\.js\?v=34/.test(htmlSrc));
         ok('VeeVisual renders a sandboxed srcdoc iframe with strict CSP', /setAttribute\('sandbox', 'allow-scripts'\)/.test(visualSrc) && /default-src 'none'/.test(visualSrc) && !/allow-same-origin/.test(visualSrc));
         ok('VeeVisual has loading, retry and fallback states', /vee-visual-retry/.test(visualSrc) && /vee-visual-fallback/.test(visualSrc) && /vee-visual-height/.test(visualSrc));
         ok('session styles respect reduced motion and mobile layout', /prefers-reduced-motion/.test(cssSrc) && /@media \(max-width: 640px\)/.test(cssSrc) && /\.vee-visual/.test(cssSrc));

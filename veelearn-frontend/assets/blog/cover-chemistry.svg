@@ -1,0 +1,64 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 640" role="img" aria-labelledby="t d">
+  <title id="t">Chemistry illustrations: a flask, molecules and element tiles</title>
+  <desc id="d">A conical flask of teal liquid, a ball-and-stick water molecule, element tiles for hydrogen and oxygen, and the equation 2H2 plus O2 gives 2H2O.</desc>
+  <rect width="1200" height="640" rx="40" fill="#F9EBD3"/>
+  <circle cx="174" cy="148" r="158" fill="#F6DDB9"/>
+  <circle cx="1030" cy="508" r="176" fill="#F4E2C6"/>
+  <g fill="#D9BD97" opacity=".55"><circle cx="72" cy="70" r="5"/><circle cx="110" cy="70" r="5"/><circle cx="72" cy="106" r="5"/><circle cx="110" cy="106" r="5"/><circle cx="1092" cy="82" r="5"/><circle cx="1130" cy="82" r="5"/><circle cx="1092" cy="118" r="5"/><circle cx="1130" cy="118" r="5"/></g>
+
+  <!-- title chip -->
+  <rect x="66" y="54" width="318" height="62" rx="22" fill="#FFFDF9" stroke="#E8D2B0" stroke-width="3.5"/>
+  <text x="225" y="92" text-anchor="middle" font-family="Segoe UI, system-ui, sans-serif" font-size="16" font-weight="800" letter-spacing="2" fill="#B45309">REACTIONS, ATOMS &amp; MOLES</text>
+
+  <!-- big flask -->
+  <g>
+    <path d="M230 128h118v56l108 204v174a30 30 0 0 1-30 30H152a30 30 0 0 1-30-30V388l108-204z" fill="#FFFDF9" stroke="#2A1B12" stroke-width="7" stroke-linejoin="round"/>
+    <path d="M146 438h286v124a30 30 0 0 1-30 30H176a30 30 0 0 1-30-30z" fill="#8FD1CB"/>
+    <path d="M146 438c46-24 78 20 126 0s94 20 160 0v34H146z" fill="#B7E4DF"/>
+    <rect x="210" y="106" width="158" height="28" rx="14" fill="#D9C6B0" stroke="#2A1B12" stroke-width="6"/>
+    <g fill="#0F766E" opacity=".5"><circle cx="198" cy="512" r="16"/><circle cx="264" cy="552" r="12"/><circle cx="340" cy="500" r="19"/><circle cx="384" cy="552" r="11"/></g>
+    <g fill="none" stroke="#FFFDF9" stroke-width="4"><circle cx="232" cy="356" r="16"/><circle cx="288" cy="300" r="10"/><circle cx="260" cy="404" r="8"/></g>
+    <g stroke="#0F766E" stroke-width="5" stroke-linecap="round"><path d="M238 384c9-12 19-20 32-26M292 330c7-10 15-16 24-21M312 414c10-10 19-16 30-20"/></g>
+    <text x="288" y="596" text-anchor="middle" font-family="Georgia, 'Times New Roman', serif" font-style="italic" font-size="24" fill="#7C6656">solution</text>
+  </g>
+
+  <!-- molecule card -->
+  <g transform="rotate(-3 736 218)">
+    <rect x="510" y="82" width="456" height="292" rx="34" fill="#FFFDF9" stroke="#E8D2B0" stroke-width="4"/>
+    <text x="548" y="126" font-family="Segoe UI, system-ui, sans-serif" font-size="15" font-weight="700" letter-spacing="1.8" fill="#B45309">BALL-AND-STICK MODEL</text>
+    <!-- water molecule -->
+    <line x1="622" y1="216" x2="566" y2="292" stroke="#2A1B12" stroke-width="10" stroke-linecap="round"/>
+    <line x1="622" y1="216" x2="678" y2="292" stroke="#2A1B12" stroke-width="10" stroke-linecap="round"/>
+    <circle cx="622" cy="216" r="48" fill="#F87171" stroke="#2A1B12" stroke-width="5"/>
+    <circle cx="608" cy="202" r="14" fill="#FCA5A5"/>
+    <circle cx="566" cy="300" r="32" fill="#FFFDF9" stroke="#2A1B12" stroke-width="5"/>
+    <circle cx="678" cy="300" r="32" fill="#FFFDF9" stroke="#2A1B12" stroke-width="5"/>
+    <text x="622" y="227" text-anchor="middle" font-family="Georgia, 'Times New Roman', serif" font-weight="700" font-size="30" fill="#FFFDF9">O</text>
+    <text x="566" y="309" text-anchor="middle" font-family="Georgia, 'Times New Roman', serif" font-weight="700" font-size="24" fill="#2A1B12">H</text>
+    <text x="678" y="309" text-anchor="middle" font-family="Georgia, 'Times New Roman', serif" font-weight="700" font-size="24" fill="#2A1B12">H</text>
+    <path d="M548 188c-14 32-16 66-8 96" fill="none" stroke="#C2410C" stroke-width="3" stroke-dasharray="5 7" stroke-linecap="round"/>
+    <text x="818" y="224" text-anchor="middle" font-family="Georgia, 'Times New Roman', serif" font-style="italic" font-size="44" fill="#2A1B12">H₂O</text>
+    <text x="818" y="262" text-anchor="middle" font-family="Segoe UI, system-ui, sans-serif" font-size="16" font-weight="700" fill="#7C6656">bent, 104.5°</text>
+  </g>
+
+  <!-- element tiles -->
+  <g transform="rotate(4 966 424)">
+    <rect x="820" y="336" width="96" height="120" rx="20" fill="#FFFDF9" stroke="#E8D2B0" stroke-width="4"/>
+    <text x="840" y="370" font-family="Segoe UI, system-ui, sans-serif" font-size="17" font-weight="800" fill="#B45309">1</text>
+    <text x="868" y="422" text-anchor="middle" font-family="Georgia, 'Times New Roman', serif" font-weight="700" font-size="48" fill="#2A1B12">H</text>
+    <rect x="930" y="334" width="96" height="120" rx="20" fill="#FFFDF9" stroke="#E8D2B0" stroke-width="4"/>
+    <text x="950" y="368" font-family="Segoe UI, system-ui, sans-serif" font-size="17" font-weight="800" fill="#B45309">8</text>
+    <text x="978" y="420" text-anchor="middle" font-family="Georgia, 'Times New Roman', serif" font-weight="700" font-size="48" fill="#2A1B12">O</text>
+    <rect x="1040" y="338" width="96" height="120" rx="20" fill="#2A1B12" stroke="#2A1B12" stroke-width="4"/>
+    <text x="1060" y="372" font-family="Segoe UI, system-ui, sans-serif" font-size="17" font-weight="800" fill="#F0A36C">11</text>
+    <text x="1088" y="424" text-anchor="middle" font-family="Georgia, 'Times New Roman', serif" font-weight="700" font-size="46" fill="#FFF7EC">Na</text>
+  </g>
+
+  <!-- equation card -->
+  <g transform="rotate(2 706 520)">
+    <rect x="478" y="446" width="462" height="126" rx="30" fill="#FFFDF9" stroke="#E8D2B0" stroke-width="4"/>
+    <text x="709" y="492" text-anchor="middle" font-family="Segoe UI, system-ui, sans-serif" font-size="14" font-weight="700" letter-spacing="1.8" fill="#B45309">BALANCED EQUATION</text>
+    <text x="709" y="542" text-anchor="middle" font-family="Georgia, 'Times New Roman', serif" font-size="38" fill="#2A1B12">2H₂ + O₂ → 2H₂O</text>
+  </g>
+  <g fill="#F59E0B"><circle cx="488" cy="330" r="9"/><circle cx="454" cy="464" r="6"/><circle cx="1088" cy="286" r="8"/></g>
+</svg>

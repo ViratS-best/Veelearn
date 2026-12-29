@@ -1,0 +1,43 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 480" role="img" aria-labelledby="t d">
+  <title id="t">A real-world model: cost equals 3x plus 5</title>
+  <desc id="d">A spreadsheet shows the cost for 1, 2, 3 and 4 parcels as 8, 11, 14 and 17. Beside it, a straight line graph plots the same rule, cost equals 3x plus 5.</desc>
+  <rect width="800" height="480" rx="36" fill="#EEF5EA"/>
+  <circle cx="726" cy="86" r="62" fill="#DCE9CF"/>
+  <circle cx="78" cy="404" r="54" fill="#E2EDD8"/>
+
+  <!-- spreadsheet card -->
+  <rect x="52" y="76" width="286" height="328" rx="24" fill="#FFFDF9" stroke="#D8E3CE" stroke-width="3"/>
+  <path d="M52 108c0-18 14-32 32-32h222c18 0 32 14 32 32v32H52z" fill="#E3EEDB"/>
+  <text x="78" y="124" font-family="Segoe UI, system-ui, sans-serif" font-size="15" font-weight="700" fill="#4D6B36">PARCELS (x)</text>
+  <text x="232" y="124" font-family="Segoe UI, system-ui, sans-serif" font-size="15" font-weight="700" fill="#4D6B36">COST</text>
+  <line x1="210" y1="108" x2="210" y2="404" stroke="#D8E3CE" stroke-width="2"/>
+  <rect x="53" y="194" width="284" height="58" fill="#FFF3D6"/>
+  <g font-family="Georgia, 'Times New Roman', serif" font-size="27" fill="#2A1B12">
+    <text x="106" y="182">1</text><text x="256" y="182">8</text>
+    <text x="106" y="237" font-weight="700">2</text><text x="256" y="237" font-weight="700">11</text>
+    <text x="106" y="292">3</text><text x="256" y="292">14</text>
+    <text x="106" y="347">4</text><text x="256" y="347">17</text>
+  </g>
+  <g stroke="#E6EDDF" stroke-width="2">
+    <line x1="70" y1="148" x2="322" y2="148"/><line x1="70" y1="252" x2="322" y2="252"/><line x1="70" y1="306" x2="322" y2="306"/><line x1="70" y1="360" x2="322" y2="360"/>
+  </g>
+  <text x="80" y="388" font-family="Segoe UI, system-ui, sans-serif" font-size="13" font-weight="700" letter-spacing="1" fill="#6B8455">+3 EVERY TIME</text>
+
+  <!-- graph card -->
+  <rect x="372" y="56" width="382" height="360" rx="24" fill="#FFFDF9" stroke="#D8E3CE" stroke-width="3"/>
+  <g stroke="#E6EDDF" stroke-width="2">
+    <path d="M432 120h270M432 170h270M432 220h270M432 270h270M432 320h270"/>
+    <path d="M432 120v210M492 100v230M552 100v230M612 100v230M672 100v230"/>
+  </g>
+  <path d="M622 100v240H418" fill="none" stroke="#2A1B12" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M622 100l-8 11M622 100l8 11M418 340l11-8M418 340l11 8" fill="none" stroke="#2A1B12" stroke-width="3" stroke-linecap="round"/>
+  <line x1="452" y1="296" x2="692" y2="130" stroke="#0F766E" stroke-width="5" stroke-linecap="round"/>
+  <g fill="#F59E0B" stroke="#2A1B12" stroke-width="2.5">
+    <circle cx="452" cy="296" r="8"/><circle cx="522" cy="251" r="8"/><circle cx="592" cy="206" r="8"/><circle cx="662" cy="161" r="8"/>
+  </g>
+  <circle cx="522" cy="251" r="15" fill="none" stroke="#C2410C" stroke-width="3"/>
+  <rect x="470" y="74" width="172" height="38" rx="19" fill="#FFF3D6"/>
+  <text x="556" y="100" text-anchor="middle" font-family="Georgia, 'Times New Roman', serif" font-style="italic" font-size="22" fill="#7C4A12">cost = 3x + 5</text>
+  <text x="654" y="372" text-anchor="middle" font-family="Segoe UI, system-ui, sans-serif" font-size="14" font-weight="700" fill="#6B8455">PARCELS</text>
+  <text x="404" y="220" text-anchor="middle" font-family="Segoe UI, system-ui, sans-serif" font-size="14" font-weight="700" fill="#6B8455" transform="rotate(-90 404 220)">COST</text>
+</svg>

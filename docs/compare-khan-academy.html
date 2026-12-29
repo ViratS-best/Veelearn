@@ -7,6 +7,7 @@
   <meta name="description" content="Compare Veelearn and Khan Academy: a 100% free AI tutor that writes a lesson for every skill, versus Khan Academy's free videos and $4/month Khanmigo." />
   <meta name="robots" content="index, follow" />
   <link rel="canonical" href="https://veelearn.org/compare-khan-academy.html" />
+  <link rel="preload" href="assets/fonts/inter-latin.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="icon" type="image/png" href="/VEELEARN.png" />
   <meta name="theme-color" content="#C2410C" />
   <meta property="og:type" content="article" />
@@ -19,7 +20,7 @@
   <meta name="twitter:title" content="Veelearn vs Khan Academy — Free AI Tutor vs Khanmigo" />
   <meta name="twitter:description" content="A 100% free AI tutor that teaches each skill, versus free videos plus a $4/month AI add-on." />
   <meta name="twitter:image" content="https://veelearn.org/assets/og-image.png" />
-  <link rel="stylesheet" href="compare.css" />
+  <link rel="stylesheet" href="compare.css?v=2" />
   <script type="application/ld+json">
   {
     "@context": "https://schema.org",
@@ -71,20 +72,26 @@
   }
   </script>
   <link rel="stylesheet" href="responsive.css?v=1" />
-  <link rel="stylesheet" href="vee-warm.css?v=2" />
+  <link rel="stylesheet" href="vee-home.css?v=7" />
 </head>
-<body>
+<body class="cmp-page">
   <header class="site-head">
     <div class="wrap">
-      <a class="brand" href="index.html"><img src="VEELEARN.png" alt="Veelearn logo" width="32" height="32" />Veelearn</a>
+      <a class="brand" href="index.html">Veelearn</a>
       <nav class="nav" aria-label="Main">
+        <a href="index.html">Home</a>
         <a href="math.html">Math</a>
         <a href="physics.html">Physics</a>
         <a href="chemistry.html">Chemistry</a>
-        <a href="compare.html">Compare</a>
+        <a href="compare.html" aria-current="page">Compare</a>
         <a href="blog.html">Blog</a>
       </nav>
-      <span class="head-cta"><a class="btn btn-primary btn-sm" href="student-signup.html?from=compare-khan-academy-nav">Sign up to start learning now!</a></span>
+      <div class="head-actions">
+        <a class="head-link" href="outline.html" id="outline-link">Outlines</a>
+        <a class="head-link head-search" href="index.html?search=1" id="global-search-btn" title="Search Veelearn">Search</a>
+        <a class="head-link" href="index.html?auth=login" id="login-link">Login</a>
+        <a class="btn btn-primary btn-sm" href="index.html?auth=register&amp;from=compare-khan-academy-nav">Start learning free</a>
+      </div>
     </div>
   </header>
 
@@ -256,7 +263,7 @@
         <p>Veelearn is a nonprofit, so every lesson, every practice card and every simulation is 100% free — and it stays that way. Sign up in under a minute.</p>
         <div class="hero-cta">
           <a class="btn btn-light btn-lg" href="student-signup.html?from=compare-khan-academy-band">Sign up to start learning now!</a>
-          <a class="btn btn-ghost btn-lg" href="teacher-signup.html?from=compare-khan-academy-band" style="background:rgba(255,255,255,.12);color:#fff;border-color:rgba(255,255,255,.55);">I'm a teacher</a>
+          <a class="btn btn-ghost btn-lg" href="teacher-signup.html?from=compare-khan-academy-band">I'm a teacher</a>
         </div>
         <p class="donate">Veelearn is fiscally sponsored by Hack Club. Want to keep it free for everyone? <a href="https://hcb.hackclub.com/veelearn">Donate here</a>.</p>
       </div>

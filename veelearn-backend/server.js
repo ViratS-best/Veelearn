@@ -1,6 +1,12 @@
+const path = require('path');
+const dotenv = require('dotenv');
+
+// Load .env before any local module is required: several read process.env at
+// require time (DB pool, rate-limit store, AI keys).
+dotenv.config({ path: path.resolve(__dirname, '.env') });
+
 const express = require('express');
 const WebSocket = require('ws');
-const dotenv = require('dotenv');
 const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
 const cookieParser = require('cookie-parser');
@@ -9,7 +15,6 @@ const helmet = require('helmet');
 const xss = require('xss');
 const rateLimit = require('express-rate-limit');
 const { ipKeyGenerator } = require('express-rate-limit');
-const path = require('path');
 const crypto = require('crypto');
 const nodemailer = require('nodemailer');
 
@@ -20,9 +25,6 @@ const axios = require('axios');
 const { aiChatCompletion, aiChatCompletionStream, getAiKeys } = require('./ai-chat');
 const { createNotesMasterCourseHandlers } = require('./notes-master-course-handlers');
 const { debug, info, warn, error } = require('./logger');
-// path is already required above
-
-dotenv.config({ path: path.resolve(__dirname, '.env') });
 
 // Required after dotenv: it pulls in db.js, which reads PGHOST/… when the pool is
 // created.
@@ -162,6 +164,7 @@ const rateLimitKey = (req) => {
 
 // Counters live in Postgres so every instance enforces the same budget.
 const authStore = new PostgresRateLimitStore({ windowMs: 15 * 60 * 1000, prefix: 'auth' });
+const loginStore = new PostgresRateLimitStore({ windowMs: 15 * 60 * 1000, prefix: 'auth-login' });
 const writeStore = new PostgresRateLimitStore({ windowMs: 15 * 60 * 1000, prefix: 'write' });
 const searchStore = new PostgresRateLimitStore({ windowMs: 60 * 1000, prefix: 'search' });
 
@@ -1408,13 +1411,6 @@ const aiTutorLimiter = rateLimit({
     message: { success: false, message: 'Too many study coach requests. Please wait a moment and try again.' }
 });
 
-// Session voice (TTS) spends the shared Hack Club key, so it gets its own ceiling.
-const voiceLimiter = rateLimit({
-    windowMs: 60 * 1000,
-    max: 30,
-    message: { success: false, message: 'Too many voice requests. Please wait a moment and try again.' }
-});
-
 const aiEditorHelpLimiter = rateLimit({
     windowMs: 60 * 1000,
     max: 40,
@@ -1491,7 +1487,7 @@ const smartAuthLimiter = rateLimit({
     standardHeaders: true,
     legacyHeaders: false,
     keyGenerator: (req) => `${rateLimitKey(req)}${serverWakeUpMode ? '_wakeup' : '_normal'}`,
-    store: authStore
+    store: loginStore
 });
 
 // Middleware to track response times and detect server wake-up
@@ -7770,7 +7766,7 @@ app.get('/api/certificates/verify/:code', async (req, res) => {
                     doc.font('Helvetica').fontSize(10).fillColor('#333333');
                     doc.text(`Issued On: ${new Date(certificate.issued_at).toLocaleDateString()}`, 0, bottomY, { align: 'center' });
                     doc.text(`Verification Code: ${certificate.verification_code}`, 0, bottomY + 15, { align: 'center' });
-                    const BASE_URL = process.env.APP_URL || 'https://veelearn.onrender.com';
+                    const BASE_URL = process.env.APP_URL || 'https://api.veelearn.org';
                     doc.fillColor('#667eea').text('Verify at: ' + BASE_URL + '/api/certificates/verify/' + certificate.verification_code, 0, bottomY + 30, { align: 'center', link: BASE_URL + '/api/certificates/verify/' + certificate.verification_code });
 
                     doc.end();
@@ -8607,7 +8603,6 @@ app.post('/api/session/:sessionId/answer', writeLimiter, authenticateToken, (req
     sessionRoutes.answer(req, res)
 );
 app.post('/api/session/:sessionId/teach', authenticateToken, (req, res) => sessionRoutes.teach(req, res));
-app.post('/api/session/:sessionId/tts', voiceLimiter, authenticateToken, (req, res) => sessionRoutes.tts(req, res));
 app.post('/api/session/:sessionId/resume', writeLimiter, authenticateToken, (req, res) => sessionRoutes.resume(req, res));
 app.post('/api/session/:sessionId/extend', writeLimiter, authenticateToken, (req, res) => sessionRoutes.extend(req, res));
 app.post('/api/session/:sessionId/hint', writeLimiter, authenticateToken, (req, res) => sessionRoutes.hint(req, res));

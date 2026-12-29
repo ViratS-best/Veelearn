@@ -245,7 +245,7 @@
         // Global state
         const API_BASE_URL = (() => {
             if (window.location.hostname.includes('veelearn.org')) return 'https://api.veelearn.org';
-            if (window.location.hostname.includes('github.io')) return 'https://veelearn.onrender.com';
+            if (window.location.hostname.includes('github.io')) return 'https://api.veelearn.org';
             if (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1') return 'http://localhost:3000';
             return window.location.origin;
         })();

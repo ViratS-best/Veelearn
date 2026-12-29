@@ -1,0 +1,49 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 450" role="img" aria-labelledby="ct cd">
+  <title id="ct">A line graph of shipping cost 3x plus 5</title>
+  <desc id="cd">A straight line graphs cost = 3x + 5. The y-intercept is 5 when there are no parcels. At 4 parcels the cost is 17, marked on the graph.</desc>
+  <rect width="800" height="450" fill="#F8FAFC"/>
+
+  <text x="64" y="68" font-family="Inter, 'Segoe UI', system-ui, sans-serif" font-size="25" font-weight="700" fill="#0F172A">cost = 3x + 5</text>
+  <text x="64" y="94" font-family="Inter, 'Segoe UI', system-ui, sans-serif" font-size="14" fill="#64748B">$5 to ship, then $3 for each parcel.</text>
+
+  <g stroke="#E9EEF5" stroke-width="1">
+    <line x1="232" y1="104" x2="232" y2="356"/><line x1="290" y1="104" x2="290" y2="356"/>
+    <line x1="348" y1="104" x2="348" y2="356"/><line x1="406" y1="104" x2="406" y2="356"/>
+    <line x1="464" y1="104" x2="464" y2="356"/><line x1="522" y1="104" x2="522" y2="356"/>
+    <line x1="580" y1="104" x2="580" y2="356"/><line x1="634" y1="104" x2="634" y2="356"/>
+    <line x1="170" y1="314" x2="634" y2="314"/><line x1="170" y1="272" x2="634" y2="272"/>
+    <line x1="170" y1="230" x2="634" y2="230"/><line x1="170" y1="188" x2="634" y2="188"/>
+    <line x1="170" y1="146" x2="634" y2="146"/><line x1="170" y1="104" x2="634" y2="104"/>
+  </g>
+
+  <g stroke="#94A3B8" stroke-width="1.6">
+    <line x1="170" y1="104" x2="170" y2="356"/>
+    <line x1="170" y1="356" x2="646" y2="356"/>
+  </g>
+
+  <g font-family="Inter, 'Segoe UI', system-ui, sans-serif" font-size="13" fill="#64748B">
+    <text x="170" y="376" text-anchor="middle">0</text>
+    <text x="286" y="376" text-anchor="middle">2</text>
+    <text x="402" y="376" text-anchor="middle">4</text>
+    <text x="518" y="376" text-anchor="middle">6</text>
+    <text x="634" y="376" text-anchor="middle">8</text>
+    <text x="158" y="279" text-anchor="end">10</text>
+    <text x="158" y="237" text-anchor="end">15</text>
+    <text x="158" y="195" text-anchor="end">20</text>
+    <text x="158" y="153" text-anchor="end">25</text>
+    <text x="158" y="111" text-anchor="end">30</text>
+    <text x="646" y="398" text-anchor="end">parcels</text>
+  </g>
+
+  <g stroke="#93C5FD" stroke-width="1.6" stroke-dasharray="5 5">
+    <line x1="402" y1="213.2" x2="402" y2="356"/>
+    <line x1="170" y1="213.2" x2="402" y2="213.2"/>
+  </g>
+
+  <line x1="170" y1="314" x2="634" y2="104" stroke="#1D5FD6" stroke-width="3.6" stroke-linecap="round"/>
+  <circle cx="170" cy="314" r="5" fill="#FFFFFF" stroke="#1D5FD6" stroke-width="3"/>
+  <circle cx="402" cy="213.2" r="6.5" fill="#FFFFFF" stroke="#1D5FD6" stroke-width="3.2"/>
+  <circle cx="634" cy="104" r="5" fill="#FFFFFF" stroke="#1D5FD6" stroke-width="3"/>
+
+  <text x="64" y="213" font-family="Inter, 'Segoe UI', system-ui, sans-serif" font-size="14" font-weight="600" fill="#1D5FD6">4 parcels: $17</text>
+</svg>

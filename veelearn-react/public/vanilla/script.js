@@ -6,7 +6,7 @@ const API_BASE_URL = (() => {
     }
     // If on GitHub Pages, use Render backend
     if (window.location.hostname.includes('github.io')) {
-        return 'https://veelearn.onrender.com';
+        return 'https://api.veelearn.org';
     }
     // If on localhost, use local backend
     if (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1') {

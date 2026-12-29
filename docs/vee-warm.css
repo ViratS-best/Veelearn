@@ -756,3 +756,148 @@ body:has(.hub-head) {
   .card, .feature-card, .hub-card, .btn, .btn-submit { transition: none !important; }
   .card:hover, .feature-card:hover, .hub-card:hover, .btn:hover, .btn-submit:hover { transform: none !important; }
 }
+
+/* ------------------------------------------- floating pill nav (desktop) ---
+   Public pages share the home page's single rounded header rail. Small
+   screens keep the full-width bar so the menu button and CTA stay easy to tap. */
+@media (min-width: 901px) {
+  .site-head {
+    padding: 12px 20px 0 !important;
+    background: transparent !important;
+    border-bottom: 0 !important;
+    box-shadow: none !important;
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+  }
+  .site-head::before {
+    content: '';
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: -1px;
+    height: 92px;
+    background: linear-gradient(to bottom, #FBF4EA 0%, #FBF4EA 82%, rgba(251, 244, 234, 0) 100%);
+    opacity: 0;
+    pointer-events: none;
+    transition: none;
+    z-index: 0;
+  }
+  .site-head.is-scrolled::before { opacity: 1; }
+  .site-head .wrap {
+    position: relative;
+    z-index: 1;
+    width: min(1180px, 100%) !important;
+    max-width: 1180px !important;
+    min-height: 62px;
+    margin: 0 auto;
+    padding: 6px 8px 6px 20px;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    background: rgba(255, 253, 249, 0.95);
+    border: 1px solid rgba(226, 211, 194, 0.95);
+    border-radius: 999px;
+    box-shadow: 0 18px 40px -30px rgba(37, 24, 16, 0.5);
+    backdrop-filter: blur(16px);
+    -webkit-backdrop-filter: blur(16px);
+  }
+  .site-head .brand { padding-left: 4px; font-weight: 800 !important; }
+  .site-head .head-cta { margin-left: auto; }
+}
+
+/* ------------------------------------------ public mobile pill header ------
+   Brand and menu button share one rounded rail; the menu drops as a card. */
+@media (max-width: 900px) {
+  body > header.site-head {
+    display: flex;
+    flex-wrap: nowrap;
+    align-items: center;
+    padding: 10px 12px 0 !important;
+    background: transparent !important;
+    border-bottom: 0 !important;
+    box-shadow: none !important;
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+  }
+  body > header.site-head .wrap {
+    position: relative;
+    flex: 1 1 auto;
+    width: 100% !important;
+    max-width: none !important;
+    min-height: 58px;
+    margin: 0 !important;
+    padding: 6px 7px 6px 14px !important;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    background: rgba(255, 253, 249, 0.95);
+    border: 1px solid rgba(226, 211, 194, 0.95);
+    border-radius: 999px;
+    box-shadow: 0 18px 40px -30px rgba(37, 24, 16, 0.5);
+    backdrop-filter: blur(16px);
+    -webkit-backdrop-filter: blur(16px);
+  }
+  body > header.site-head .brand { padding-left: 2px; font-size: 18px !important; }
+  body > header.site-head .head-cta { margin-left: auto; margin-right: 46px; }
+  body > header.site-head.vl-nav-ready .vl-nav-toggle {
+    display: flex;
+    position: absolute;
+    top: 19px;
+    right: 24px;
+    z-index: 2;
+    width: 40px;
+    height: 40px;
+    margin: 0;
+    padding: 0 10px;
+    order: 0;
+    color: var(--vee-ink, #2A1B12);
+    background: transparent;
+    border: 0;
+    border-radius: 999px;
+  }
+  body > header.site-head.vl-nav-open .wrap {
+    flex-wrap: wrap;
+    border-radius: 28px;
+    padding-bottom: 10px !important;
+  }
+  body > header.site-head.vl-nav-ready.vl-nav-open nav {
+    display: flex;
+    order: 3;
+    flex: 1 0 100%;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 2px;
+    width: auto;
+    margin: 2px 4px 0 !important;
+    padding: 8px 2px 2px;
+    border-top: 1px solid var(--vee-line, #EADACA);
+    max-height: calc(100vh - 140px);
+    overflow-y: auto;
+  }
+  body > header.site-head.vl-nav-ready.vl-nav-open nav a {
+    display: block;
+    width: 100%;
+    min-height: 44px;
+    padding: 11px 14px !important;
+    border-radius: 14px !important;
+    font-size: 16px !important;
+    text-align: left;
+  }
+}
+
+@media (max-width: 900px) {
+  body > header.site-head::before {
+    content: '';
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: -1px;
+    height: 70px;
+    background: #FBF4EA;
+    opacity: 0;
+    pointer-events: none;
+    transition: none;
+    z-index: 0;
+  }
+  body > header.site-head.is-scrolled::before { opacity: 1; }
+}

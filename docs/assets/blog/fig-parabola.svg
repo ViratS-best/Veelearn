@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 480" role="img" aria-labelledby="t d">
+  <title id="t">The graph of y equals x squared minus 4</title>
+  <desc id="d">A parabola crosses the x-axis at minus 2 and 2. Its lowest point is the vertex at 0, minus 4. The equation and roots are written on a card.</desc>
+  <rect width="800" height="480" rx="36" fill="#FAF4E9"/>
+  <circle cx="96" cy="86" r="60" fill="#FBE3CE"/>
+  <circle cx="706" cy="404" r="58" fill="#F6E8D6"/>
+
+  <g stroke="#EADBC9" stroke-width="1.6">
+    <path d="M92 60h576M92 100h576M92 140h576M92 180h576M92 220h576M92 260h576M92 300h576M92 340h576M92 380h576M92 420h576"/>
+    <path d="M100 52v376M140 52v376M180 52v376M220 52v376M260 52v376M300 52v376M340 52v376M380 52v376M420 52v376M460 52v376M500 52v376M540 52v376M580 52v376M620 52v376M660 52v376M700 52v376"/>
+  </g>
+  <g fill="none" stroke="#2A1B12" stroke-width="3.5" stroke-linecap="round">
+    <path d="M80 300h634"/><path d="M400 54v398"/>
+    <path d="M714 300l-15-8M714 300l-15 8M400 54l-8 15M400 54l8 15"/>
+  </g>
+  <line x1="400" y1="74" x2="400" y2="432" stroke="#B9A28C" stroke-width="2.5" stroke-dasharray="5 8"/>
+  <path d="M214 180Q400 612 586 180" fill="none" stroke="#C2410C" stroke-width="7" stroke-linecap="round"/>
+  <g>
+    <circle cx="274" cy="300" r="10" fill="#F59E0B" stroke="#2A1B12" stroke-width="3"/>
+    <circle cx="526" cy="300" r="10" fill="#F59E0B" stroke="#2A1B12" stroke-width="3"/>
+    <circle cx="400" cy="396" r="11" fill="#0F766E" stroke="#FFFDF9" stroke-width="4"/>
+  </g>
+  <g font-family="Georgia, 'Times New Roman', serif" font-size="22" font-style="italic" fill="#2A1B12">
+    <text x="262" y="330" text-anchor="middle">−2</text>
+    <text x="538" y="330" text-anchor="middle">2</text>
+    <text x="420" y="432">(0, −4)</text>
+  </g>
+  <rect x="508" y="66" width="234" height="112" rx="22" fill="#FFFDF9" stroke="#E8D6C1" stroke-width="3"/>
+  <text x="625" y="116" text-anchor="middle" font-family="Georgia, 'Times New Roman', serif" font-style="italic" font-size="31" fill="#2A1B12">y = x² − 4</text>
+  <text x="625" y="150" text-anchor="middle" font-family="Segoe UI, system-ui, sans-serif" font-size="14" font-weight="700" letter-spacing="1.2" fill="#9A7B63">ROOTS AT ±2</text>
+</svg>

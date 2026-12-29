@@ -93,12 +93,13 @@
     ]
   }
   </script>
-  <link rel="stylesheet" href="../vee-warm.css?v=3" />
-  <link rel="stylesheet" href="../blog-warm.css?v=11" />
+  <link rel="stylesheet" href="../vee-warm.css?v=4" />
+  <link rel="stylesheet" href="../blog-warm.css?v=12" />
   <link rel="stylesheet" href="../site-motion.css?v=1" />
   <link rel="stylesheet" href="../blog-motion.css?v=3" />
+  <link rel="stylesheet" href="../blog-enhance.css?v=1" />
 </head>
-<body class="blog-article">
+<body class="blog-article" data-subject="physics" data-slug="physics-formula-sheet" data-cover="cover-physics" data-art="fig-force" data-date="2026-12-03" data-readtime="24 min read">
   <a class="vl-skip" href="#main">Skip to content</a>
   <header class="site-head">
     <div class="wrap">
@@ -119,7 +120,7 @@
     <section class="hero">
       <div class="wrap">
         <h1>Physics formula sheet: <span class="hl">every equation</span>, its units, and when to use it</h1>
-        <p class="lede">A physics formula sheet is only useful if it tells you when to reach for a line, not just what the line says. This page is that version. Every equation an introductory course uses is grouped by topic, written in plain text you can copy onto paper, and paired with the SI unit of the answer and the condition that has to be true before the equation applies. Constants are given once with their units. Where a formula has a trap — the sign in a lens equation, the frequency that does not change when light enters glass, the voltage that belongs in P = V²/R — the trap is named next to the equation instead of being left for the exam to find.</p>
+        <p class="lede">A physics formula sheet is only useful if it tells you when to reach for a line, not just what the line says. This page is that version. Every equation an introductory course uses is grouped by topic, written in plain text you can copy onto paper, and paired with the SI unit of the answer and the condition that has to be true before the equation applies. Constants are given once with their units. Where a formula has a trap, the sign in a lens equation, the frequency that does not change when light enters glass, the voltage that belongs in P = V²/R, the trap is named next to the equation instead of being left for the exam to find.</p>
         <div class="hero-cta">
           <a class="btn btn-primary btn-lg" href="/index.html?auth=register&amp;from=blog-physics-formula-sheet-hero">Practise with feedback</a>
           <a class="btn btn-ghost btn-lg" href="#mechanics">Jump to mechanics</a>
@@ -249,13 +250,13 @@
           <h2>Two worked examples that use the sheet</h2>
           <p>The point is not the arithmetic. It is choosing the row and checking it against a second route.</p>
         </div>
-        <p><strong>Example 1 — energy and kinematics agree.</strong> A 0.50 kg ball is dropped from rest at a height of 1.8 m. Using g = 9.8 m/s² and ignoring air resistance, how fast is it moving just before it lands?</p>
+        <p><strong>Example 1, energy and kinematics agree.</strong> A 0.50 kg ball is dropped from rest at a height of 1.8 m. Using g = 9.8 m/s² and ignoring air resistance, how fast is it moving just before it lands?</p>
         <div class="callout">
           <p><strong>By energy.</strong> The ball has gravitational potential energy at the top and kinetic energy at the bottom. U<sub>g</sub> = mgh = (0.50)(9.8)(1.8) = 8.82 J. Setting U<sub>g</sub> equal to K = ½mv² gives 8.82 = ½(0.50)v², so v² = 35.28 and v = 5.94 m/s.</p>
           <p><strong>By kinematics.</strong> v² = v<sub>0</sub>² + 2aΔx = 0 + 2(9.8)(1.8) = 35.28, so v = 5.94 m/s. The two routes agree because the only force doing work is gravity, which is exactly the condition under which mechanical energy is conserved.</p>
           <p><strong>What to notice.</strong> The mass cancelled in the kinematics route and was never needed. That is a useful signal: for free fall without air resistance, the answer does not depend on mass. If your energy working gives a different answer for a heavier ball, you have made an arithmetic error, because the m appears on both sides.</p>
         </div>
-        <p><strong>Example 2 — a collision that loses energy.</strong> A 1200 kg car travelling at 15 m/s hits an 800 kg car at rest. They lock together. What is their common velocity, and how much kinetic energy is lost?</p>
+        <p><strong>Example 2, a collision that loses energy.</strong> A 1200 kg car travelling at 15 m/s hits an 800 kg car at rest. They lock together. What is their common velocity, and how much kinetic energy is lost?</p>
         <div class="callout">
           <p><strong>Momentum.</strong> Before: p = (1200)(15) + (800)(0) = 18,000 kg·m/s. After: p = (1200 + 800)v = 2000v. So v = 18,000/2000 = <strong>9.0 m/s</strong> in the original direction.</p>
           <p><strong>Energy.</strong> Before: K = ½(1200)(15²) = 135,000 J. After: K = ½(2000)(9.0²) = 81,000 J. The loss is <strong>54,000 J</strong>, which went into deformation, heat and sound.</p>
@@ -545,5 +546,6 @@
   </div>
   <script src="../mobile-responsive.js?v=2" defer></script>
   <script src="../site-motion.js?v=2" defer></script>
+  <script src="../blog-enhance.js?v=1" defer></script>
 </body>
 </html>
