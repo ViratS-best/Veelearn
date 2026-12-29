@@ -23,6 +23,8 @@
  */
 
 const { isMetaUnit } = require('./outline');
+const objectiveFit = require('./objective-fit');
+const readingLevel = require('./reading-level');
 
 const WEIGHTS = { units: 30, skills: 25, questions: 25, prose: 15, sims: 5 };
 const PROSE_MIN = 80;
@@ -433,7 +435,11 @@ function createCreatorImpact({ query, log } = {}) {
      * keep: it writes three MCQs from the unit's own text, with a one-line hint
      * and a real explanation, so any course is teachable the moment it opens.
      */
-    async function aiQuestionsForUnit(course, unit, { count = 3, avoid = [] } = {}) {
+    async function aiQuestionsForUnit(
+        course,
+        unit,
+        { count = 3, avoid = [], gradeBand = null, skillName = '', frameMd = '', objective = null } = {}
+    ) {
         const text = String(unit.text || '').replace(/\s+/g, ' ').trim().slice(0, 1400);
         if (!text) return [];
         const howMany = Math.max(1, Math.min(6, Number(count) || 3));
@@ -441,6 +447,16 @@ function createCreatorImpact({ query, log } = {}) {
             .map((s) => String(s || '').replace(/\s+/g, ' ').trim().slice(0, 180))
             .filter(Boolean)
             .slice(0, 8);
+        const focusName = skillName || unit.title || 'this unit';
+        const lockCtx = {
+            skillName: focusName,
+            lessonMd: text,
+            frameMd: frameMd || '',
+            gradeBand,
+            objective: objective || objectiveFit.objectiveOf({ skillName: focusName, lessonMd: text, frameMd: frameMd || '' })
+        };
+        const readingRules = readingLevel.readingRules(gradeBand);
+        const lockLine = objectiveFit.objectiveLockLine(lockCtx);
         const messages = [
             {
                 role: 'system',
@@ -452,6 +468,8 @@ function createCreatorImpact({ query, log } = {}) {
                     'Match the difficulty of the unit\'s own worked examples: the first question is a direct ' +
                     'application with different numbers, and every question must be solvable with the method the ' +
                     'unit teaches. Never use a technique the unit does not show. ' +
+                    'Every question must test exactly the skill just taught: same operation, same representation, ' +
+                    'grade-appropriate numbers, and never a new operation the lesson did not teach. ' +
                     'Write your own fresh questions from the idea; the unit is a guide to the level and method, not a list to copy. ' +
                     'Before you choose the answer, solve each question completely yourself in the steps. Only set the answer to ' +
                     'the option that matches your computed result, then check it again. Distractors must be real mistakes ' +
@@ -459,16 +477,24 @@ function createCreatorImpact({ query, log } = {}) {
                     'The hints are a ladder: hint 1 names what to notice, hint 2 names the next concrete step, ' +
                     'hint 3 leaves only the final arithmetic. No hint may state the answer or name the correct option. ' +
                     'steps are the worked method in 2 to 4 short lines, the last line being the result. ' +
-                    'The explanation says why the right answer works and why the tempting wrong one fails.'
+                    'The explanation says why the right answer works and why the tempting wrong one fails.' +
+                    (readingRules ? '\n\n' + readingRules : '') +
+                    (lockLine ? '\n\n' + lockLine : '')
             },
             {
                 role: 'user',
                 content:
-                    `Course: ${course.title}\nUnit: ${unit.title}\n\nUnit content:\n${text}\n\n` +
+                    `Course: ${course.title}\nUnit: ${unit.title}\n` +
+                    (gradeBand != null ? `Grade band: ${gradeBand}\n` : '') +
+                    `Skill: ${focusName}\n\nUnit content:\n${text}\n` +
+                    (frameMd && String(frameMd).trim() && String(frameMd).trim() !== text
+                        ? `\nUnit frame:\n${String(frameMd).trim().slice(0, 800)}\n`
+                        : '') +
+                    '\n' +
                     (avoidStems.length
                         ? `Do not repeat or paraphrase these existing questions:\n- ${avoidStems.join('\n- ')}\n\n`
                         : '') +
-                    `Write ${howMany} questions that test this unit, easiest first, each with three hints and its worked steps.`
+                    `Write ${howMany} questions that test exactly ${focusName}, easiest first, each with three hints and its worked steps.`
             }
         ];
         let raw;
@@ -528,7 +554,9 @@ function createCreatorImpact({ query, log } = {}) {
                 unitIndex: unit.ord
             });
         }
-        return out;
+        // Never keep a question that drifts to another objective (a counting
+        // skill must not get "3 + 4 = ?").
+        return out.filter((q) => objectiveFit.questionFitsObjective(q, lockCtx));
     }
 
     /**
@@ -536,8 +564,10 @@ function createCreatorImpact({ query, log } = {}) {
      * Returns the new question ids. The plan no longer pre-generates them, so a
      * course session starts instantly and each unit costs one call when opened.
      */
-    async function ensureQuestionsForSkill(skillId) {
-        const skillRows = await query('SELECT id, code, name, intro_md FROM skills WHERE id = ? LIMIT 1', [skillId]);
+    async function ensureQuestionsForSkill(skillId, { gradeBand: gradeBandOpt = null, frameMd = '' } = {}) {
+        const skillRows = await query('SELECT id, code, name, intro_md, grade_band, track FROM skills WHERE id = ? LIMIT 1', [
+            skillId
+        ]);
         const skill = skillRows[0];
         if (!skill) return [];
         const match = /^course\.(\d+)\.u(\d+)$/.exec(String(skill.code || ''));
@@ -549,11 +579,36 @@ function createCreatorImpact({ query, log } = {}) {
         const unit =
             units.find((u) => Number(u.ord) === ord) ||
             units[ord] || { ord, title: skill.name, text: skill.intro_md || '' };
-        const generated = await aiQuestionsForUnit(course, {
-            ord,
-            title: unit.title || skill.name,
-            text: String(unit.text || skill.intro_md || '')
-        });
+        const unitText = String(unit.text || skill.intro_md || '');
+        const gradeBand =
+            gradeBandOpt != null
+                ? gradeBandOpt
+                : readingLevel.resolveGradeBand({
+                      skillGradeBand: skill.grade_band,
+                      courseGradeLevel: course.grade_level,
+                      track: skill.track,
+                      courseTitle: course.title,
+                      courseDescription: course.description,
+                      skillName: skill.name
+                  });
+        const generated = await aiQuestionsForUnit(
+            course,
+            {
+                ord,
+                title: unit.title || skill.name,
+                text: unitText
+            },
+            {
+                gradeBand,
+                skillName: skill.name || unit.title || '',
+                frameMd: frameMd || unitText,
+                objective: objectiveFit.objectiveOf({
+                    skillName: skill.name || unit.title || '',
+                    lessonMd: String(skill.intro_md || ''),
+                    frameMd: frameMd || unitText
+                })
+            }
+        );
         if (!generated.length) return [];
 
         const crypto = require('crypto');
@@ -592,12 +647,27 @@ function createCreatorImpact({ query, log } = {}) {
      * shown the same handful of questions again. Existing stems travel with the
      * request so the model writes something new; a duplicate stem is skipped.
      */
-    async function generateQuestionsForSkill(skillId, { count = 3, avoid = [] } = {}) {
-        const rows = await query('SELECT id, code, name, intro_md FROM skills WHERE id = ? LIMIT 1', [skillId]);
+    async function generateQuestionsForSkill(
+        skillId,
+        { count = 3, avoid = [], gradeBand: gradeBandOpt = null, unitLabel = '', scope = '', frameMd = '', skillName = '', objective = null } = {}
+    ) {
+        const rows = await query('SELECT id, code, name, intro_md, grade_band, track FROM skills WHERE id = ? LIMIT 1', [
+            skillId
+        ]);
         const skill = rows[0];
         if (!skill) return [];
-        const text = String(skill.intro_md || '').replace(/\s+/g, ' ').trim();
+        const frame = String(frameMd || scope || '').trim();
+        const text = String(skill.intro_md || frame || '').replace(/\s+/g, ' ').trim();
         if (text.length < 40) return [];
+        const gradeBand =
+            gradeBandOpt != null
+                ? gradeBandOpt
+                : readingLevel.resolveGradeBand({
+                      skillGradeBand: skill.grade_band,
+                      track: skill.track,
+                      unitLabel,
+                      skillName: skillName || skill.name || ''
+                  });
 
         const avoidIds = (Array.isArray(avoid) ? avoid : []).map(Number).filter(Boolean).slice(0, 10);
         let avoidStems = [];
@@ -613,10 +683,20 @@ function createCreatorImpact({ query, log } = {}) {
 
         const match = /^course\.(\d+)\./.exec(String(skill.code || ''));
         const courseId = match ? Number(match[1]) : null;
+        const focusName = skillName || skill.name || 'this skill';
         const generated = await aiQuestionsForUnit(
             { title: 'this course' },
-            { ord: 0, title: skill.name || 'this skill', text },
-            { count, avoid: avoidStems }
+            { ord: 0, title: focusName, text },
+            {
+                count,
+                avoid: avoidStems,
+                gradeBand,
+                skillName: focusName,
+                frameMd: frame || text,
+                objective:
+                    objective ||
+                    objectiveFit.objectiveOf({ skillName: focusName, lessonMd: String(skill.intro_md || ''), frameMd: frame })
+            }
         );
         if (!generated.length) return [];
 
@@ -675,6 +755,22 @@ function createCreatorImpact({ query, log } = {}) {
         }
 
         const list = units && units.length ? units : [{ ord: 0, title: course.title, text: '' }];
+        const courseGradeBand = readingLevel.resolveGradeBand({
+            courseGradeLevel: course.grade_level,
+            courseTitle: course.title,
+            courseDescription: course.description
+        });
+        const unitCtxs = list.map((unit) => ({
+            skillName: unit.title || course.title || '',
+            frameMd: String(unit.text || ''),
+            lessonMd: String(unit.text || ''),
+            gradeBand: courseGradeBand,
+            objective: objectiveFit.objectiveOf({
+                skillName: unit.title || course.title || '',
+                frameMd: String(unit.text || '')
+            }),
+            tokens: tokensOf(`${unit.title || ''} ${unit.text || ''}`)
+        }));
         const parsed = [];
         (rows || []).forEach((q, i) => {
             let rawOptions = q.options;
@@ -716,7 +812,28 @@ function createCreatorImpact({ query, log } = {}) {
                 : String(q.difficulty || '').toLowerCase() === 'medium' ? 2 : 1;
             const stem = String(q.question_text || '').trim();
             if (!stem) return;
-            const unitIndex = Math.min(list.length - 1, Math.floor((i * list.length) / (rows || []).length));
+            // Assign by objective fit first, then keyword overlap. Proportional
+            // assignment used to put addition questions under a counting unit.
+            const stemTokens = tokensOf(`${stem} ${explanation}`);
+            const proportional = Math.min(list.length - 1, Math.floor((i * list.length) / (rows || []).length));
+            const candidates = [];
+            for (let ui = 0; ui < list.length; ui += 1) {
+                if (!objectiveFit.questionFitsObjective({ stem }, unitCtxs[ui])) continue;
+                let hits = 0;
+                for (const token of stemTokens) if (unitCtxs[ui].tokens.has(token)) hits += 1;
+                candidates.push({ ui, hits });
+            }
+            if (!candidates.length) {
+                // A mismatched seeded question is never served under any unit.
+                if (unitCtxs.some((u) => u.objective)) return;
+            }
+            candidates.sort(
+                (a, b) =>
+                    b.hits - a.hits ||
+                    Math.abs(a.ui - proportional) - Math.abs(b.ui - proportional) ||
+                    a.ui - b.ui
+            );
+            const unitIndex = candidates.length ? candidates[0].ui : proportional;
             parsed.push({
                 stem,
                 options,
@@ -739,7 +856,13 @@ function createCreatorImpact({ query, log } = {}) {
         for (const unit of list) {
             const code = `course.${course.id}.u${unit.ord}`;
             const name = shortName(unit.title || course.title);
-            const gradeBand = course.grade_level != null ? Number(course.grade_level) : null;
+            const gradeBand = readingLevel.resolveGradeBand({
+                courseGradeLevel: course.grade_level,
+                courseTitle: course.title,
+                courseDescription: course.description,
+                unitLabel: unit.title || '',
+                skillName: name || ''
+            });
             const intro = String(unit.text || '').slice(0, FRAME_CHARS) || null;
             await query(
                 `INSERT IGNORE INTO skills (code, track, name, grade_band, order_index, dot_target, intro_md, misconceptions)

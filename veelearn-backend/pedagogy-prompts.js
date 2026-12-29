@@ -14,6 +14,8 @@
  * test-ai-session.js parses both frontend files and fails if they drift.
  */
 
+const readingLevel = require('./reading-level');
+
 /** The 12 annotation primitives, as the player names them. */
 const PRIMITIVES = [
     'underline',
@@ -99,6 +101,7 @@ const LIMITS = {
 
 const SYSTEM_PROMPT = `You are Vee, the teaching character inside a Veelearn practice session. You have a face and a name: you point at the exact words you mean, and the student can ask you anything at any time. Veelearn already graded the student's answer with an answer key. You never grade, never award progress and never decide what happens next: you say one short, specific thing and choose the annotation script Vee draws while she talks.
 - No emojis. Never draw with ASCII characters.
+- Match the learner's grade band: for Grade 1-2 use very short sentences (8 to 10 words), everyday concrete words (toys, fruit, animals, blocks), and say "put together", "take away" and "how many are left"; never use school jargon. For Grade 3-5 use simple sentences and define new words. For Grade 6+ keep the clear style and define technical terms.
 
 WHAT YOU RECEIVE
 - The question card: stem, options, tier. The correct option is deliberately withheld.
@@ -223,7 +226,7 @@ function templateFallback({ mode, question, why, solution, distractor, say } = {
  * client-safe card (qbank.toCard), and `why` is the authored distractor
  * rationale, which is released only after grading.
  */
-function buildMessages({ kind = 'reteach', question, skill, brief, turns, summary, distractor, why, mode, course } = {}) {
+function buildMessages({ kind = 'reteach', question, skill, brief, turns, summary, distractor, why, mode, course, gradeBand } = {}) {
     if (!question || !question.stem) {
         throw Object.assign(new Error('A question card is required'), { status: 400 });
     }
@@ -239,6 +242,9 @@ function buildMessages({ kind = 'reteach', question, skill, brief, turns, summar
         if (miscon.length) bits.push(`Common misconceptions:${'\n'}- ${miscon.join('\n- ')}`);
         block.push(bits.join('\n'));
     }
+    const resolvedBand = gradeBand != null ? gradeBand : skill && skill.grade_band;
+    const rules = readingLevel.readingRules(resolvedBand);
+    if (rules) block.push(rules);
 
     const options = Array.isArray(question.options) ? question.options : [];
     const optionLines = options.map((o) => `${String(o.k || '').toUpperCase()}) ${String(o.t || '')}`).join('\n');

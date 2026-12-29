@@ -1274,17 +1274,24 @@ ok('a finished item advances even if the model asks to stay', createSessionAI.de
                 }
             ],
             attempts: [],
-            events: []
+            events: [],
+            sql: []
         };
         Object.assign(db.items[0], itemOverrides);
         const query = async (sql, params = []) => {
             const s = String(sql).toLowerCase().replace(/\s+/g, ' ').trim();
             const par = params;
+            db.sql.push(s);
             if (s.startsWith('select id, user_id, course_id, mode')) return [db.session];
             if (s.includes('from session_focus_items f') && s.includes('join skills s')) return db.items.slice();
             if (s.startsWith('select distinct question_id from practice_attempts')) {
+                const bySession = s.includes('session_id = ?');
                 const ids = db.attempts
-                    .filter((a) => Number(a.user_id) === Number(par[0]) && Number(a.session_id) === Number(par[1]))
+                    .filter(
+                        (a) =>
+                            Number(a.user_id) === Number(par[0]) &&
+                            (!bySession || Number(a.session_id) === Number(par[1]))
+                    )
                     .map((a) => Number(a.question_id));
                 return [...new Set(ids)].map((question_id) => ({ question_id }));
             }
@@ -1482,7 +1489,7 @@ ok('a finished item advances even if the model asks to stay', createSessionAI.de
 
     {
         // Level 2: four corrects are in, but the unit is not solid. It must not close.
-        const { db, engine } = unitHarness({ level: 2, p: 0.3 });
+        const { db, engine } = unitHarness({ level: 2, p: 0.3, packQuestionIds: [905, 906] });
         let last = null;
         for (const id of [901, 902, 903, 904]) {
             last = await engine.answer(3, 700, { itemId: 55, questionId: id, answer: 'A', ms: 3000, hints: 0 });
@@ -1670,9 +1677,9 @@ ok('a finished item advances even if the model asks to stay', createSessionAI.de
     // A review with fewer cards than it needs used to re-ask the same ones. It now
     // widens its pool from the shared bank and, when that is empty, from the model.
     const engineSource = fs.readFileSync(path.join(__dirname, 'session-engine.js'), 'utf8');
-    ok('a spent review pool is widened, not repeated', /topUpReviewPool\(item, items, userId\)/.test(engineSource));
+    ok('a spent review pool is widened, not repeated', /topUpReviewPool\(item, items, userId, \{ write: true \}\)/.test(engineSource));
     ok('a review takes more cards from the shared bank', /FROM qbank_items[\s\S]{0,200}skill_id IN/.test(engineSource));
-    ok('a review asks the model for fresh MCQs when the bank has none', /generateQuestionsForSkill\(skillId/.test(engineSource));
+    ok('a review asks the model for fresh MCQs when the bank has none', /generateQuestionsForSkill\(ctx\.skillId/.test(engineSource));
     ok('the last worked example matches the hardest card', /LAST example must be the same kind of question/.test(unitPackSrc));
 
     const impactSource = fs.readFileSync(path.join(__dirname, 'creator-impact.js'), 'utf8');
@@ -1902,7 +1909,9 @@ ok('a finished item advances even if the model asks to stay', createSessionAI.de
         targetDots = 6,
         passMark = 4,
         unitStatus = 'done',
-        extraQbank = {}
+        extraQbank = {},
+        generate = true,
+        generateDelayMs = 0
     } = {}) {
         const skillNames = { 7: 'Linear Equations & Graphing', 8: 'Slope & Intercept', 99: 'Unit 2 review' };
         const card = (id, skillId) => ({
@@ -1960,6 +1969,7 @@ ok('a finished item advances even if the model asks to stay', createSessionAI.de
                     attempts: 0,
                     question_ids: JSON.stringify([901, 902, 903, 904]),
                     review_pool: null,
+                    review_used_ids: null,
                     frame_md: 'Keep both sides balanced.',
                     unit_index: 2,
                     unit_label: 'Unit 2: Linear Equations & Graphing',
@@ -1969,13 +1979,40 @@ ok('a finished item advances even if the model asks to stay', createSessionAI.de
                     skill_name: 'Linear Equations & Graphing',
                     skill_code: 'course.1.o2.s1',
                     track: 'course',
-                    intro_md: ''
+                    intro_md: '',
+                    grade_band: null
+                },
+                {
+                    id: 57,
+                    session_id: 700,
+                    skill_id: 8,
+                    ord: 1,
+                    is_review: 0,
+                    target_dots: 2,
+                    pass_mark: null,
+                    status: unitStatus,
+                    correct_count: 0,
+                    attempts: 0,
+                    question_ids: JSON.stringify([]),
+                    review_pool: null,
+                    review_used_ids: null,
+                    frame_md: 'Slope is rise over run.',
+                    unit_index: 2,
+                    unit_label: 'Unit 2: Linear Equations & Graphing',
+                    current_question_id: null,
+                    started_at: null,
+                    completed_at: null,
+                    skill_name: 'Slope & Intercept',
+                    skill_code: 'course.1.o2.s2',
+                    track: 'course',
+                    intro_md: '',
+                    grade_band: null
                 },
                 {
                     id: 56,
                     session_id: 700,
                     skill_id: reviewSkillId,
-                    ord: 1,
+                    ord: 2,
                     is_review: 1,
                     target_dots: targetDots,
                     pass_mark: passMark,
@@ -1984,6 +2021,7 @@ ok('a finished item advances even if the model asks to stay', createSessionAI.de
                     attempts: 0,
                     question_ids: '[]',
                     review_pool: JSON.stringify(reviewPool),
+                    review_used_ids: null,
                     frame_md: null,
                     unit_index: 2,
                     unit_label: 'Unit 2: Linear Equations & Graphing',
@@ -1993,10 +2031,11 @@ ok('a finished item advances even if the model asks to stay', createSessionAI.de
                     skill_name: 'Unit 2 review',
                     skill_code: reviewSkillCode,
                     track: 'course',
-                    intro_md: ''
+                    intro_md: '',
+                    grade_band: null
                 }
             ],
-            attempts: [],
+            attempts: unitStatus === 'done' ? [901, 902, 903, 904].map((qid, i) => ({ id: i + 1, user_id: 3, session_id: 700, question_id: qid, skill_id: 7, correct: 1 })) : [],
             events: [],
             reviewQueue: [],
             missedSchedules: 0,
@@ -2012,8 +2051,13 @@ ok('a finished item advances even if the model asks to stay', createSessionAI.de
                 return db.items.map((i) => ({ ...i, skill_name: skillNames[i.skill_id] || i.skill_name }));
             }
             if (s.startsWith('select distinct question_id from practice_attempts')) {
+                const bySession = s.includes('session_id = ?');
                 const ids = db.attempts
-                    .filter((a) => Number(a.user_id) === Number(par[0]) && Number(a.session_id) === Number(par[1]))
+                    .filter(
+                        (a) =>
+                            Number(a.user_id) === Number(par[0]) &&
+                            (!bySession || Number(a.session_id) === Number(par[1]))
+                    )
                     .map((a) => Number(a.question_id));
                 return [...new Set(ids)].map((question_id) => ({ question_id }));
             }
@@ -2053,6 +2097,13 @@ ok('a finished item advances even if the model asks to stay', createSessionAI.de
             if (s.startsWith('insert into skill_mastery') || s.startsWith('update skill_mastery')) {
                 db.masteryUpdates += 1;
                 return { affectedRows: 1 };
+            }
+            if (s.startsWith('select id, skill_id, stem from qbank_items where skill_id in (')) {
+                const skills = new Set(par.map(Number));
+                return rowList
+                    .filter((r) => skills.has(Number(r.skill_id)))
+                    .sort((a, b) => Number(a.tier) - Number(b.tier) || Number(a.id) - Number(b.id))
+                    .map((r) => ({ id: r.id, skill_id: r.skill_id, stem: r.stem }));
             }
             if (s.startsWith('select id from qbank_items where skill_id in (')) {
                 const skills = new Set(par.map(Number));
@@ -2146,16 +2197,21 @@ ok('a finished item advances even if the model asks to stay', createSessionAI.de
                 if (item) item.status = 'active';
                 return { affectedRows: 1 };
             }
-            if (s.startsWith("update session_focus_items set status = 'pending', correct_count = 0, attempts = 0, question_ids = '[]', review_pool = ?, target_dots = ?, pass_mark = ?")) {
-                const item = db.items.find((i) => Number(i.id) === Number(par[3]));
+            if (
+                s.startsWith("update session_focus_items set status = 'pending', correct_count = 0, attempts = 0, question_ids = '[]', review_pool = '[]', review_used_ids = ?") ||
+                s.startsWith("update session_focus_items set status = 'pending', correct_count = 0, attempts = 0, question_ids = '[]', review_pool = ?, target_dots = ?, pass_mark = ?")
+            ) {
+                const hasUsed = s.includes('review_used_ids = ?');
+                const item = db.items.find((i) => Number(i.id) === Number(par[hasUsed ? 3 : 3]));
                 if (item) {
                     item.status = 'pending';
                     item.correct_count = 0;
                     item.attempts = 0;
                     item.question_ids = '[]';
-                    item.review_pool = par[0];
-                    item.target_dots = par[1];
-                    item.pass_mark = par[2];
+                    item.review_pool = hasUsed ? '[]' : par[0];
+                    item.review_used_ids = hasUsed ? par[0] : item.review_used_ids;
+                    item.target_dots = hasUsed ? par[1] : par[1];
+                    item.pass_mark = hasUsed ? par[2] : par[2];
                     item.current_question_id = null;
                     item.completed_at = null;
                     item.started_at = null;
@@ -2204,7 +2260,37 @@ ok('a finished item advances even if the model asks to stay', createSessionAI.de
                 return rowList.find((r) => Number(r.skill_id) === Number(skillId) && !skip.has(Number(r.id))) || null;
             }
         };
-        const engine = sessionEngine({ query, qbank, log: { info() {} }, chatStream: async () => '' });
+        let nextGenId = 5000;
+        const impact = {
+            async generateQuestionsForSkill(skillId, opts = {}) {
+                if (!generate) return [];
+                if (generateDelayMs > 0) await new Promise((r) => setTimeout(r, generateDelayMs));
+                const want = Math.min(4, Math.max(1, Number(opts.count) || 3));
+                const made = [];
+                for (let i = 0; i < want; i += 1) {
+                    const id = nextGenId++;
+                    const row = {
+                        id,
+                        skill_id: Number(skillId),
+                        tier: 1,
+                        qtype: 'mcq',
+                        stem: `Fresh review card ${id} for skill ${skillId}`,
+                        options: JSON.stringify([{ k: 'A', t: 'x = 3' }, { k: 'B', t: 'x = 4' }]),
+                        answer: 'A',
+                        hints: JSON.stringify([]),
+                        solution_steps: JSON.stringify([]),
+                        visual: null
+                    };
+                    rowList.push(row);
+                    rows.set(id, row);
+                    made.push(id);
+                }
+                db.generated = (db.generated || 0) + made.length;
+                db.generatedCalls = (db.generatedCalls || 0) + 1;
+                return made;
+            }
+        };
+        const engine = sessionEngine({ query, qbank, log: { info() {} }, chatStream: async () => '', impact });
         return { db, engine };
     }
 
@@ -2261,12 +2347,13 @@ ok('a finished item advances even if the model asks to stay', createSessionAI.de
             db.missedSchedules === 2 && dueTomorrow(7) && dueTomorrow(8),
             JSON.stringify({ schedules: db.missedSchedules, queue: db.reviewQueue })
         );
-        ok('a finished review inserts no second review row', db.items.length === 2 && db.items[1].status === 'done');
+        const reviewRow = () => db.items.find((i) => Number(i.id) === 56);
+        ok('a finished review inserts no second review row', db.items.length === 3 && reviewRow().status === 'done');
         ok(
             'a failed review does not reset the unit item',
             db.items[0].status === 'done' && db.items[0].correct_count === 0 && db.items[0].attempts === 0
         );
-        const servedOrder = JSON.parse(db.items[1].question_ids);
+        const servedOrder = JSON.parse(reviewRow().question_ids);
         ok(
             'the review served six distinct cards in order',
             JSON.stringify(servedOrder) === JSON.stringify([1001, 1002, 1003, 1004, 1005, 1006]),
@@ -2281,21 +2368,28 @@ ok('a finished item advances even if the model asks to stay', createSessionAI.de
             qids: db.items[0].question_ids
         });
         const retake = await engine.retakeReview(3, 700, 56);
+        const retakePool = JSON.parse(reviewRow().review_pool || '[]');
+        const usedBefore = [1001, 1002, 1003, 1004, 1005, 1006];
         ok(
-            'a review can be retaken with a fresh rotated pool',
-            retake.ok === true && retake.item.id === 56 && retake.item.needed === 4 && retake.item.passMark === 3,
+            'a review can be retaken with six fresh cards',
+            retake.ok === true && retake.item.id === 56 && retake.item.needed === 6 && retake.item.passMark === 4,
             JSON.stringify(retake.item || retake)
         );
         ok(
             'retake resets the review counters and keeps one review row',
-            db.items[1].status === 'pending' &&
-                db.items[1].correct_count === 0 &&
-                db.items[1].attempts === 0 &&
-                JSON.parse(db.items[1].review_pool).join(',') === '904,901,902,903' &&
-                JSON.parse(db.items[1].question_ids).join(',') === '904' &&
-                db.items.length === 2 &&
+            reviewRow().status === 'pending' &&
+                reviewRow().correct_count === 0 &&
+                reviewRow().attempts === 0 &&
+                retakePool.length >= 6 &&
+                retakePool.every((id) => !usedBefore.includes(Number(id))) &&
+                db.items.length === 3 &&
                 !db.sql.some((q) => q.startsWith('insert into session_focus_items')),
-            JSON.stringify(db.items[1])
+            JSON.stringify(reviewRow())
+        );
+        ok(
+            'retake generated fresh cards when the unseen bank ran short',
+            Number(db.generated || 0) >= 4 && retakePool.some((id) => Number(id) >= 5000),
+            JSON.stringify({ generated: db.generated, pool: retakePool })
         );
         ok(
             'retake never touches the unit item',
@@ -2307,8 +2401,8 @@ ok('a finished item advances even if the model asks to stay', createSessionAI.de
             }) === unitBefore
         );
         ok(
-            'retake starts the review on a card from the rotated pool',
-            retake.state && retake.state.question && JSON.parse(db.items[1].review_pool).includes(Number(retake.state.question.id)),
+            'retake starts the review on a card from the fresh pool',
+            retake.state && retake.state.question && retakePool.includes(Number(retake.state.question.id)),
             JSON.stringify(retake.state && retake.state.question)
         );
         const retakeUnit = await engine.retakeReview(3, 700, 55);
@@ -2343,7 +2437,8 @@ ok('a finished item advances even if the model asks to stay', createSessionAI.de
     }
 
     {
-        // Pool exhausted before six cards: it ends once, never repeats a card.
+        // A small unit with only two bank cards: the review writes four fresh
+        // ones so the learner still gets six distinct cards.
         const { db, engine } = reviewHarness({
             reviewPool: [2001, 2002],
             reviewSkillCode: 'review.generic',
@@ -2352,24 +2447,116 @@ ok('a finished item advances even if the model asks to stay', createSessionAI.de
             passMark: 4
         });
         const st = await engine.state(3, 700, { ensure: true });
-        ok('a short review opens on its first card', st.question && Number(st.question.id) === 2001);
+        ok('a small review opens on its first bank card', st.question && Number(st.question.id) === 2001);
+        const served = [Number(st.question.id)];
+        let last = null;
+        for (let i = 0; i < 6; i += 1) {
+            const qid = served[served.length - 1];
+            last = await engine.answer(3, 700, { itemId: 56, questionId: qid, answer: 'A' });
+            if (last.question) served.push(Number(last.question.id));
+        }
+        ok(
+            'a small unit review serves six distinct cards',
+            served.length === 6 && new Set(served).size === 6 && last.item.done === true && last.review.total === 6,
+            JSON.stringify({ served, review: last.review })
+        );
+        ok(
+            'the short unit review generated fresh cards to reach six',
+            Number(db.generated || 0) >= 4 && served.filter((id) => id >= 5000).length >= 4,
+            JSON.stringify({ generated: db.generated, served })
+        );
+        ok(
+            'a 6-of-6 review passes with the 4-of-6 pass mark',
+            last.review.passed === true && last.review.needed === 6 && last.review.passMark === 4,
+            JSON.stringify(last.review)
+        );
+        ok(
+            'the review served each card exactly once',
+            JSON.parse(db.items.find((i) => Number(i.id) === 56).question_ids).join(',') === served.join(','),
+            db.items.find((i) => Number(i.id) === 56).question_ids
+        );
+    }
+
+    {
+        // /answer never waits on the model: when the review needs a freshly
+        // written card, the verdict comes back at once with generating: true and
+        // the card is written in the background.
+        const { db, engine } = reviewHarness({
+            reviewPool: [2001, 2002],
+            reviewSkillCode: 'review.generic',
+            reviewSkillId: 99,
+            targetDots: 6,
+            passMark: 4,
+            generateDelayMs: 150
+        });
+        const item = db.items.find((i) => Number(i.id) === 56);
+        item.question_ids = JSON.stringify([2001]);
+        item.current_question_id = 2001;
         const a = await engine.answer(3, 700, { itemId: 56, questionId: 2001, answer: 'A' });
-        ok('a short review moves to its only other card', a.next === 'more' && a.question && Number(a.question.id) === 2002);
+        ok('a review with a bank card queued serves it without generating', a.question && Number(a.question.id) === 2002 && a.generating === false);
+        const started = Date.now();
         const b = await engine.answer(3, 700, { itemId: 56, questionId: 2002, answer: 'A' });
+        const elapsed = Date.now() - started;
         ok(
-            'a spent review pool ends the review instead of looping cards',
-            b.item.done === true && b.next === 'advance' && b.question === null && b.review && b.review.total === 2,
-            JSON.stringify({ next: b.next, q: b.question && b.question.id, review: b.review })
+            'a review answer returns immediately with generating while the model writes the next card',
+            b.ok === true &&
+                b.correct === true &&
+                b.generating === true &&
+                b.question === null &&
+                b.next === 'more' &&
+                b.item.done === false &&
+                elapsed < 120,
+            JSON.stringify({ elapsed, generating: b.generating, next: b.next, q: b.question })
+        );
+        await new Promise((r) => setTimeout(r, 250));
+        const st = await engine.state(3, 700, { ensure: true });
+        ok(
+            'the generated review card is served on the next state fetch',
+            st.question && Number(st.question.id) >= 5000 && ![2001, 2002].includes(Number(st.question.id)),
+            JSON.stringify(st.question)
+        );
+    }
+
+    {
+        // A new session's review prefers cards this learner has not answered,
+        // so it does not recycle the previous review's six cards.
+        const { db, engine } = reviewHarness();
+        await engine.state(3, 700, { ensure: true });
+        const firstSet = [1001, 1002, 1003, 1004, 1005, 1006];
+        for (const qid of firstSet) await engine.answer(3, 700, { itemId: 56, questionId: qid, answer: 'A' });
+        const source = db.items.find((i) => Number(i.id) === 56);
+        db.items.push({
+            ...source,
+            id: 58,
+            status: 'pending',
+            correct_count: 0,
+            attempts: 0,
+            question_ids: '[]',
+            review_pool: null,
+            review_used_ids: null,
+            current_question_id: null,
+            completed_at: null,
+            started_at: null
+        });
+        const st = await engine.state(3, 700, { ensure: true });
+        const servedNext = [];
+        if (st.question) servedNext.push(Number(st.question.id));
+        for (let i = 0; i < 5 && servedNext.length; i += 1) {
+            const qid = servedNext[servedNext.length - 1];
+            const res = await engine.answer(3, 700, { itemId: 58, questionId: qid, answer: 'A' });
+            if (res.question) servedNext.push(Number(res.question.id));
+        }
+        ok(
+            'the next session review serves six distinct cards that were not in the previous review',
+            servedNext.length === 6 &&
+                new Set(servedNext).size === 6 &&
+                servedNext.every((id) => !firstSet.includes(id)),
+            JSON.stringify({ firstSet, servedNext })
         );
         ok(
-            'a short review still reports the 4-of-6 pass mark and does not pass',
-            b.review.needed === 6 && b.review.passMark === 4 && b.review.passed === false,
-            JSON.stringify(b.review)
-        );
-        ok(
-            'the short review served each card exactly once',
-            JSON.parse(db.items[1].question_ids).join(',') === '2001,2002',
-            db.items[1].question_ids
+            'the next session review wrote fresh cards for the unanswered gap',
+            Number(db.generated || 0) >= 4 && servedNext.filter((id) => id >= 5000).length >= 4,
+            JSON.stringify({ generated: db.generated, servedNext })
         );
     }
 
@@ -2413,6 +2600,35 @@ ok('a finished item advances even if the model asks to stay', createSessionAI.de
             'move on in a review serves the next unserved card',
             skipped.ok === true && skipped.next === 'more' && Number(skipped.question.id) === 1002,
             JSON.stringify(skipped.question && skipped.question.id)
+        );
+    }
+
+    // ------------------------------------------- answer latency regression guard
+    {
+        const aiCalls = [];
+        const { db, engine } = unitHarness({
+            level: 3,
+            p: 0.8,
+            packQuestionIds: [905, 906],
+            chatStream: async () => {
+                aiCalls.push('chat');
+                return '';
+            }
+        });
+        db.sql.length = 0;
+        const started = Date.now();
+        const res = await engine.answer(3, 700, { itemId: 55, questionId: 901, answer: 'A', ms: 4000 });
+        const elapsed = Date.now() - started;
+        ok(
+            'a correct answer returns immediately with the next card and no AI call',
+            res.ok === true && res.correct === true && res.question && Number(res.question.id) === 902 && res.generating === false && aiCalls.length === 0,
+            JSON.stringify({ q: res.question && res.question.id, generating: res.generating, ai: aiCalls.length })
+        );
+        ok('a correct answer stays well under 1.5s in the engine', elapsed < 1500, `${elapsed}ms`);
+        ok(
+            'a correct answer stays inside the query budget (no AI generation in the request path)',
+            db.sql.length <= 60,
+            `queries=${db.sql.length}`
         );
     }
 

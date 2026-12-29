@@ -245,8 +245,11 @@ function prismaticChance(streak) {
  * Rare+ tiers, zeroed below the streak's rarity floor, then normalized so the
  * tier probabilities sum to exactly 1.
  */
+const ODDS_CACHE = new Map();
+
 function computeOdds(streak) {
     const s = clamp(Math.floor(Number(streak) || 0), 0, LUCK_CAP);
+    if (ODDS_CACHE.has(s)) return ODDS_CACHE.get(s);
     const mult = luckMultiplier(s);
     const minRank = minRankForStreak(s);
     const raw = RARITIES.map((r) => {
@@ -274,7 +277,7 @@ function computeOdds(streak) {
     });
     const pChance = prismaticChance(s);
     const secretTier = tiers.find((t) => t.key === 'secret');
-    return {
+    const result = {
         luckStreak: s,
         luckCap: LUCK_CAP,
         luckMultiplier: mult,
@@ -291,6 +294,8 @@ function computeOdds(streak) {
             oneIn: secretTier ? secretTier.oneIn : null
         }
     };
+    ODDS_CACHE.set(s, result);
+    return result;
 }
 
 function cryptoRng() {

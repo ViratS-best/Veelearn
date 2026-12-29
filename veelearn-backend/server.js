@@ -8547,6 +8547,15 @@ app.get('/api/arena/feed', authenticateToken, async (req, res) => {
         return apiResponse(res, 500, 'Could not load rare pulls');
     }
 });
+app.post('/api/arena/ack-move', writeLimiter, authenticateToken, async (req, res) => {
+    try {
+        const profile = await arena.ackMove(req.user.id);
+        return apiResponse(res, 200, 'Gate dismissed', { ok: true, outgrown: !!profile.outgrown, rankedFloor: profile.rankedFloor });
+    } catch (e) {
+        console.error('[arena] ack-move:', e);
+        return apiResponse(res, 500, 'Could not dismiss the gate');
+    }
+});
 app.post('/api/arena/roll', writeLimiter, authenticateToken, async (req, res) => {
     try {
         const out = await arena.roll(req.user.id, {

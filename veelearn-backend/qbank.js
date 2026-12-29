@@ -192,7 +192,7 @@ function createQBank({ query }) {
 
     async function getSkill(skillId) {
         const rows = await query(
-            'SELECT id, code, track, name, intro_md, misconceptions, dot_target, order_index FROM skills WHERE id = ? LIMIT 1',
+            'SELECT id, code, track, name, grade_band, intro_md, misconceptions, dot_target, order_index FROM skills WHERE id = ? LIMIT 1',
             [skillId]
         );
         return rows[0] || null;

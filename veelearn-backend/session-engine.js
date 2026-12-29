@@ -18,6 +18,8 @@ const toolDefs = require('./vee-tools');
 const { runVeeAgent } = require('./vee-agent');
 const createArena = require('./arena');
 const { reviewPassMark } = require('./outline');
+const readingLevel = require('./reading-level');
+const objectiveFit = require('./objective-fit');
 
 const TRACK_FALLBACK = 'math.g8';
 
@@ -37,15 +39,12 @@ const REVIEW_MAX_QUESTIONS = 6;
 const REVIEW_DUE_QUESTIONS = 5;
 
 function reviewNeedFor(item) {
-    const stored = Math.max(1, Number((item && item.target_dots) || REVIEW_MAX_QUESTIONS));
-    return Math.min(REVIEW_MAX_QUESTIONS, stored);
+    // Every unit review is six distinct cards, whatever an older outline stored.
+    return REVIEW_MAX_QUESTIONS;
 }
 
 function reviewPassMarkFor(item) {
-    const need = reviewNeedFor(item);
-    const stored = Number(item && item.pass_mark);
-    if (Number.isFinite(stored) && stored >= 1 && stored <= need) return stored;
-    return reviewPassMark(need);
+    return reviewPassMark(reviewNeedFor(item));
 }
 
 function inactiveNextMove() {
@@ -466,8 +465,8 @@ function createSessionEngine({ query, qbank, log, chatStream, impact, visualJobs
     async function focusItems(sessionId) {
         return query(
             `SELECT f.id, f.session_id, f.skill_id, f.ord, f.is_review, f.target_dots, f.pass_mark, f.status,
-                    f.correct_count, f.attempts, f.question_ids, f.review_pool, f.frame_md, f.unit_index, f.unit_label, f.current_question_id, f.started_at, f.completed_at,
-                    s.name AS skill_name, s.code AS skill_code, s.track, s.intro_md
+                    f.correct_count, f.attempts, f.question_ids, f.review_pool, f.review_used_ids, f.frame_md, f.unit_index, f.unit_label, f.current_question_id, f.started_at, f.completed_at,
+                    s.name AS skill_name, s.code AS skill_code, s.track, s.intro_md, s.grade_band
              FROM session_focus_items f
              JOIN skills s ON s.id = f.skill_id
              WHERE f.session_id = ?
@@ -592,69 +591,157 @@ function createSessionEngine({ query, qbank, log, chatStream, impact, visualJobs
     const ensuring = new Map();
 
     /**
-     * A review needs more cards than its unit's own list holds, or it asks the
-     * same handful again. Top the pool up from the shared bank for the unit's
-     * skills, and, when the bank has nothing new, have the model write more
-     * MCQs from the same unit material. The pool is saved, so this runs once.
+     * A review needs six distinct cards drawn from every skill in its unit.
+     * The pool is rebuilt from the live bank for those skills, filtered so each
+     * card tests the skill's own objective, preferring cards this learner has
+     * not answered yet. When there are not enough unanswered cards, the model
+     * writes fresh ones from the skill's own lesson and grade band.
+     *
+     * `write: false` does the fast bank-only pass and never waits on the model,
+     * so `/answer` can hand the verdict back immediately while `write: true`
+     * runs in the background.
      */
     const toppingUp = new Map();
-    async function topUpReviewPool(item, items, userId, { write = true } = {}) {
-        const pool = parseJson(item.review_pool, []).map(Number).filter(Boolean);
-        const need = reviewNeedFor(item);
-        if (pool.length >= need) return pool;
 
-        const key = `${item.id}|${pool.length}|${write ? 'w' : 'b'}`;
+    function gradeBandForItem(item, course) {
+        return readingLevel.resolveGradeBand({
+            skillGradeBand: item && item.grade_band,
+            courseGradeLevel: course ? course.grade_level : null,
+            track: item && item.track,
+            courseTitle: course ? course.title : '',
+            courseDescription: course ? course.description : '',
+            unitLabel: item && item.unit_label,
+            skillName: item && item.skill_name
+        });
+    }
+
+    function reviewSkillContexts(item, rows, course) {
+        const genericReview = !/^course\./.test(String(item.skill_code || ''));
+        const source = genericReview
+            ? [
+                  {
+                      skill_id: item.skill_id,
+                      skill_name: item.skill_name,
+                      frame_md: item.frame_md,
+                      intro_md: item.intro_md,
+                      unit_label: item.unit_label,
+                      grade_band: item.grade_band,
+                      track: item.track
+                  }
+              ]
+            : (rows || []).filter(
+                  (row) => !Number(row.is_review) && Number(row.unit_index || 0) === Number(item.unit_index || 0)
+              );
+        const seen = new Set();
+        const out = [];
+        for (const row of source) {
+            const skillId = Number(row.skill_id);
+            if (!skillId || seen.has(skillId)) continue;
+            seen.add(skillId);
+            const name = String(row.skill_name || row.name || item.skill_name || 'this skill');
+            const frameMd = String(row.frame_md || item.frame_md || '');
+            const introMd = String(row.intro_md || '');
+            const gradeBand = readingLevel.resolveGradeBand({
+                skillGradeBand: row.grade_band,
+                courseGradeLevel: course ? course.grade_level : null,
+                track: row.track || item.track,
+                courseTitle: course ? course.title : '',
+                courseDescription: course ? course.description : '',
+                unitLabel: row.unit_label || item.unit_label,
+                skillName: name
+            });
+            const objective = objectiveFit.objectiveOf({ skillName: name, lessonMd: introMd, frameMd });
+            out.push({
+                skillId,
+                name,
+                frameMd,
+                introMd,
+                unitLabel: row.unit_label || item.unit_label || '',
+                gradeBand,
+                objective
+            });
+        }
+        return out;
+    }
+
+    async function topUpReviewPool(item, items, userId, { write = true } = {}) {
+        const need = reviewNeedFor(item);
+        const used = new Set(parseJson(item.review_used_ids, []).map(Number).filter(Boolean));
+        const key = `${item.id}|${used.size}|${write ? 'w' : 'b'}`;
         const running = toppingUp.get(key);
         if (running) return running;
 
         const work = (async () => {
             const rows = items && items.length ? items : await focusItems(item.session_id);
-            const genericReview = !/^course\./.test(String(item.skill_code || ''));
-            const skills = genericReview
-                ? [Number(item.skill_id)].filter(Boolean)
-                : [
-                      ...new Set(
-                          (rows || [])
-                              .filter((row) => !Number(row.is_review) && Number(row.unit_index || 0) === Number(item.unit_index || 0))
-                              .map((row) => Number(row.skill_id))
-                              .filter(Boolean)
-                      )
-                  ];
-            if (!skills.length) return pool;
+            const contexts = reviewSkillContexts(item, rows, null);
+            if (!contexts.length) return [];
+            const skills = contexts.map((c) => c.skillId);
+            const ctxById = new Map(contexts.map((c) => [c.skillId, c]));
 
+            let answered = new Set();
+            try {
+                const arows = await query('SELECT DISTINCT question_id FROM practice_attempts WHERE user_id = ?', [userId]);
+                answered = new Set((arows || []).map((r) => Number(r.question_id)).filter(Boolean));
+            } catch (_) {
+                answered = new Set();
+            }
+
+            const fresh = [];
+            const answeredCandidates = [];
             const marks = skills.map(() => '?').join(', ');
             try {
-                const rows = await query(
-                    `SELECT id FROM qbank_items
+                const bankRows = await query(
+                    `SELECT id, skill_id, stem FROM qbank_items
                      WHERE skill_id IN (${marks}) AND live = TRUE
-                     ORDER BY tier ASC, calibration_p DESC, id ASC LIMIT 60`,
+                     ORDER BY tier ASC, calibration_p DESC, id ASC LIMIT 120`,
                     skills
                 );
-                for (const row of rows) {
+                for (const row of bankRows || []) {
                     const id = Number(row.id);
-                    if (id && !pool.includes(id)) pool.push(id);
+                    if (!id || used.has(id) || fresh.includes(id) || answeredCandidates.includes(id)) continue;
+                    const ctx = ctxById.get(Number(row.skill_id));
+                    if (!ctx) continue;
+                    if (!objectiveFit.questionFitsObjective({ stem: row.stem }, ctx)) continue;
+                    if (answered.has(id)) answeredCandidates.push(id);
+                    else fresh.push(id);
                 }
             } catch (e) {
                 info(`[session] review bank top-up skipped: ${e.message}`);
             }
 
-            // Still short of a full review: the model writes fresh MCQs for the
-            // same skills, so a review is not the same three cards again. This is
-            // the slow half, so a caller that must answer immediately passes
-            // `write: false` and lets it run while the learner reads the card.
-            if (write && pool.length < need) {
+            // Not enough unseen cards: write fresh ones from the same skills,
+            // unit frame and grade band. Only `write: true` waits on the model.
+            if (write && fresh.length < need) {
                 try {
                     const writer = impact || require('./creator-impact')({ query, log });
                     if (writer && typeof writer.generateQuestionsForSkill === 'function') {
-                        for (const skillId of skills) {
-                            if (pool.length >= need) break;
-                            const made = await writer.generateQuestionsForSkill(skillId, {
-                                count: 4,
-                                avoid: pool.slice(0, 8)
-                            });
-                            for (const id of made || []) {
-                                const n = Number(id);
-                                if (n && !pool.includes(n)) pool.push(n);
+                        for (let round = 0; round < 2 && fresh.length < need; round += 1) {
+                            for (const ctx of contexts) {
+                                if (fresh.length >= need) break;
+                                const avoid = [...new Set([...used, ...fresh, ...answeredCandidates])].slice(0, 10);
+                                const made = await writer.generateQuestionsForSkill(ctx.skillId, {
+                                    count: Math.max(4, need - fresh.length + 1),
+                                    avoid,
+                                    gradeBand: ctx.gradeBand,
+                                    unitLabel: ctx.unitLabel,
+                                    scope: ctx.frameMd || ctx.introMd,
+                                    frameMd: ctx.frameMd || ctx.introMd,
+                                    skillName: ctx.name,
+                                    objective: ctx.objective
+                                });
+                                for (const rawId of made || []) {
+                                    const n = Number(rawId);
+                                    if (!n || used.has(n) || fresh.includes(n) || answeredCandidates.includes(n)) continue;
+                                    let raw = null;
+                                    try {
+                                        raw = await qbank.getRaw(n);
+                                    } catch (_) {
+                                        raw = null;
+                                    }
+                                    if (!raw || !objectiveFit.questionFitsObjective(raw, ctx)) continue;
+                                    fresh.push(n);
+                                    if (fresh.length >= need) break;
+                                }
                             }
                         }
                     }
@@ -663,27 +750,35 @@ function createSessionEngine({ query, qbank, log, chatStream, impact, visualJobs
                 }
             }
 
-            const trimmed = pool.slice(0, 60);
-            try {
-                await query('UPDATE session_focus_items SET review_pool = ? WHERE id = ?', [
-                    JSON.stringify(trimmed),
-                    item.id
-                ]);
-                item.review_pool = JSON.stringify(trimmed);
-            } catch (e) {
-                info(`[session] review pool save skipped: ${e.message}`);
+            const pool = [...fresh, ...answeredCandidates].slice(0, 60);
+            if (write) {
+                try {
+                    await query('UPDATE session_focus_items SET review_pool = ? WHERE id = ?', [
+                        JSON.stringify(pool),
+                        item.id
+                    ]);
+                    item.review_pool = JSON.stringify(pool);
+                } catch (e) {
+                    info(`[session] review pool save skipped: ${e.message}`);
+                }
             }
-            return trimmed;
+            return pool;
         })();
 
         toppingUp.set(key, work);
         const forget = () => setTimeout(() => toppingUp.delete(key), 5000);
         work.then(forget, forget);
-        // A failed top-up must not break the review: the pool it had is still playable.
+        // A failed top-up must not break the review: the bank pass still plays.
         return work.catch((e) => {
             info(`[session] review top-up failed: ${e.message}`);
-            return pool;
+            return [];
         });
+    }
+
+    /** Start review preparation without making the learner wait on it. */
+    function prefetchReview(item, items, userId) {
+        if (!item || !Number(item.is_review)) return;
+        Promise.resolve(topUpReviewPool(item, items, userId, { write: true })).catch(() => {});
     }
 
     /**
@@ -711,12 +806,61 @@ function createSessionEngine({ query, qbank, log, chatStream, impact, visualJobs
         return qbank.toCard(raw);
     }
 
-    async function ensureQuestion(item, userId) {
+    function fitContextFor(item, gradeBand) {
+        const objective = objectiveFit.objectiveOf({
+            skillName: item && item.skill_name,
+            lessonMd: item && item.intro_md,
+            frameMd: item && item.frame_md
+        });
+        return {
+            skillName: item && item.skill_name,
+            frameMd: (item && (item.frame_md || item.intro_md)) || '',
+            lessonMd: (item && item.intro_md) || '',
+            gradeBand,
+            objective
+        };
+    }
+
+    const refilling = new Map();
+    function refillCourseQuestions(item, userId, learnerLevel, { gradeBand = null, count = 3 } = {}) {
+        const key = Number(item.skill_id);
+        const running = refilling.get(key);
+        if (running) return running;
+        const band = gradeBand != null ? gradeBand : gradeBandForItem(item, null);
+        const work = (async () => {
+            try {
+                const made = await packs.moreQuestions({
+                    skillId: item.skill_id,
+                    learnerLevel,
+                    title: item.skill_name,
+                    scope: item.frame_md || item.intro_md || '',
+                    unitLabel: item.unit_label || '',
+                    targetTier: Math.min(4, Math.max(2, Number(item.target_dots || 3))),
+                    gradeBand: band,
+                    count,
+                    force: true
+                });
+                return (made || []).map(Number).filter(Boolean);
+            } catch (e) {
+                info(`[session] course question refill skipped: ${e.message}`);
+                return [];
+            }
+        })();
+        refilling.set(key, work);
+        const forget = () => setTimeout(() => refilling.delete(key), 5000);
+        work.then(forget, forget);
+        return work;
+    }
+
+    async function ensureQuestion(item, userId, course = null) {
         const ids = parseJson(item.question_ids, []).map(Number).filter(Boolean);
         const currentId = Number(item.current_question_id);
+        const gradeBand = gradeBandForItem(item, course);
+        const fitCtx = fitContextFor(item, gradeBand);
+        const fits = (raw) => !!raw && objectiveFit.questionFitsObjective(raw, fitCtx);
         if (ids.includes(currentId)) {
             const current = await qbank.getRaw(currentId);
-            if (current) return qbank.toCard(current);
+            if (fits(current)) return qbank.toCard(current);
         }
         if (ids.length && !Number(item.is_review)) {
             // The list is the unit's own questions, not a record of what was asked,
@@ -732,24 +876,26 @@ function createSessionEngine({ query, qbank, log, chatStream, impact, visualJobs
             } catch (_) {
                 asked = new Set();
             }
-            const nextId = ids.find((id) => !asked.has(Number(id)));
-            if (nextId) {
+            for (const nextId of ids.filter((id) => !asked.has(Number(id)))) {
                 const raw = await qbank.getRaw(nextId);
-                if (raw) return serve(raw, item);
+                // A seeded card that tests a different objective is never served.
+                if (fits(raw)) return serve(raw, item);
             }
         }
         // A course skill practises its own pack: the cards written from the lesson
-        // the learner just read, easiest first. The shared bank is the fallback.
+        // the learner just read, easiest first. The shared bank is never mixed in.
         if (!Number(item.is_review) && isCourseSkill(item)) {
             try {
-                const packIds = await packs.ensureQuestions({
+                const learnerLevel = await learnerLevelFor(userId, item.skill_id);
+                const packOpts = {
                     skillId: item.skill_id,
-                    learnerLevel: await learnerLevelFor(userId, item.skill_id),
+                    learnerLevel,
                     title: item.skill_name,
                     scope: item.frame_md || item.intro_md || '',
                     unitLabel: item.unit_label || '',
-                    targetTier: Math.min(4, Math.max(2, Number(item.target_dots || 3)))
-                });
+                    targetTier: Math.min(4, Math.max(2, Number(item.target_dots || 3))),
+                    gradeBand
+                };
                 let seen = new Set();
                 try {
                     const rows = await query(
@@ -760,49 +906,83 @@ function createSessionEngine({ query, qbank, log, chatStream, impact, visualJobs
                 } catch (_) {
                     seen = new Set();
                 }
-                const nextId = (packIds || []).find((id) => !seen.has(Number(id)));
-                if (nextId) {
-                    const raw = await qbank.getRaw(nextId);
-                    if (raw) return serve(raw, item);
+                const pickFrom = async (list) => {
+                    for (const rawId of list || []) {
+                        const id = Number(rawId);
+                        if (!id || seen.has(id)) continue;
+                        const raw = await qbank.getRaw(id);
+                        if (fits(raw)) return raw;
+                    }
+                    return null;
+                };
+                let packIds = await packs.ensureQuestions(packOpts);
+                let pickedRaw = await pickFrom(packIds);
+                if (!pickedRaw) {
+                    const pending = refilling.get(Number(item.skill_id));
+                    if (pending) {
+                        await pending;
+                        if (typeof packs.cachedQuestions === 'function') {
+                            packIds = await packs.cachedQuestions(item.skill_id, learnerLevel, gradeBand);
+                        }
+                        pickedRaw = await pickFrom(packIds);
+                    }
                 }
+                if (!pickedRaw) {
+                    const made = await refillCourseQuestions(item, userId, learnerLevel, { gradeBand });
+                    pickedRaw = await pickFrom(made);
+                    if (!pickedRaw && typeof packs.cachedQuestions === 'function') {
+                        const again = await packs.cachedQuestions(item.skill_id, learnerLevel, gradeBand);
+                        pickedRaw = await pickFrom(again);
+                    }
+                }
+                if (pickedRaw) return serve(pickedRaw, item);
+                return null;
             } catch (e) {
                 info(`[session] unit pack skipped: ${e.message}`);
+                return null;
             }
         }
-        // A review walks its pool once, never re-asking a card back-to-back.
+        // A review walks its pool once: six distinct cards, never repeating one
+        // already served in this attempt or in a previous retake.
         if (Number(item.is_review)) {
-            const pool = await topUpReviewPool(item, null, userId, { write: false });
+            prefetchReview(item, null, userId);
+            const pool = await topUpReviewPool(item, null, userId, { write: true });
+            const used = new Set(parseJson(item.review_used_ids, []).map(Number).filter(Boolean));
             const served = ids.map(Number);
-            const open = (id) => !served.includes(Number(id));
-            let fresh = pool.find((id) => open(id) && Number(id) !== currentId);
-            if (!fresh && Number(item.attempts || 0) < reviewNeedFor(item)) {
-                fresh = pool.find((id) => Number(id) !== currentId);
-            }
-            if (fresh) {
-                const raw = await qbank.getRaw(fresh);
-                if (raw) {
-                    Promise.resolve(topUpReviewPool(item, null, userId)).catch(() => {});
-                    return serve(raw, item);
-                }
+            const open = (id) => !served.includes(Number(id)) && !used.has(Number(id)) && Number(id) !== currentId;
+            const freshId = pool.find(open);
+            if (freshId) {
+                const raw = await qbank.getRaw(freshId);
+                if (raw) return serve(raw, item);
             }
             return null;
         }
 
         let picked = await qbank.pickUnserved({ skillId: item.skill_id, exclude: [] });
+        if (picked && !fits(picked)) picked = null;
         if (!picked) picked = await qbank.pick({ skillId: item.skill_id, tier: 1, userId });
+        if (picked && !fits(picked)) picked = null;
         if (!picked) {
             try {
                 // Prefetch and the first render can race; one call per skill is enough.
                 let pending = ensuring.get(Number(item.skill_id));
                 if (!pending) {
                     const onDemand = impact || require('./creator-impact')({ query, log });
-                    pending = onDemand.ensureQuestionsForSkill(item.skill_id).finally(() => {
+                    pending = onDemand.ensureQuestionsForSkill(item.skill_id, { gradeBand }).finally(() => {
                         setTimeout(() => ensuring.delete(Number(item.skill_id)), 5000);
                     });
                     ensuring.set(Number(item.skill_id), pending);
                 }
                 const made = await pending;
-                if (made && made.length) picked = await qbank.getRaw(made[0]);
+                if (made && made.length) {
+                    for (const id of made) {
+                        const raw = await qbank.getRaw(id);
+                        if (fits(raw)) {
+                            picked = raw;
+                            break;
+                        }
+                    }
+                }
             } catch (err) {
                 info(`[session] on-demand questions skipped: ${err.message}`);
             }
@@ -864,7 +1044,15 @@ function createSessionEngine({ query, qbank, log, chatStream, impact, visualJobs
         const item = currentItem(items, session.item_index);
         if (!item) return { error: 409, message: 'That session has no current unit' };
 
-        const rows = await query('SELECT name, intro_md, misconceptions FROM skills WHERE id = ? LIMIT 1', [item.skill_id]);
+        const [rows, courseRows] = await Promise.all([
+            query('SELECT name, intro_md, misconceptions, grade_band FROM skills WHERE id = ? LIMIT 1', [item.skill_id]),
+            session.course_id != null
+                ? query('SELECT id, title, grade_level, description FROM courses WHERE id = ? LIMIT 1', [session.course_id]).catch(
+                      () => []
+                  )
+                : Promise.resolve([])
+        ]);
+        const courseRow = courseRows && courseRows[0] ? courseRows[0] : null;
         // The focus item carries the unit's own words; the skill intro is the fallback.
         const unitText = String(item.frame_md || (rows[0] && rows[0].intro_md) || '')
             .replace(/\r\n/g, '\n')
@@ -881,6 +1069,16 @@ function createSessionEngine({ query, qbank, log, chatStream, impact, visualJobs
         }
         const title = item.skill_name || (rows[0] && rows[0].name) || 'this unit';
         const frame = parseJson(session.turn_buffer, null);
+        const gradeBand = readingLevel.resolveGradeBand({
+            skillGradeBand: (rows[0] && rows[0].grade_band) || item.grade_band,
+            courseGradeLevel: courseRow ? courseRow.grade_level : null,
+            track: item.track,
+            courseTitle: courseRow ? courseRow.title : frame && frame.title,
+            courseDescription: courseRow ? courseRow.description : '',
+            unitLabel: item.unit_label,
+            skillName: title
+        });
+        const readingRules = readingLevel.readingRules(gradeBand);
         const asked = String(question || '').trim().slice(0, 400);
         // An ask typed while the learner reads the lesson must not treat the prefetched
         // practice card as the card on screen: that card has not been opened yet.
@@ -972,7 +1170,9 @@ function createSessionEngine({ query, qbank, log, chatStream, impact, visualJobs
             'If the learner says they are confused or stuck, go one level simpler with a fresh, small example. Never repeat the same words louder.',
             'After a full solution, give one fresh parallel problem at the same level so they can show the idea stuck.',
             'Use the diagram rules below when a picture helps: shapes come only from a fenced diagram block, never from emojis or ASCII characters.',
-            '150 to 350 words. Use $...$ for math. Markdown tables are drawn for the learner; random code fences are not.',
+            readingLevel.levelKind(gradeBand) === 'early'
+                ? '80 to 200 words, with very short sentences a young child can follow. Use $...$ for math. Markdown tables are drawn for the learner; random code fences are not.'
+                : '150 to 350 words. Use $...$ for math. Markdown tables are drawn for the learner; random code fences are not.',
             'Never end with a question back at the learner — they asked you, so answer them.',
             'Write only the words the learner should read: no planning, no counting words, no drafts in quotes, and never say what you are about to do.'
         ];
@@ -1030,6 +1230,7 @@ function createSessionEngine({ query, qbank, log, chatStream, impact, visualJobs
                     'Write only the finished teaching: never your reasoning, plans, notes to yourself, or a restatement of the task.\n\n' +
                     askRulesTool +
                     '\n\n' +
+                    (readingRules ? readingRules + '\n\n' : '') +
                     veeSkill.TEACHING_SKILL +
                     '\n\n' +
                     toolDefs.TOOL_GUIDE;
@@ -1149,6 +1350,7 @@ function createSessionEngine({ query, qbank, log, chatStream, impact, visualJobs
                                 'notes to yourself, or a restatement of the task.\n\n' +
                                 askRules +
                                 '\n\n' +
+                                (readingRules ? readingRules + '\n\n' : '') +
                                 veeSkill.DIAGRAM_GUIDE
                         },
                         {
@@ -1192,6 +1394,7 @@ function createSessionEngine({ query, qbank, log, chatStream, impact, visualJobs
             misconceptions,
             unitLabel: item.unit_label || '',
             courseTitle: (frame && frame.title) || '',
+            gradeBand,
             targetTier: Math.min(4, Math.max(2, Number(item.target_dots || 3))),
             onDelta,
             onBlock,
@@ -1287,23 +1490,29 @@ function createSessionEngine({ query, qbank, log, chatStream, impact, visualJobs
         const session = await sessionRow(userId, sessionId);
         if (!session) return null;
         await touch(session);
-        const items = await focusItems(sessionId);
+        // A reopened session is running again: its previous ending is history, and
+        // rendering it would put the learner straight back on the summary card.
+        const [items, courseRows, summaryRows, masteryRows] = await Promise.all([
+            focusItems(sessionId),
+            session.course_id != null
+                ? query('SELECT id, title, grade_level, description FROM courses WHERE id = ? LIMIT 1', [session.course_id]).catch(
+                      () => []
+                  )
+                : Promise.resolve([]),
+            session.status === 'completed'
+                ? query('SELECT summary, next_step FROM session_summaries WHERE session_id = ? LIMIT 1', [sessionId])
+                : Promise.resolve([]),
+            query('SELECT skill_id, level FROM skill_mastery WHERE user_id = ?', [userId])
+        ]);
+        const course = courseRows && courseRows[0] ? courseRows[0] : null;
         const item = currentItem(items, session.item_index);
         const remainingMs = Math.max(0, Number(session.minutes || 20) * 60000 - Number(session.elapsed_s || 0) * 1000);
 
         let question = null;
         if (item && session.status === 'active' && ensure) {
-            question = await ensureQuestion(item, userId);
+            question = await ensureQuestion(item, userId, course);
         }
 
-        // A reopened session is running again: its previous ending is history, and
-        // rendering it would put the learner straight back on the summary card.
-        const summaryRows =
-            session.status === 'completed'
-                ? await query('SELECT summary, next_step FROM session_summaries WHERE session_id = ? LIMIT 1', [sessionId])
-                : [];
-
-        const masteryRows = await query('SELECT skill_id, level FROM skill_mastery WHERE user_id = ?', [userId]);
         const levelById = new Map(masteryRows.map((r) => [Number(r.skill_id), Number(r.level || 0)]));
 
         const done = items.filter((i) => i.status === 'done').length;
@@ -1759,14 +1968,12 @@ function createSessionEngine({ query, qbank, log, chatStream, impact, visualJobs
         if (session.status !== 'active') return { error: 409, message: 'This session is not active' };
         await touch(session);
 
-        const items = await focusItems(sessionId);
+        const [items, raw] = await Promise.all([focusItems(sessionId), qbank.getRaw(questionId)]);
         const item = items.find((i) => Number(i.id) === Number(itemId));
         if (!item) return { error: 400, message: 'That focus item is not part of this session' };
         if (item.status !== 'pending' && item.status !== 'active') {
             return { error: 409, message: 'That focus item is already done' };
         }
-
-        const raw = await qbank.getRaw(questionId);
         // A review item deliberately mixes the unit's skills, so its questions do not
         // have to belong to the review's own synthetic skill.
         if (!raw || (!Number(item.is_review) && Number(raw.skill_id) !== Number(item.skill_id))) {
@@ -1783,16 +1990,18 @@ function createSessionEngine({ query, qbank, log, chatStream, impact, visualJobs
             return { error: 409, message: 'That question is not the one being asked' };
         }
 
-        const priorRows = await query(
-            'SELECT COUNT(*) AS c FROM practice_attempts WHERE user_id = ? AND session_id = ? AND question_id = ?',
-            [userId, sessionId, raw.id]
-        );
+        const [priorRows, hintRows] = await Promise.all([
+            query('SELECT COUNT(*) AS c FROM practice_attempts WHERE user_id = ? AND session_id = ? AND question_id = ?', [
+                userId,
+                sessionId,
+                raw.id
+            ]),
+            query("SELECT COUNT(*) AS c FROM session_events WHERE session_id = ? AND kind = 'hint' AND question_id = ?", [
+                sessionId,
+                raw.id
+            ])
+        ]);
         const priorAttempts = Number(priorRows[0]?.c || 0);
-
-        const hintRows = await query(
-            "SELECT COUNT(*) AS c FROM session_events WHERE session_id = ? AND kind = 'hint' AND question_id = ?",
-            [sessionId, raw.id]
-        );
         const hintsUsed = Math.max(Number(hintRows[0]?.c || 0), Math.min(3, Number(hints) || 0));
         // Hints count, and so does a retry: if this card was already answered, the
         // learner has seen an explanation, so the next correct is worth less.
@@ -1802,26 +2011,39 @@ function createSessionEngine({ query, qbank, log, chatStream, impact, visualJobs
         const expected = String(raw.answer || '').trim().toUpperCase().replace(/\s+/g, '');
         const correct = given !== '' && given === expected;
 
-        await query(
-            `INSERT INTO practice_attempts
-                (user_id, question_id, skill_id, session_id, correct, hints, assistance, ms_taken, answer_given)
-             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-            [userId, raw.id, raw.skill_id, sessionId, correct ? 1 : 0, hintsUsed, assistance, Math.min(600000, Number(ms) || 0), given.slice(0, 64)]
-        );
-
-        const m = await applyMastery(userId, raw.skill_id, { correct, tier: raw.tier, assistance });
+        const [m, arenaCtx] = await Promise.all([
+            (async () => {
+                await query(
+                    `INSERT INTO practice_attempts
+                        (user_id, question_id, skill_id, session_id, correct, hints, assistance, ms_taken, answer_given)
+                     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+                    [
+                        userId,
+                        raw.id,
+                        raw.skill_id,
+                        sessionId,
+                        correct ? 1 : 0,
+                        hintsUsed,
+                        assistance,
+                        Math.min(600000, Number(ms) || 0),
+                        given.slice(0, 64)
+                    ]
+                );
+                return applyMastery(userId, raw.skill_id, { correct, tier: raw.tier, assistance });
+            })(),
+            arena
+                .questionContext({
+                    courseId: session.course_id != null ? Number(session.course_id) : null,
+                    rawSkillId: raw.skill_id,
+                    track: item.track || null
+                })
+                .catch((e) => {
+                    info(`[session] arena level lookup skipped: ${e.message}`);
+                    return { questionLevel: null, track: item.track || null };
+                })
+        ]);
 
         // ---- arena: streak, level gate, coins (server-authoritative)
-        let arenaCtx = { questionLevel: null, track: item.track || null };
-        try {
-            arenaCtx = await arena.questionContext({
-                courseId: session.course_id != null ? Number(session.course_id) : null,
-                rawSkillId: raw.skill_id,
-                track: item.track || null
-            });
-        } catch (e) {
-            info(`[session] arena level lookup skipped: ${e.message}`);
-        }
         let arenaOutcome;
         try {
             arenaOutcome = await arena.recordAnswer(userId, {
@@ -1860,6 +2082,10 @@ function createSessionEngine({ query, qbank, log, chatStream, impact, visualJobs
         let next = 'retry';
         let nextQuestion = null;
         let reviewResult = null;
+        let generating = false;
+        const gradeBand = gradeBandForItem(item, arenaCtx.course || null);
+        const fitCtx = fitContextFor(item, gradeBand);
+        const fits = (candidate) => !!candidate && objectiveFit.questionFitsObjective(candidate, fitCtx);
 
         // Cards the learner has actually answered in this session. `question_ids`
         // is the unit's own question list (an outline unit seeds three of them), so
@@ -1878,27 +2104,33 @@ function createSessionEngine({ query, qbank, log, chatStream, impact, visualJobs
 
         if (isReview) {
             // One pass per question: a wrong answer shows the solution and walks
-            // on to the next unserved review card. No retry, no re-ask, no loop.
-            const storedPool = parseJson(item.review_pool, []).map(Number).filter(Boolean);
-            let pool = storedPool.length ? storedPool : parseJson(item.question_ids, []).map(Number).filter(Boolean);
-            const isOpen = (id) => !servedIds.includes(Number(id)) && Number(id) !== Number(raw.id);
-            let unserved = pool.filter(isOpen);
-            if (!unserved.length && attempts < need) {
-                const grown = await topUpReviewPool(item, items, userId, { write: false });
-                const grownIds = (grown || []).map(Number).filter(Boolean);
-                if (grownIds.length) pool = grownIds;
-                unserved = pool.filter(isOpen);
-                Promise.resolve(topUpReviewPool(item, items, userId)).catch(() => {});
-            }
+            // on to the next distinct unserved review card. No retry, no re-ask.
+            const usedIds = new Set(parseJson(item.review_used_ids, []).map(Number).filter(Boolean));
+            const pool = await topUpReviewPool(item, items, userId, { write: false });
+            const isOpen = (id) =>
+                !servedIds.includes(Number(id)) && Number(id) !== Number(raw.id) && !usedIds.has(Number(id));
+            const unserved = pool.filter(isOpen);
             if (unserved.length && attempts < need) {
-                const rawNext = await qbank.getRaw(unserved[0]);
-                if (rawNext) nextQuestion = rawNext;
+                for (const id of unserved) {
+                    const rawNext = await qbank.getRaw(id);
+                    if (rawNext) {
+                        nextQuestion = rawNext;
+                        break;
+                    }
+                }
             }
             if (nextQuestion) {
                 next = 'more';
                 itemDone = false;
+                if (pool.filter((id) => !usedIds.has(Number(id))).length <= need) prefetchReview(item, items, userId);
+            } else if (attempts < need) {
+                // The next card is not on disk yet: write it in the background and
+                // hand the verdict back now. The client fetches state to pick it up.
+                next = 'more';
+                itemDone = false;
+                generating = true;
+                prefetchReview(item, items, userId);
             } else {
-                // Attempts reached the target or the pool is spent: done either way.
                 itemDone = true;
                 next = 'advance';
             }
@@ -1946,41 +2178,52 @@ function createSessionEngine({ query, qbank, log, chatStream, impact, visualJobs
                 const pending = parseJson(item.question_ids, [])
                     .map(Number)
                     .filter((id) => id && !seen.has(id));
-                let nextRaw = pending.length ? await qbank.getRaw(pending[0]) : null;
-                if (!nextRaw) {
-                    const tier = Math.min(4, Number(raw.tier) + 1);
-                    nextRaw = await qbank.pick({ skillId: raw.skill_id, tier, userId });
-                    if (nextRaw && seen.has(Number(nextRaw.id))) nextRaw = null;
-                }
-                if (!nextRaw) {
-                    nextRaw = await qbank.pickUnserved({ skillId: raw.skill_id, exclude: [...seen] });
+                let nextRaw = null;
+                for (const id of pending) {
+                    const candidate = await qbank.getRaw(id);
+                    if (fits(candidate)) {
+                        nextRaw = candidate;
+                        break;
+                    }
                 }
                 if (!nextRaw && courseItem) {
-                    // The pack is spent but the unit is not solid yet: write three more
-                    // of the same type from the lesson instead of closing at 2 of 4.
+                    // A course skill draws only from its own lesson pack. Never wait
+                    // on the model inside /answer: if no unseen pack card is ready,
+                    // write more in the background and let state serve the next one.
+                    let packIds = [];
                     try {
-                        const madeIds = await packs.moreQuestions({
-                            skillId: item.skill_id,
-                            learnerLevel: m.levelAfter,
-                            title: item.skill_name,
-                            scope: item.frame_md || item.intro_md || '',
-                            unitLabel: item.unit_label || '',
-                            targetTier: Math.min(4, Math.max(2, Number(item.target_dots || 3))),
-                            count: 3,
-                            force: true
-                        });
-                        const freshId = (madeIds || []).find(
-                            (id) => !seen.has(Number(id)) && Number(id) !== Number(raw.id)
-                        );
-                        if (freshId) nextRaw = await qbank.getRaw(freshId);
-                    } catch (e) {
-                        info(`[session] extra pack questions skipped: ${e.message}`);
+                        if (typeof packs.cachedQuestions === 'function') {
+                            packIds = await packs.cachedQuestions(item.skill_id, m.levelAfter, gradeBand);
+                        }
+                    } catch (_) {
+                        packIds = [];
+                    }
+                    for (const id of packIds || []) {
+                        const n = Number(id);
+                        if (!n || seen.has(n)) continue;
+                        const candidate = await qbank.getRaw(n);
+                        if (fits(candidate)) {
+                            nextRaw = candidate;
+                            break;
+                        }
+                    }
+                    if (!nextRaw) {
+                        refillCourseQuestions(item, userId, m.levelAfter, { gradeBand });
+                        generating = true;
+                    }
+                } else if (!nextRaw) {
+                    const tier = Math.min(4, Number(raw.tier) + 1);
+                    nextRaw = await qbank.pick({ skillId: raw.skill_id, tier, userId });
+                    if (nextRaw && (seen.has(Number(nextRaw.id)) || !fits(nextRaw))) nextRaw = null;
+                    if (!nextRaw) {
+                        nextRaw = await qbank.pickUnserved({ skillId: raw.skill_id, exclude: [...seen] });
+                        if (nextRaw && !fits(nextRaw)) nextRaw = null;
                     }
                 }
                 // Only an empty skill ends the unit: never loop the same card at the
                 // learner just because the plan's list was mistaken for served cards.
                 if (nextRaw) nextQuestion = nextRaw;
-                else {
+                else if (!generating) {
                     itemDone = true;
                     next = 'advance';
                 }
@@ -1995,62 +2238,75 @@ function createSessionEngine({ query, qbank, log, chatStream, impact, visualJobs
             });
             const seen = await answeredCards();
             nextQuestion =
-                variantRaw && Number(variantRaw.id) !== Number(raw.id) && !seen.has(Number(variantRaw.id))
+                variantRaw && Number(variantRaw.id) !== Number(raw.id) && !seen.has(Number(variantRaw.id)) && fits(variantRaw)
                     ? variantRaw
                     : null;
         }
 
-        if (nextQuestion && !Number(item.is_review) && (await answeredCards()).has(Number(nextQuestion.id))) {
-            // Never hand back a card this learner already answered; a review's own
-            // re-ask is deliberate and stays as it is.
-            nextQuestion = await qbank.pickUnserved({ skillId: raw.skill_id, exclude: [...(await answeredCards())] });
+        if (nextQuestion && !Number(item.is_review)) {
+            const seenNow = await answeredCards();
+            if (seenNow.has(Number(nextQuestion.id))) {
+                // Never hand back a card this learner already answered.
+                if (courseItem) {
+                    nextQuestion = null;
+                    if (!itemDone) {
+                        generating = true;
+                        next = 'more';
+                        refillCourseQuestions(item, userId, m.levelAfter, { gradeBand });
+                    }
+                } else {
+                    const alt = await qbank.pickUnserved({ skillId: raw.skill_id, exclude: [...seenNow] });
+                    nextQuestion = alt && fits(alt) ? alt : null;
+                }
+            }
+        }
+
+        // The last skill in a unit just closed: prepare its review in the
+        // background so the six cards are ready before the learner gets there.
+        if (itemDone && !isReview) {
+            const unitIndex = Number(item.unit_index || 0);
+            const reviewRow = items.find(
+                (row) => Number(row.is_review) && Number(row.unit_index || 0) === unitIndex && row.status !== 'done'
+            );
+            if (reviewRow) {
+                const unitSkills = items.filter(
+                    (row) => !Number(row.is_review) && Number(row.unit_index || 0) === unitIndex
+                );
+                const allDone = unitSkills.every((row) => Number(row.id) === Number(item.id) || row.status === 'done');
+                if (allDone) prefetchReview(reviewRow, items, userId);
+            }
         }
         const questionIds = nextQuestion
             ? [...new Set([...servedIds, Number(nextQuestion.id)])]
             : servedIds;
 
-        await query(
-            `UPDATE session_focus_items
-             SET correct_count = ?, attempts = ?, status = ?, question_ids = ?, current_question_id = ?,
-                 started_at = COALESCE(started_at, NOW()),
-                 completed_at = ${itemDone ? 'NOW()' : 'completed_at'}
-             WHERE id = ?`,
-            [
-                correctCount,
-                attempts,
-                itemDone ? 'done' : 'active',
-                JSON.stringify(questionIds),
-                nextQuestion ? Number(nextQuestion.id) : next === 'retry' ? Number(raw.id) : null,
-                item.id
-            ]
-        );
-
-        // ---- rewards
-        let reward = { xpAwarded: 0, gemsAwarded: 0 };
-        if (correct) {
-            const r = await award(userId, `session:${sessionId}:q:${raw.id}`, mastery.REWARDS.correct);
-            reward = { xpAwarded: r.xpAwarded, gemsAwarded: r.gemsAwarded };
-        }
-        let itemReward = { xpAwarded: 0, gemsAwarded: 0 };
-        if (itemDone) {
-            itemReward = await award(userId, `session:${sessionId}:item:${item.id}`, mastery.REWARDS.item);
-        }
-
-        const seq = await nextSeq(sessionId);
-        await logEvent(sessionId, seq, 'answer', raw.skill_id, raw.id, {
-            correct,
-            tier: Number(raw.tier),
-            hints: hintsUsed,
-            assistance,
-            verdict: correct ? 'correct' : 'incorrect',
-            next
-        });
-
-        if (itemDone) {
-            await query('UPDATE sessions SET item_index = item_index + 1, last_active_at = NOW() WHERE id = ?', [sessionId]);
-        } else {
-            await query('UPDATE sessions SET last_active_at = NOW() WHERE id = ?', [sessionId]);
-        }
+        const seqPromise = nextSeq(sessionId);
+        const rewardPromise = correct
+            ? award(userId, `session:${sessionId}:q:${raw.id}`, mastery.REWARDS.correct)
+            : Promise.resolve({ xpAwarded: 0, gemsAwarded: 0 });
+        const itemRewardPromise = itemDone
+            ? award(userId, `session:${sessionId}:item:${item.id}`, mastery.REWARDS.item)
+            : Promise.resolve({ xpAwarded: 0, gemsAwarded: 0 });
+        const [, reward, itemReward, seq] = await Promise.all([
+            query(
+                `UPDATE session_focus_items
+                 SET correct_count = ?, attempts = ?, status = ?, question_ids = ?, current_question_id = ?,
+                     started_at = COALESCE(started_at, NOW()),
+                     completed_at = ${itemDone ? 'NOW()' : 'completed_at'}
+                 WHERE id = ?`,
+                [
+                    correctCount,
+                    attempts,
+                    itemDone ? 'done' : 'active',
+                    JSON.stringify(questionIds),
+                    nextQuestion ? Number(nextQuestion.id) : next === 'retry' ? Number(raw.id) : null,
+                    item.id
+                ]
+            ),
+            rewardPromise,
+            itemRewardPromise,
+            seqPromise
+        ]);
 
         const selectedOption = parseJson(raw.options, []).find(
             (o) => String(o.k).toUpperCase() === given
@@ -2074,8 +2330,37 @@ function createSessionEngine({ query, qbank, log, chatStream, impact, visualJobs
             levelFit: arenaOutcome.levelFit || 'at',
             outgrown: !!arenaOutcome.outgrown,
             nextMove: arenaOutcome.nextMove || inactiveNextMove(),
+            activeGate:
+                arenaOutcome.outgrown &&
+                arenaOutcome.questionLevel != null &&
+                Number(arenaOutcome.questionLevel) < Number(arenaOutcome.rankedFloor || 1) &&
+                arenaOutcome.nextMove &&
+                arenaOutcome.nextMove.outgrown
+                    ? arenaOutcome.nextMove
+                    : null,
             odds: arenaOutcome.odds || null
         };
+
+        const [, totals] = await Promise.all([
+            (async () => {
+                await Promise.all([
+                    logEvent(sessionId, seq, 'answer', raw.skill_id, raw.id, {
+                        correct,
+                        tier: Number(raw.tier),
+                        hints: hintsUsed,
+                        assistance,
+                        verdict: correct ? 'correct' : 'incorrect',
+                        next
+                    }),
+                    itemDone
+                        ? query('UPDATE sessions SET item_index = item_index + 1, last_active_at = NOW() WHERE id = ?', [
+                              sessionId
+                          ])
+                        : query('UPDATE sessions SET last_active_at = NOW() WHERE id = ?', [sessionId])
+                ]);
+            })(),
+            rewardTotals(userId)
+        ]);
 
         return {
             ok: true,
@@ -2090,6 +2375,7 @@ function createSessionEngine({ query, qbank, log, chatStream, impact, visualJobs
                 : String(hintsForCard[Math.min(hintsUsed, Math.max(0, hintsForCard.length - 1))] || ''),
             solution: showSolution ? qbank.solutionFor(raw) : null,
             next,
+            generating,
             question: nextCard,
             review: reviewResult,
             arena: arenaPayload,
@@ -2117,7 +2403,7 @@ function createSessionEngine({ query, qbank, log, chatStream, impact, visualJobs
                 xp: reward.xpAwarded + itemReward.xpAwarded,
                 gems: reward.gemsAwarded + itemReward.gemsAwarded
             },
-            totals: await rewardTotals(userId)
+            totals
         };
     }
 
@@ -2198,39 +2484,79 @@ function createSessionEngine({ query, qbank, log, chatStream, impact, visualJobs
         }
 
         let nextRaw = null;
+        const gradeBand = gradeBandForItem(item, null);
+        const fitCtx = fitContextFor(item, gradeBand);
+        const fits = (candidate) => !!candidate && objectiveFit.questionFitsObjective(candidate, fitCtx);
         if (Number(item.is_review)) {
-            const pool = parseJson(item.review_pool, [])
-                .map(Number)
-                .filter(Boolean)
-                .concat(parseJson(item.question_ids, []).map(Number).filter(Boolean));
-            const freshId = [...new Set(pool)].find((id) => id !== currentId && !seen.has(id)) ||
-                [...new Set(pool)].find((id) => id !== currentId && !servedIds.includes(id));
-            if (freshId) nextRaw = await qbank.getRaw(freshId);
+            const usedIds = new Set(parseJson(item.review_used_ids, []).map(Number).filter(Boolean));
+            const pool = await topUpReviewPool(item, items, userId, { write: true });
+            const freshId =
+                pool.find((id) => Number(id) !== currentId && !servedIds.includes(Number(id)) && !usedIds.has(Number(id))) ||
+                pool.find((id) => Number(id) !== currentId && !usedIds.has(Number(id)));
+            if (freshId) {
+                const rawNext = await qbank.getRaw(freshId);
+                if (rawNext) nextRaw = rawNext;
+            }
         } else {
             const pending = servedIds.filter((id) => !seen.has(id) && id !== currentId);
-            if (pending.length) nextRaw = await qbank.getRaw(pending[0]);
-            if (!nextRaw) {
+            for (const id of pending) {
+                const candidate = await qbank.getRaw(id);
+                if (fits(candidate)) {
+                    nextRaw = candidate;
+                    break;
+                }
+            }
+            if (!nextRaw && !isCourseSkill(item)) {
                 nextRaw = await qbank.pickUnserved({
                     skillId: Number(item.skill_id),
                     exclude: [...new Set([...seen, ...servedIds, currentId])].filter(Boolean)
                 });
+                if (nextRaw && !fits(nextRaw)) nextRaw = null;
             }
-            if (!nextRaw) nextRaw = await qbank.pick({ skillId: Number(item.skill_id), tier: 1, userId });
-            if (nextRaw && (seen.has(Number(nextRaw.id)) || Number(nextRaw.id) === currentId)) nextRaw = null;
+            if (!nextRaw && !isCourseSkill(item)) {
+                nextRaw = await qbank.pick({ skillId: Number(item.skill_id), tier: 1, userId });
+                if (nextRaw && (seen.has(Number(nextRaw.id)) || Number(nextRaw.id) === currentId || !fits(nextRaw))) {
+                    nextRaw = null;
+                }
+            }
             if (!nextRaw && isCourseSkill(item)) {
                 try {
-                    const madeIds = await packs.moreQuestions({
-                        skillId: item.skill_id,
-                        learnerLevel: await learnerLevelFor(userId, item.skill_id),
-                        title: item.skill_name,
-                        scope: item.frame_md || item.intro_md || '',
-                        unitLabel: item.unit_label || '',
-                        targetTier: Math.min(4, Math.max(2, Number(item.target_dots || 3))),
-                        count: 3,
-                        force: true
-                    });
-                    const freshId = (madeIds || []).find((id) => !seen.has(Number(id)) && Number(id) !== currentId);
-                    if (freshId) nextRaw = await qbank.getRaw(freshId);
+                    const learnerLevel = await learnerLevelFor(userId, item.skill_id);
+                    let packIds = [];
+                    if (typeof packs.cachedQuestions === 'function') {
+                        packIds = await packs.cachedQuestions(item.skill_id, learnerLevel, gradeBand);
+                    }
+                    for (const id of packIds || []) {
+                        const n = Number(id);
+                        if (!n || seen.has(n) || n === currentId) continue;
+                        const candidate = await qbank.getRaw(n);
+                        if (fits(candidate)) {
+                            nextRaw = candidate;
+                            break;
+                        }
+                    }
+                    if (!nextRaw) {
+                        const madeIds = await packs.moreQuestions({
+                            skillId: item.skill_id,
+                            learnerLevel,
+                            title: item.skill_name,
+                            scope: item.frame_md || item.intro_md || '',
+                            unitLabel: item.unit_label || '',
+                            targetTier: Math.min(4, Math.max(2, Number(item.target_dots || 3))),
+                            gradeBand,
+                            count: 3,
+                            force: true
+                        });
+                        for (const id of madeIds || []) {
+                            const n = Number(id);
+                            if (!n || seen.has(n) || n === currentId) continue;
+                            const candidate = await qbank.getRaw(n);
+                            if (fits(candidate)) {
+                                nextRaw = candidate;
+                                break;
+                            }
+                        }
+                    }
                 } catch (e) {
                     info(`[session] move-on pack questions skipped: ${e.message}`);
                 }
@@ -2275,51 +2601,42 @@ function createSessionEngine({ query, qbank, log, chatStream, impact, visualJobs
         if (!Number(item.is_review)) return { error: 400, message: 'Only a review can be retaken' };
 
         const unitIndex = Number(item.unit_index || 0);
-        let pool = [];
-        if (/^course\./.test(String(item.skill_code || ''))) {
-            for (const row of items) {
-                if (Number(row.is_review) || Number(row.unit_index || 0) !== unitIndex) continue;
-                for (const qid of parseJson(row.question_ids, [])) {
-                    const n = Number(qid);
-                    if (n && !pool.includes(n)) pool.push(n);
-                }
-            }
-        } else {
-            try {
-                const rows = await query(
-                    'SELECT id FROM qbank_items WHERE skill_id = ? AND live = TRUE ORDER BY tier ASC, id ASC LIMIT 60',
-                    [item.skill_id]
-                );
-                pool = (rows || []).map((r) => Number(r.id)).filter(Boolean);
-            } catch (_) {
-                pool = [];
-            }
-        }
-        if (pool.length < 2) {
-            pool = [
-                ...new Set([
-                    ...pool,
-                    ...parseJson(item.review_pool, []).map(Number).filter(Boolean),
-                    ...parseJson(item.question_ids, []).map(Number).filter(Boolean)
-                ])
-            ];
-        }
-        const offset = pool.length ? (Number(item.attempts || 0) + 1) % pool.length : 0;
-        const rotated = pool.slice(offset).concat(pool.slice(0, offset));
-        const need = Math.min(rotated.length, REVIEW_MAX_QUESTIONS);
-        if (!need) return { error: 409, message: 'This review has no questions to retake' };
+        const priorServed = [
+            ...new Set([
+                ...parseJson(item.question_ids, []).map(Number).filter(Boolean),
+                ...(Number(item.current_question_id) ? [Number(item.current_question_id)] : [])
+            ])
+        ];
+        const usedIds = [
+            ...new Set([...parseJson(item.review_used_ids, []).map(Number).filter(Boolean), ...priorServed])
+        ];
+        const need = REVIEW_MAX_QUESTIONS;
         const passMark = reviewPassMark(need);
+        item.review_used_ids = JSON.stringify(usedIds);
+        item.review_pool = '[]';
+        item.question_ids = '[]';
+        item.current_question_id = null;
+        item.correct_count = 0;
+        item.attempts = 0;
+        item.target_dots = need;
+        item.pass_mark = passMark;
         await query(
             `UPDATE session_focus_items
-             SET status = 'pending', correct_count = 0, attempts = 0, question_ids = '[]', review_pool = ?,
-                 target_dots = ?, pass_mark = ?, current_question_id = NULL, completed_at = NULL, started_at = NULL
+             SET status = 'pending', correct_count = 0, attempts = 0, question_ids = '[]', review_pool = '[]',
+                 review_used_ids = ?, target_dots = ?, pass_mark = ?, current_question_id = NULL,
+                 completed_at = NULL, started_at = NULL
              WHERE id = ?`,
-            [JSON.stringify(rotated.slice(0, 20)), need, passMark, item.id]
+            [JSON.stringify(usedIds), need, passMark, item.id]
         );
+        // Fresh cards for the retake: never the ones served last attempt, and
+        // new ones written from the unit when the unseen bank runs short.
+        const pool = await topUpReviewPool(item, items, userId, { write: true });
+        if (!pool.length) return { error: 409, message: 'This review has no questions to retake' };
         await query('UPDATE sessions SET last_active_at = NOW() WHERE id = ?', [sessionId]);
         await logEvent(sessionId, await nextSeq(sessionId), 'review.retake', item.skill_id, null, {
             itemId: Number(item.id),
-            need
+            need,
+            excluded: usedIds.length
         });
         const st = await state(userId, sessionId);
         return { ok: true, item: { id: Number(item.id), needed: need, passMark }, state: st };

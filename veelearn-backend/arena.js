@@ -16,14 +16,17 @@ const FLOOR_MAX = 13;
 const FLOOR_MIN = 1;
 
 // Tunable detection rules (pinned by test-arena.js).
-const MASTERY_WINDOW = 40;
-const MASTERY_MIN_CORRECT = 4;
-const MASTERY_MIN_ACC = 0.75;
-const OUTGROWN_WINDOW = 20;
-const OUTGROWN_MIN_CORRECT = 8;
+const MASTERY_WINDOW = 80;
+const MASTERY_MIN_CORRECT = 12;
+const MASTERY_MIN_ACC = 0.8;
+const MASTERY_SINGLE_SESSION_CORRECT = 20;
+const MASTERY_COOLDOWN_MS = 10 * 60 * 1000;
+const OUTGROWN_WINDOW = 80;
+const OUTGROWN_MIN_CORRECT = 15;
 const OUTGROWN_MIN_ACC = 0.9;
 const OUTGROWN_MEDIAN_MS = 6000;
-const BELOW_FLOOR_FAST_CORRECTS = 4;
+const OUTGROWN_COOLDOWN_MS = 10 * 60 * 1000;
+const OUTGROWN_GATE_COOLDOWN_MS = 30 * 60 * 1000;
 
 const COIN_BASE = 10;
 const STREAK_BONUS_CAP = 30;
@@ -182,12 +185,49 @@ function median(values) {
     return sorted.length % 2 ? sorted[mid] : (sorted[mid - 1] + sorted[mid]) / 2;
 }
 
+function toMs(value) {
+    if (value == null) return null;
+    if (value instanceof Date) {
+        const t = value.getTime();
+        return Number.isFinite(t) ? t : null;
+    }
+    if (typeof value === 'number') return Number.isFinite(value) ? value : null;
+    const t = Date.parse(String(value));
+    return Number.isFinite(t) ? t : null;
+}
+
 /**
  * Pure floor/gate detection. `events` is newest-first and must already include
  * the answer being recorded.
+ *
+ * Leveling is deliberately slow:
+ * - Mastery raises the floor by +1 only from sustained accurate work at the
+ *   level above the floor: >= 12 corrects with >= 80% accuracy across >= 2
+ *   sessions, or >= 20 corrects in one session, and >= 10 minutes since the
+ *   last floor change.
+ * - Outgrown fires once when the learner grinds >= 15 fast corrects at or
+ *   below the floor with >= 90% accuracy and a median under 6s, only after a
+ *   10 minute floor/gate cooldown and at most once per 30 minutes or session.
+ * - The gate clears as soon as content at or above the floor is loaded or
+ *   answered; while the gate is open no further floor bump happens.
  */
-function detectLevel({ events = [], floor = 1, wasOutgrown = false, outgrownFrom = null, lastCorrect = false, lastLevel = null } = {}) {
+function detectLevel({
+    events = [],
+    floor = 1,
+    wasOutgrown = false,
+    outgrownFrom = null,
+    lastCorrect = false,
+    lastLevel = null,
+    sessionId = null,
+    lastGateSessionId = null,
+    floorUpdatedAt = null,
+    lastGateAt = null,
+    nowMs = Date.now()
+} = {}) {
     const startFloor = clamp(Math.floor(Number(floor) || FLOOR_MIN), FLOOR_MIN, FLOOR_MAX);
+    const now = Number.isFinite(Number(nowMs)) ? Number(nowMs) : Date.now();
+    const floorAt = toMs(floorUpdatedAt);
+    const gateAt = toMs(lastGateAt);
     const known = (events || [])
         .map((e) => ({
             id: Number(e.id) || 0,
@@ -195,50 +235,84 @@ function detectLevel({ events = [], floor = 1, wasOutgrown = false, outgrownFrom
             correct: Number(e.correct) ? 1 : 0,
             ms: Math.max(0, Number(e.ms) || 0),
             hints: Math.max(0, Number(e.hints) || 0),
-            ranked: Number(e.ranked) ? 1 : 0
+            ranked: Number(e.ranked) ? 1 : 0,
+            sessionId: e.session_id == null ? (e.sessionId == null ? null : intOrNull(e.sessionId)) : intOrNull(e.session_id)
         }))
         .filter((e) => e.level != null && e.level >= 1 && e.level <= FLOOR_MAX);
 
     let nextFloor = startFloor;
     let triggered = false;
+    let gateTriggered = false;
+    let floorReason = null;
     let nextOutgrownFrom = wasOutgrown ? intOrNull(outgrownFrom) : null;
 
-    // Mastery rule: 4+ corrects with >=75% accuracy at level >= L in the recent window.
-    const masteryWindow = known.slice(0, MASTERY_WINDOW);
-    for (let level = FLOOR_MAX; level > startFloor; level -= 1) {
-        const at = masteryWindow.filter((e) => e.level >= level);
-        const corrects = at.filter((e) => e.correct).length;
-        if (at.length >= MASTERY_MIN_CORRECT && corrects >= MASTERY_MIN_CORRECT && corrects / at.length >= MASTERY_MIN_ACC) {
-            nextFloor = Math.max(nextFloor, level);
-            break;
-        }
-    }
+    const floorCooling = floorAt != null && now - floorAt < MASTERY_COOLDOWN_MS;
+    const gateCooling = gateAt != null && now - gateAt < OUTGROWN_COOLDOWN_MS;
+    const gateWindowCooling = gateAt != null && now - gateAt < OUTGROWN_GATE_COOLDOWN_MS;
+    const sameGateSession =
+        sessionId != null && lastGateSessionId != null && Number(sessionId) === Number(lastGateSessionId);
 
-    // Outgrown rule: grinding fast, accurate answers at or below the current floor.
+    // Outgrown rule: fast accurate grinding at or below the current floor.
+    // The answer being recorded must itself be at or below the floor: moving up
+    // to harder content is not grinding easy cards.
+    const currentLevel = intOrNull(lastLevel) != null ? intOrNull(lastLevel) : known[0] ? known[0].level : null;
     const recent = known.slice(0, OUTGROWN_WINDOW);
     const atOrBelow = recent.filter((e) => e.level <= startFloor);
-    const belowFloor = recent.filter((e) => e.level < startFloor);
     const correctAtOrBelow = atOrBelow.filter((e) => e.correct).length;
     const accAtOrBelow = atOrBelow.length ? correctAtOrBelow / atOrBelow.length : 0;
+    const fastCorrects = atOrBelow.filter((e) => e.correct && e.ms > 0 && e.ms < OUTGROWN_MEDIAN_MS).length;
     const times = atOrBelow.filter((e) => e.ms > 0).map((e) => e.ms);
     const medianMs = median(times);
-    const grindAtFloor =
-        correctAtOrBelow >= OUTGROWN_MIN_CORRECT &&
+    const grind =
+        fastCorrects >= OUTGROWN_MIN_CORRECT &&
         accAtOrBelow >= OUTGROWN_MIN_ACC &&
         medianMs < OUTGROWN_MEDIAN_MS;
-    const fastBelow = belowFloor.filter((e) => e.correct && e.ms > 0 && e.ms < OUTGROWN_MEDIAN_MS).length;
-    const grindBelow = fastBelow >= BELOW_FLOOR_FAST_CORRECTS;
 
-    if (!wasOutgrown && startFloor < FLOOR_MAX && (grindAtFloor || grindBelow)) {
+    if (
+        !wasOutgrown &&
+        startFloor < FLOOR_MAX &&
+        grind &&
+        currentLevel != null &&
+        currentLevel <= startFloor &&
+        !floorCooling &&
+        !gateCooling &&
+        !gateWindowCooling &&
+        !sameGateSession
+    ) {
         triggered = true;
-        nextFloor = Math.max(nextFloor, Math.min(FLOOR_MAX, startFloor + 1));
+        gateTriggered = true;
+        floorReason = 'outgrown';
+        nextFloor = Math.min(FLOOR_MAX, startFloor + 1);
         nextOutgrownFrom = startFloor;
+    }
+
+    // Mastery rule: sustained accurate work at the next level up, one step at a time.
+    if (!triggered && !wasOutgrown && startFloor < FLOOR_MAX && !floorCooling) {
+        const target = startFloor + 1;
+        const masteryWindow = known.slice(0, MASTERY_WINDOW);
+        const at = masteryWindow.filter((e) => e.level >= target);
+        const correctEvents = at.filter((e) => e.correct);
+        const corrects = correctEvents.length;
+        const acc = at.length ? corrects / at.length : 0;
+        const sessions = new Set();
+        const perSession = new Map();
+        for (const e of correctEvents) {
+            const key = e.sessionId == null ? 'none' : `s${e.sessionId}`;
+            perSession.set(key, (perSession.get(key) || 0) + 1);
+            if (e.sessionId != null) sessions.add(e.sessionId);
+        }
+        const singleSession = Array.from(perSession.values()).some((n) => n >= MASTERY_SINGLE_SESSION_CORRECT);
+        const multiSession = sessions.size >= 2 && corrects >= MASTERY_MIN_CORRECT;
+        if (corrects >= MASTERY_MIN_CORRECT && acc >= MASTERY_MIN_ACC && (multiSession || singleSession)) {
+            nextFloor = target;
+            floorReason = 'mastery';
+        }
     }
 
     let outgrown = triggered ? true : !!wasOutgrown;
     if (!triggered && outgrown) {
         const lvl = intOrNull(lastLevel);
-        if (lastCorrect && lvl != null && lvl >= nextFloor) {
+        if (lvl != null && lvl >= nextFloor) {
             outgrown = false;
             nextOutgrownFrom = null;
         }
@@ -248,8 +322,11 @@ function detectLevel({ events = [], floor = 1, wasOutgrown = false, outgrownFrom
         floor: nextFloor,
         floorChanged: nextFloor !== startFloor,
         triggered,
+        gateTriggered,
+        floorReason,
         outgrown,
-        outgrownFrom: outgrown ? nextOutgrownFrom : null
+        outgrownFrom: outgrown ? nextOutgrownFrom : null,
+        lastCorrect: !!lastCorrect
     };
 }
 
@@ -268,7 +345,10 @@ function normalizeProfile(row, userId) {
         outgrown: !!Number(r.outgrown || 0),
         outgrownFrom: r.outgrown_from == null ? null : intOrNull(r.outgrown_from),
         floorSinceId: r.floor_since_id == null ? null : intOrNull(r.floor_since_id),
-        floorUpdatedAt: r.floor_updated_at || null
+        floorUpdatedAt: r.floor_updated_at || null,
+        lastGateAt: r.last_gate_at || null,
+        lastGateSessionId: r.last_gate_session_id == null ? null : intOrNull(r.last_gate_session_id),
+        createdAt: r.created_at || null
     };
 }
 
@@ -338,7 +418,7 @@ function createArena({ query, log, rng = catalog.cryptoRng, now = () => new Date
         try {
             rows = await query(
                 `SELECT user_id, coins, lifetime_coins, luck_streak, ranked_floor, outgrown, outgrown_from,
-                        floor_since_id, floor_updated_at, created_at, updated_at
+                        floor_since_id, floor_updated_at, last_gate_at, last_gate_session_id, created_at, updated_at
                  FROM arena_profiles WHERE user_id = ? LIMIT 1`,
                 [userId]
             );
@@ -349,13 +429,13 @@ function createArena({ query, log, rng = catalog.cryptoRng, now = () => new Date
         if (!rows || !rows.length) {
             try {
                 await query(
-                    `INSERT IGNORE INTO arena_profiles (user_id, coins, lifetime_coins, luck_streak, ranked_floor, outgrown, created_at, updated_at)
-                     VALUES (?, 0, 0, 0, 1, 0, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)`,
+                    `INSERT IGNORE INTO arena_profiles (user_id, coins, lifetime_coins, luck_streak, ranked_floor, outgrown, floor_updated_at, created_at, updated_at)
+                     VALUES (?, 0, 0, 0, 1, 0, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)`,
                     [userId]
                 );
                 rows = await query(
                     `SELECT user_id, coins, lifetime_coins, luck_streak, ranked_floor, outgrown, outgrown_from,
-                            floor_since_id, floor_updated_at, created_at, updated_at
+                            floor_since_id, floor_updated_at, last_gate_at, last_gate_session_id, created_at, updated_at
                      FROM arena_profiles WHERE user_id = ? LIMIT 1`,
                     [userId]
                 );
@@ -367,11 +447,13 @@ function createArena({ query, log, rng = catalog.cryptoRng, now = () => new Date
         return normalizeProfile(rows && rows[0], userId);
     }
 
-    async function saveProfile(profile, { floorChanged = false } = {}) {
+    async function saveProfile(profile, { floorChanged = false, gateChanged = false } = {}) {
         const sql = `UPDATE arena_profiles
                      SET coins = ?, lifetime_coins = ?, luck_streak = ?, ranked_floor = ?, outgrown = ?, outgrown_from = ?,
                          floor_since_id = ?,
                          floor_updated_at = ${floorChanged ? 'CURRENT_TIMESTAMP' : 'floor_updated_at'},
+                         last_gate_at = ${gateChanged ? 'CURRENT_TIMESTAMP' : 'last_gate_at'},
+                         last_gate_session_id = ?,
                          updated_at = CURRENT_TIMESTAMP
                      WHERE user_id = ?`;
         let res;
@@ -384,6 +466,7 @@ function createArena({ query, log, rng = catalog.cryptoRng, now = () => new Date
                 profile.outgrown ? 1 : 0,
                 profile.outgrownFrom,
                 profile.floorSinceId == null ? null : profile.floorSinceId,
+                profile.lastGateSessionId == null ? null : profile.lastGateSessionId,
                 profile.userId
             ]);
         } catch (e) {
@@ -395,8 +478,8 @@ function createArena({ query, log, rng = catalog.cryptoRng, now = () => new Date
         try {
             await query(
                 `INSERT INTO arena_profiles
-                    (user_id, coins, lifetime_coins, luck_streak, ranked_floor, outgrown, outgrown_from, floor_since_id, floor_updated_at, created_at, updated_at)
-                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ${floorChanged ? 'CURRENT_TIMESTAMP' : 'NULL'}, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
+                    (user_id, coins, lifetime_coins, luck_streak, ranked_floor, outgrown, outgrown_from, floor_since_id, floor_updated_at, last_gate_at, last_gate_session_id, created_at, updated_at)
+                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ${floorChanged ? 'CURRENT_TIMESTAMP' : 'NULL'}, ${gateChanged ? 'CURRENT_TIMESTAMP' : 'NULL'}, ?, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
                  ON CONFLICT (user_id) DO UPDATE SET
                     coins = EXCLUDED.coins,
                     lifetime_coins = EXCLUDED.lifetime_coins,
@@ -406,6 +489,8 @@ function createArena({ query, log, rng = catalog.cryptoRng, now = () => new Date
                     outgrown_from = EXCLUDED.outgrown_from,
                     floor_since_id = EXCLUDED.floor_since_id,
                     floor_updated_at = COALESCE(EXCLUDED.floor_updated_at, arena_profiles.floor_updated_at),
+                    last_gate_at = COALESCE(EXCLUDED.last_gate_at, arena_profiles.last_gate_at),
+                    last_gate_session_id = COALESCE(EXCLUDED.last_gate_session_id, arena_profiles.last_gate_session_id),
                     updated_at = CURRENT_TIMESTAMP`,
                 [
                     profile.userId,
@@ -415,7 +500,8 @@ function createArena({ query, log, rng = catalog.cryptoRng, now = () => new Date
                     profile.rankedFloor,
                     profile.outgrown ? 1 : 0,
                     profile.outgrownFrom,
-                    profile.floorSinceId == null ? null : profile.floorSinceId
+                    profile.floorSinceId == null ? null : profile.floorSinceId,
+                    profile.lastGateSessionId == null ? null : profile.lastGateSessionId
                 ]
             );
         } catch (e) {
@@ -491,24 +577,16 @@ function createArena({ query, log, rng = catalog.cryptoRng, now = () => new Date
 
     // ----------------------------------------------------------- level / cta
     async function questionContext({ courseId = null, rawSkillId = null, track = null } = {}) {
-        let skill = null;
-        if (rawSkillId != null) {
-            try {
-                const rows = await query('SELECT id, name, track, grade_band FROM skills WHERE id = ? LIMIT 1', [rawSkillId]);
-                skill = rows && rows[0] ? rows[0] : null;
-            } catch (_) {
-                skill = null;
-            }
-        }
-        let course = null;
-        if (courseId != null) {
-            try {
-                const rows = await query('SELECT id, title, grade_level, description FROM courses WHERE id = ? LIMIT 1', [courseId]);
-                course = rows && rows[0] ? rows[0] : null;
-            } catch (_) {
-                course = null;
-            }
-        }
+        const [skillRes, courseRes] = await Promise.all([
+            rawSkillId != null
+                ? query('SELECT id, name, track, grade_band FROM skills WHERE id = ? LIMIT 1', [rawSkillId]).catch(() => null)
+                : Promise.resolve(null),
+            courseId != null
+                ? query('SELECT id, title, grade_level, description FROM courses WHERE id = ? LIMIT 1', [courseId]).catch(() => null)
+                : Promise.resolve(null)
+        ]);
+        const skill = skillRes && skillRes[0] ? skillRes[0] : null;
+        const course = courseRes && courseRes[0] ? courseRes[0] : null;
         const effectiveTrack = (skill && skill.track) || track || null;
         const questionLevel = resolveLevel({
             skillGradeBand: skill ? skill.grade_band : null,
@@ -518,6 +596,30 @@ function createArena({ query, log, rng = catalog.cryptoRng, now = () => new Date
             courseDescription: course ? course.description : ''
         });
         return { questionLevel, track: effectiveTrack, course, skill };
+    }
+
+    /** Clear the outgrown gate as soon as content at or above the floor is loaded or answered. */
+    async function clearOutgrownForLevel(userId, level) {
+        const lvl = intOrNull(level);
+        if (lvl == null) return null;
+        return withUserLock(userId, async () => {
+            const profile = await ensureProfile(userId);
+            if (!profile.outgrown || lvl < profile.rankedFloor) return profile;
+            const next = { ...profile, outgrown: false, outgrownFrom: null };
+            await saveProfile(next);
+            return next;
+        });
+    }
+
+    /** Learner tapped the Move up CTA: dismiss the gate immediately. */
+    async function ackMove(userId) {
+        return withUserLock(userId, async () => {
+            const profile = await ensureProfile(userId);
+            if (!profile.outgrown) return profile;
+            const next = { ...profile, outgrown: false, outgrownFrom: null };
+            await saveProfile(next);
+            return next;
+        });
     }
 
     async function nextMoveFor({ userId, profile, courseId = null, track = null }) {
@@ -614,8 +716,8 @@ function createArena({ query, log, rng = catalog.cryptoRng, now = () => new Date
             const floorSinceId = profile.floorSinceId != null ? profile.floorSinceId : 0;
             try {
                 events = await query(
-                    `SELECT id, level, correct, ms, hints, ranked
-                     FROM arena_answer_events WHERE user_id = ? AND id > ? ORDER BY id DESC LIMIT 60`,
+                    `SELECT id, level, correct, ms, hints, ranked, session_id
+                     FROM arena_answer_events WHERE user_id = ? AND id > ? ORDER BY id DESC LIMIT 80`,
                     [userId, floorSinceId]
                 );
             } catch (_) {
@@ -628,19 +730,26 @@ function createArena({ query, log, rng = catalog.cryptoRng, now = () => new Date
                 correct: correct ? 1 : 0,
                 ms: msVal,
                 hints: hintsVal,
-                ranked: rankedBefore ? 1 : 0
+                ranked: rankedBefore ? 1 : 0,
+                session_id: sessionId
             };
             if (!events.length || !insertedOk || (insertId != null && Number(events[0].id) !== insertId)) {
                 events = [currentEvent, ...events];
             }
 
+            const nowMs = now().getTime();
             const detection = detectLevel({
                 events,
                 floor: floorBefore,
                 wasOutgrown,
                 outgrownFrom: prevOutgrownFrom,
                 lastCorrect: !!correct,
-                lastLevel: cleanLevel
+                lastLevel: cleanLevel,
+                sessionId,
+                lastGateSessionId: profile.lastGateSessionId,
+                floorUpdatedAt: profile.floorUpdatedAt || profile.createdAt,
+                lastGateAt: profile.lastGateAt,
+                nowMs
             });
             const floorAfter = detection.floor;
             const outgrownAfter = detection.outgrown;
@@ -660,23 +769,20 @@ function createArena({ query, log, rng = catalog.cryptoRng, now = () => new Date
             let alreadyAwarded = false;
 
             if (ranked && correct) {
-                let already = null;
-                if (sessionId != null && questionId != null) {
-                    try {
-                        const rows = await query(
-                            `SELECT id, amount FROM arena_coin_events
-                             WHERE user_id = ? AND session_id = ? AND question_id = ? AND source = 'ranked_answer' LIMIT 1`,
-                            [userId, sessionId, questionId]
-                        );
-                        already = rows && rows[0] ? rows[0] : null;
-                    } catch (_) {
-                        already = null;
-                    }
-                }
+                const [alreadyRows, pets] = await Promise.all([
+                    sessionId != null && questionId != null
+                        ? query(
+                              `SELECT id, amount FROM arena_coin_events
+                               WHERE user_id = ? AND session_id = ? AND question_id = ? AND source = 'ranked_answer' LIMIT 1`,
+                              [userId, sessionId, questionId]
+                          ).catch(() => null)
+                        : Promise.resolve(null),
+                    petsFor(userId)
+                ]);
+                const already = alreadyRows && alreadyRows[0] ? alreadyRows[0] : null;
                 if (already) {
                     alreadyAwarded = true;
                 } else {
-                    const pets = await petsFor(userId);
                     const squadCoins = squadIncome(pets);
                     const streakBonus = Math.min(streakAfter, STREAK_BONUS_CAP) * STREAK_BONUS_PER;
                     const amount = COIN_BASE + streakBonus + squadCoins;
@@ -693,7 +799,6 @@ function createArena({ query, log, rng = catalog.cryptoRng, now = () => new Date
                 }
             }
 
-            const floorWindowReset = detection.floorChanged || (wasOutgrown && !outgrownAfter);
             const nextProfile = {
                 ...profile,
                 coins: profile.coins + coinsEarned,
@@ -702,9 +807,14 @@ function createArena({ query, log, rng = catalog.cryptoRng, now = () => new Date
                 rankedFloor: floorAfter,
                 outgrown: outgrownAfter,
                 outgrownFrom: outgrownFromAfter,
-                floorSinceId: floorWindowReset && insertId != null ? insertId : profile.floorSinceId
+                lastGateAt: detection.gateTriggered ? new Date(nowMs).toISOString() : profile.lastGateAt,
+                lastGateSessionId: detection.gateTriggered
+                    ? sessionId != null
+                        ? Number(sessionId)
+                        : profile.lastGateSessionId
+                    : profile.lastGateSessionId
             };
-            await saveProfile(nextProfile, { floorChanged: detection.floorChanged });
+            await saveProfile(nextProfile, { floorChanged: detection.floorChanged, gateChanged: detection.gateTriggered });
 
             const nextMove = outgrownAfter
                 ? await nextMoveFor({ userId, profile: nextProfile, courseId, track })
@@ -721,6 +831,8 @@ function createArena({ query, log, rng = catalog.cryptoRng, now = () => new Date
                 luckCap: LUCK_CAP,
                 floorBefore,
                 floorAfter,
+                floorReason: detection.floorReason || null,
+                gateTriggered: detection.gateTriggered || false,
                 rankedFloor: floorAfter,
                 ranked,
                 practiceOnly: !ranked,
@@ -741,19 +853,24 @@ function createArena({ query, log, rng = catalog.cryptoRng, now = () => new Date
 
     // -------------------------------------------------------------- summary
     async function summaryFor(userId, { courseId = null, track = null, skillId = null } = {}) {
-        const profile = await ensureProfile(userId);
-        const odds = catalog.computeOdds(profile.luckStreak);
-        const pets = await petsFor(userId);
-        const squad = squadFrom(pets);
-        const nextMove = profile.outgrown ? await nextMoveFor({ userId, profile, courseId, track }) : inactiveNextMove();
-        let questionLevel = null;
-        let resolvedTrack = track;
-        if (skillId != null) {
-            const ctx = await questionContext({ courseId, rawSkillId: skillId, track });
-            questionLevel = ctx.questionLevel;
-            resolvedTrack = ctx.track;
+        const hasContext = skillId != null || courseId != null || track != null;
+        const [initialProfile, pets, ctx] = await Promise.all([
+            ensureProfile(userId),
+            petsFor(userId),
+            hasContext ? questionContext({ courseId, rawSkillId: skillId, track }) : Promise.resolve({ questionLevel: null, track })
+        ]);
+        let profile = initialProfile;
+        const questionLevel = ctx.questionLevel;
+        const resolvedTrack = ctx.track || track;
+        if (profile.outgrown && questionLevel != null && questionLevel >= profile.rankedFloor) {
+            profile = { ...profile, outgrown: false, outgrownFrom: null };
+            await saveProfile(profile);
         }
+        const odds = catalog.computeOdds(profile.luckStreak);
+        const squad = squadFrom(pets);
         const below = questionLevel != null && questionLevel < profile.rankedFloor;
+        const gateOpen = below && profile.outgrown;
+        const nextMove = gateOpen ? await nextMoveFor({ userId, profile, courseId, track }) : inactiveNextMove();
         const levelFit =
             questionLevel == null
                 ? 'at'
@@ -778,7 +895,7 @@ function createArena({ query, log, rng = catalog.cryptoRng, now = () => new Date
             levelFit,
             practiceOnly: below,
             reason: below ? (profile.outgrown ? 'outgrown' : 'below_level') : null,
-            activeGate: below && profile.outgrown ? nextMove : null,
+            activeGate: gateOpen ? nextMove : null,
             track: resolvedTrack || null
         };
     }
@@ -1569,6 +1686,8 @@ function createArena({ query, log, rng = catalog.cryptoRng, now = () => new Date
         squadFrom,
         squadIncome,
         questionContext,
+        clearOutgrownForLevel,
+        ackMove,
         resolveLevel,
         detectLevel,
         recordAnswer,

@@ -127,6 +127,7 @@ const TABLES = [
         attempts SMALLINT DEFAULT 0,
         question_ids LONGTEXT NULL,
         review_pool LONGTEXT NULL,
+        review_used_ids LONGTEXT NULL,
         frame_md LONGTEXT NULL,
         current_question_id INT NULL,
         unit_index SMALLINT DEFAULT 0,
@@ -144,6 +145,7 @@ const TABLES = [
         lesson_md LONGTEXT NULL,
         lesson_blocks LONGTEXT NULL,
         question_ids LONGTEXT NULL,
+        prompt_version SMALLINT DEFAULT 0,
         lesson_at TIMESTAMP NULL,
         created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
         UNIQUE KEY uniq_unit_pack (skill_id, learner_level)
@@ -344,6 +346,8 @@ const TABLES = [
         outgrown_from SMALLINT NULL,
         floor_since_id BIGINT NULL,
         floor_updated_at TIMESTAMP NULL,
+        last_gate_at TIMESTAMP NULL,
+        last_gate_session_id INT NULL,
         created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
         updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
         INDEX idx_arena_coins (lifetime_coins)
@@ -432,6 +436,7 @@ const ALTERS = [
     'ALTER TABLE courses ADD COLUMN IF NOT EXISTS readiness_json LONGTEXT NULL',
     'ALTER TABLE session_focus_items ADD COLUMN IF NOT EXISTS frame_md LONGTEXT NULL',
     'ALTER TABLE session_focus_items ADD COLUMN IF NOT EXISTS review_pool LONGTEXT NULL',
+    'ALTER TABLE session_focus_items ADD COLUMN IF NOT EXISTS review_used_ids LONGTEXT NULL',
     'ALTER TABLE session_focus_items ADD COLUMN IF NOT EXISTS current_question_id INT NULL',
 
     'ALTER TABLE session_focus_items ADD COLUMN IF NOT EXISTS unit_index SMALLINT DEFAULT 0',
@@ -453,9 +458,12 @@ const ALTERS = [
     // Ordered teaching blocks (markdown + visual refs) for lessons written by
     // the tool agent. `lesson_md` stays as the derived plain-text view.
     "ALTER TABLE unit_packs ADD COLUMN IF NOT EXISTS lesson_blocks LONGTEXT NULL",
+    'ALTER TABLE unit_packs ADD COLUMN IF NOT EXISTS prompt_version SMALLINT DEFAULT 0',
     'ALTER TABLE arena_profiles ADD COLUMN IF NOT EXISTS outgrown SMALLINT DEFAULT 0',
     'ALTER TABLE arena_profiles ADD COLUMN IF NOT EXISTS outgrown_from SMALLINT NULL',
     'ALTER TABLE arena_profiles ADD COLUMN IF NOT EXISTS floor_since_id BIGINT NULL',
+    'ALTER TABLE arena_profiles ADD COLUMN IF NOT EXISTS last_gate_at TIMESTAMP NULL',
+    'ALTER TABLE arena_profiles ADD COLUMN IF NOT EXISTS last_gate_session_id INT NULL',
     'ALTER TABLE session_focus_items ADD COLUMN IF NOT EXISTS pass_mark SMALLINT NULL'
 ];
 

@@ -15,6 +15,7 @@
  */
 
 const prompts = require('./pedagogy-prompts');
+const readingLevel = require('./reading-level');
 
 const MAX_CODE = 6000;
 const MAX_CONTROLS = 3;
@@ -379,6 +380,8 @@ function buildMessages({ question, skill, hint, ask } = {}) {
         if (skill.grade_band) bits.push(`Grade band: ${skill.grade_band}`);
         const miscon = Array.isArray(skill.misconceptions) ? skill.misconceptions.filter(Boolean).slice(0, 3) : [];
         if (miscon.length) bits.push(`Watch for: ${miscon.join('; ')}`);
+        const rules = readingLevel.readingRules(skill.grade_band);
+        if (rules) bits.push(rules);
         lines.push(bits.join('\n'));
     }
     if (hint) lines.push(`STARTING HINT (illustrate this move)\n${clampText(hint, 240)}`);
