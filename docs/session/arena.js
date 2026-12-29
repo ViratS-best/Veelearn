@@ -175,7 +175,7 @@
     if (data.squad && Array.isArray(data.squad.pets)) paintSquad(data.squad.pets);
   }
 
-  function drawSquadFrames(now) {
+  function drawSquadFrames(now, scheduleNext = true) {
     const frames = state.squadFrames || [];
     if (!frames.length) {
       state.squadRaf = 0;
@@ -202,6 +202,10 @@
         /* ignore */
       }
     });
+    if (!scheduleNext) {
+      if (reduced) state.squadRaf = 0;
+      return;
+    }
     if (!reduced && typeof window.requestAnimationFrame === 'function') {
       state.squadRaf = window.requestAnimationFrame(drawSquadFrames);
     } else {
@@ -216,6 +220,8 @@
     state.squad = list;
     state.squadFrames = [];
     if (!list.length) {
+      if (state.squadRaf && typeof window.cancelAnimationFrame === 'function') window.cancelAnimationFrame(state.squadRaf);
+      state.squadRaf = 0;
       host.innerHTML = '<span class="sx-squad-empty">No pets yet — answer to roll</span>';
       return;
     }
@@ -236,11 +242,15 @@
         variant: pet.variant || 'normal'
       });
     });
-    // The squad HUD animates like the collection and the roll reveal.
+    const now = typeof performance !== 'undefined' ? performance.now() : Date.now();
+    // The squad HUD animates like the collection and the roll reveal. A repaint
+    // replaces the frames for the existing loop instead of starting another one.
     if (!state.squadRaf && typeof window.requestAnimationFrame === 'function') {
       state.squadRaf = window.requestAnimationFrame(drawSquadFrames);
+    } else if (state.squadRaf) {
+      drawSquadFrames(now, false);
     } else {
-      drawSquadFrames(typeof performance !== 'undefined' ? performance.now() : Date.now());
+      drawSquadFrames(now);
     }
     if (opts && opts.celebrate) {
       host.classList.remove('is-celebrating');

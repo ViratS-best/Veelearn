@@ -598,28 +598,42 @@ function createArena({ query, log, rng = catalog.cryptoRng, now = () => new Date
         return { questionLevel, track: effectiveTrack, course, skill };
     }
 
+    /**
+     * Clear only the gate columns. Several arena instances exist (server routes
+     * and the session engine), so a read-modify-write of the whole profile can
+     * overwrite coins, luck or floor written by another request in between.
+     */
+    async function clearGateColumns(userId, maxFloor = null) {
+        const params = [userId];
+        let sql = `UPDATE arena_profiles
+                   SET outgrown = 0, outgrown_from = NULL, updated_at = CURRENT_TIMESTAMP
+                   WHERE user_id = ? AND outgrown = 1`;
+        if (maxFloor != null) {
+            sql += ' AND ranked_floor <= ?';
+            params.push(maxFloor);
+        }
+        try {
+            const res = await query(sql, params);
+            const header = Array.isArray(res) ? res[0] : res;
+            return Number((header && header.affectedRows) || 0) > 0;
+        } catch (e) {
+            info(`[arena] gate clear skipped: ${e.message}`);
+            return false;
+        }
+    }
+
     /** Clear the outgrown gate as soon as content at or above the floor is loaded or answered. */
     async function clearOutgrownForLevel(userId, level) {
         const lvl = intOrNull(level);
         if (lvl == null) return null;
-        return withUserLock(userId, async () => {
-            const profile = await ensureProfile(userId);
-            if (!profile.outgrown || lvl < profile.rankedFloor) return profile;
-            const next = { ...profile, outgrown: false, outgrownFrom: null };
-            await saveProfile(next);
-            return next;
-        });
+        await clearGateColumns(userId, lvl);
+        return ensureProfile(userId);
     }
 
     /** Learner tapped the Move up CTA: dismiss the gate immediately. */
     async function ackMove(userId) {
-        return withUserLock(userId, async () => {
-            const profile = await ensureProfile(userId);
-            if (!profile.outgrown) return profile;
-            const next = { ...profile, outgrown: false, outgrownFrom: null };
-            await saveProfile(next);
-            return next;
-        });
+        await clearGateColumns(userId);
+        return ensureProfile(userId);
     }
 
     async function nextMoveFor({ userId, profile, courseId = null, track = null }) {
@@ -863,8 +877,8 @@ function createArena({ query, log, rng = catalog.cryptoRng, now = () => new Date
         const questionLevel = ctx.questionLevel;
         const resolvedTrack = ctx.track || track;
         if (profile.outgrown && questionLevel != null && questionLevel >= profile.rankedFloor) {
+            await clearGateColumns(userId, questionLevel);
             profile = { ...profile, outgrown: false, outgrownFrom: null };
-            await saveProfile(profile);
         }
         const odds = catalog.computeOdds(profile.luckStreak);
         const squad = squadFrom(pets);

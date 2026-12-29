@@ -420,7 +420,11 @@ function createUnitPack({ query, log, chatStream, clean, visualJobs, agentStream
         }
     }
 
-    async function saveRow(skillId, learnerLevel, { lessonMd, lessonBlocks, questionIds, gradeBand } = {}) {
+    async function saveRow(
+        skillId,
+        learnerLevel,
+        { lessonMd, lessonBlocks, questionIds, gradeBand, invalidateQuestions = false } = {}
+    ) {
         const level = Number(learnerLevel || 0);
         const blocksJson =
             lessonBlocks !== undefined && lessonBlocks !== null ? JSON.stringify(lessonBlocks).slice(0, 1000000) : null;
@@ -445,7 +449,9 @@ function createUnitPack({ query, log, chatStream, clean, visualJobs, agentStream
                     level
                 ]);
             }
-            if (blocksJson != null) {
+            if (lessonMd != null || blocksJson != null) {
+                // A markdown-only rewrite must drop old ordered blocks, or the next
+                // cached read would keep rendering the previous lesson's blocks.
                 await query('UPDATE unit_packs SET lesson_blocks = ?, lesson_at = NOW() WHERE skill_id = ? AND learner_level = ?', [
                     blocksJson,
                     Number(skillId),
@@ -455,6 +461,14 @@ function createUnitPack({ query, log, chatStream, clean, visualJobs, agentStream
             if (questionIds) {
                 await query('UPDATE unit_packs SET question_ids = ? WHERE skill_id = ? AND learner_level = ?', [
                     JSON.stringify(questionIds.slice(0, 40)),
+                    Number(skillId),
+                    level
+                ]);
+            } else if (invalidateQuestions) {
+                // A new lesson invalidates the questions written from the old one;
+                // prompt_version alone would make the stale ids look fresh.
+                await query('UPDATE unit_packs SET question_ids = ? WHERE skill_id = ? AND learner_level = ?', [
+                    null,
                     Number(skillId),
                     level
                 ]);
@@ -673,7 +687,8 @@ function createUnitPack({ query, log, chatStream, clean, visualJobs, agentStream
                     await saveRow(skillId, learnerLevel, {
                         lessonMd: lessonText,
                         lessonBlocks: blocks,
-                        gradeBand
+                        gradeBand,
+                        invalidateQuestions: true
                     });
                     return {
                         ok: true,
@@ -776,7 +791,7 @@ function createUnitPack({ query, log, chatStream, clean, visualJobs, agentStream
             }
             const fixed = skill.ensureLessonDiagram(text);
             text = fixed.text;
-            await saveRow(skillId, learnerLevel, { lessonMd: text, gradeBand });
+            await saveRow(skillId, learnerLevel, { lessonMd: text, gradeBand, invalidateQuestions: true });
             return text;
         })();
 

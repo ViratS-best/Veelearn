@@ -17,7 +17,7 @@ function norm(text) {
         .trim();
 }
 
-function objectiveOf({ skillName, lessonMd, frameMd } = {}) {
+function objectiveOf({ skillName, lessonMd, frameMd, gradeBand } = {}) {
     const name = String(skillName || '').toLowerCase();
     const body = String(lessonMd || frameMd || '').toLowerCase();
     const inName = (re) => re.test(name);
@@ -26,7 +26,18 @@ function objectiveOf({ skillName, lessonMd, frameMd } = {}) {
     const hasCount = inName(/\b(count|counting|how many)\b/);
     if (hasAdd && !hasSub) return 'addition';
     if (hasSub && !hasAdd) return 'subtraction';
-    if (hasCount && !hasAdd && !hasSub) return 'counting';
+    if (hasCount && !hasAdd && !hasSub) {
+        const grade = readingLevel.parseGrade(gradeBand);
+        const combinatoricsName = inName(
+            /\b(amc|aime|mathcounts|contest|olympiad|combinator|combinatorics|permutation|permutations|combination|combinations|probability|casework|inclusion|pigeonhole|arrangements?|logic)\b/
+        );
+        const combinatoricsBody =
+            /\b(in how many ways|number of ways|count the (?:number of )?ways|permutations?|combinations?|inclusion[- ]exclusion|pigeonhole|casework|dice|die is rolled|probability|arrangements?)\b/.test(
+                body
+            );
+        if (combinatoricsName || combinatoricsBody || (grade != null && grade >= 6)) return 'combinatorics';
+        return 'counting';
+    }
     if (inName(/\b(tens? and ones?|place value|hundred chart)\b/)) return 'place_value';
     if (inName(/\b(multiply|multiplication|times|product)\b/)) return 'multiplication';
     if (inName(/\b(divide|division|quotient)\b/)) return 'division';
@@ -39,7 +50,17 @@ function objectiveOf({ skillName, lessonMd, frameMd } = {}) {
         if (/\b(add|more|in all|altogether|put together)\b/.test(body)) return 'addition';
         if (/\b(subtract|take away|left|minus)\b/.test(body)) return 'subtraction';
     }
-    if (/\bcounting objects\b|\bcount the\b|\bcount how many\b/.test(body) && !/\b(add|subtract|plus|minus)\b/.test(body.slice(0, 500))) {
+    const grade = readingLevel.parseGrade(gradeBand);
+    const bodyCombinatorics =
+        /\b(in how many ways|number of ways|count the (?:number of )?ways|permutations?|combinations?|inclusion[- ]exclusion|pigeonhole|casework|probability|arrangements?)\b/.test(
+            body
+        );
+    if (
+        /\bcounting objects\b|\bcount the\b|\bcount how many\b/.test(body) &&
+        !bodyCombinatorics &&
+        (grade == null || grade <= 5) &&
+        !/\b(add|subtract|plus|minus)\b/.test(body.slice(0, 500))
+    ) {
         return 'counting';
     }
     return null;
@@ -166,6 +187,13 @@ function objectiveLockLine(ctx = {}) {
         return (
             `OBJECTIVE LOCK - ${name} is a SUBTRACTION skill. Every question must use subtraction (taking away, counting back, or a - equation) ` +
             'and the same representation as the lesson. Never write an addition or put-together question.'
+        );
+    }
+    if (objective === 'combinatorics') {
+        return (
+            `OBJECTIVE LOCK - ${name} is a COMBINATORICS / counting-principle skill. Every question must test combinations, permutations, casework, ` +
+            'probability or inclusion-exclusion exactly as the lesson teaches (for example "how many ways" or "what is the probability"). ' +
+            'Never reduce it to counting objects one by one or to naming a number in a counting sequence.'
         );
     }
     return (

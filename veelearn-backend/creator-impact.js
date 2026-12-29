@@ -453,7 +453,7 @@ function createCreatorImpact({ query, log } = {}) {
             lessonMd: text,
             frameMd: frameMd || '',
             gradeBand,
-            objective: objective || objectiveFit.objectiveOf({ skillName: focusName, lessonMd: text, frameMd: frameMd || '' })
+            objective: objective || objectiveFit.objectiveOf({ skillName: focusName, lessonMd: text, frameMd: frameMd || '', gradeBand })
         };
         const readingRules = readingLevel.readingRules(gradeBand);
         const lockLine = objectiveFit.objectiveLockLine(lockCtx);
@@ -605,7 +605,8 @@ function createCreatorImpact({ query, log } = {}) {
                 objective: objectiveFit.objectiveOf({
                     skillName: skill.name || unit.title || '',
                     lessonMd: String(skill.intro_md || ''),
-                    frameMd: frameMd || unitText
+                    frameMd: frameMd || unitText,
+                    gradeBand
                 })
             }
         );
@@ -695,7 +696,7 @@ function createCreatorImpact({ query, log } = {}) {
                 frameMd: frame || text,
                 objective:
                     objective ||
-                    objectiveFit.objectiveOf({ skillName: focusName, lessonMd: String(skill.intro_md || ''), frameMd: frame })
+                    objectiveFit.objectiveOf({ skillName: focusName, lessonMd: String(skill.intro_md || ''), frameMd: frame, gradeBand })
             }
         );
         if (!generated.length) return [];
@@ -767,7 +768,8 @@ function createCreatorImpact({ query, log } = {}) {
             gradeBand: courseGradeBand,
             objective: objectiveFit.objectiveOf({
                 skillName: unit.title || course.title || '',
-                frameMd: String(unit.text || '')
+                frameMd: String(unit.text || ''),
+                gradeBand: courseGradeBand
             }),
             tokens: tokensOf(`${unit.title || ''} ${unit.text || ''}`)
         }));

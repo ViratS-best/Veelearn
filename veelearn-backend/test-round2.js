@@ -111,6 +111,29 @@ function eq(name, actual, expected, detail) {
     eq('counting skill objective', objectiveFit.objectiveOf({ skillName: 'Counting to 10' }), 'counting');
     eq('addition skill objective', objectiveFit.objectiveOf({ skillName: 'Addition within 10' }), 'addition');
     eq('subtraction skill objective', objectiveFit.objectiveOf({ skillName: 'Take away within 10' }), 'subtraction');
+    eq(
+        'upper-grade contest counting is combinatorics, not elementary counting',
+        objectiveFit.objectiveOf({ skillName: 'AMC 10 counting', gradeBand: 10 }),
+        'combinatorics'
+    );
+    eq(
+        'casework counting is combinatorics',
+        objectiveFit.objectiveOf({ skillName: 'Casework and counting', lessonMd: 'Count arrangements by cases and remove double counting.', gradeBand: 8 }),
+        'combinatorics'
+    );
+    ok(
+        'combinatorics counting accepts a dice-probability question',
+        objectiveFit.questionFitsObjective(
+            { stem: 'Two fair dice are rolled. What is the probability that the sum is 7?' },
+            { skillName: 'AMC 10 counting', gradeBand: 10 }
+        ) === true
+    );
+    const combinatoricsLock = objectiveFit.objectiveLockLine({ skillName: 'AMC 10 counting', gradeBand: 10 });
+    ok(
+        'combinatorics counting gets a combinatorics lock, not the elementary counting lock',
+        /COMBINATORICS/.test(combinatoricsLock) && !/is a COUNTING skill/.test(combinatoricsLock),
+        combinatoricsLock
+    );
     ok(
         'a counting skill rejects an addition equation',
         objectiveFit.questionFitsObjective({ stem: '3 + 4 = ?' }, { skillName: 'Counting to 10', gradeBand: 1 }) === false
@@ -291,16 +314,27 @@ function eq(name, actual, expected, detail) {
             learner_level: 0,
             lesson_md: '## Counting to 10\n\nThe denominator of the fraction represents the total number of equal parts, and we must calculate it carefully before we determine the answer. This old lesson was written before reading levels existed and is long enough to be cached.',
             question_ids: '[1,2,3,4]',
-            lesson_blocks: null,
+            lesson_blocks: JSON.stringify([{ id: 'old', type: 'markdown', markdown: 'Old lesson blocks' }]),
             prompt_version: 1
         };
         const freshG1 =
             '## Counting to 10\n\nCount the apples. Point to each one. Say the number. How many are there? Count them one by one.';
-        const { packs, calls } = makePack({ row: cachedG1, streamReplies: [freshG1] });
+        const { packs, calls, getStored } = makePack({ row: cachedG1, streamReplies: [freshG1] });
         const out = await packs.lesson({ skillId: 12, learnerLevel: 0, title: 'Counting to 10', scope: 'Count.', gradeBand: 1 });
         ok('a low-grade pack cached before prompt version 2 is regenerated', calls.stream.length >= 1 && out.cached !== true, JSON.stringify({ stream: calls.stream.length, cached: out.cached }));
         const saved = calls.sql.find((c) => c.s.startsWith('update unit_packs set prompt_version = ?'));
         ok('regenerating a low-grade pack writes prompt version 2', saved && Number(saved.params[0]) === 2, JSON.stringify(saved && saved.params));
+        const storedAfter = getStored();
+        ok(
+            'regenerating a low-grade lesson clears stale question ids and lesson blocks',
+            storedAfter.question_ids == null && storedAfter.lesson_blocks == null,
+            JSON.stringify({ question_ids: storedAfter.question_ids, lesson_blocks: storedAfter.lesson_blocks })
+        );
+        ok(
+            'the regenerated low-grade lesson has no stale question cache to serve',
+            (await packs.cachedQuestions(12, 0, 1)).length === 0,
+            JSON.stringify(await packs.cachedQuestions(12, 0, 1))
+        );
     }
 
     {

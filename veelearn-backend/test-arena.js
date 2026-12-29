@@ -499,6 +499,15 @@ function makeDb() {
             if (s.includes('last_gate_at = current_timestamp')) row.last_gate_at = nowIso();
             return { affectedRows: 1 };
         }
+        if (s.startsWith('update arena_profiles set outgrown = 0, outgrown_from = null')) {
+            const row = db.profiles.get(Number(p[0]));
+            if (!row || Number(row.outgrown) !== 1) return { affectedRows: 0 };
+            if (s.includes('ranked_floor <= ?') && Number(row.ranked_floor) > Number(p[1])) return { affectedRows: 0 };
+            row.outgrown = 0;
+            row.outgrown_from = null;
+            row.updated_at = nowIso();
+            return { affectedRows: 1 };
+        }
         if (s.startsWith('insert into arena_profiles')) {
             const id = Number(p[0]);
             db.profiles.set(id, {
@@ -1110,6 +1119,52 @@ function addAttempt(db, userId, sessionId, questionId, skillId, correct) {
         ok('loading below-floor content keeps the gate open', kept.outgrown === true, JSON.stringify(kept));
         const clearedLoad = await arena.clearOutgrownForLevel(7, 9);
         ok('loading at-level content clears the gate immediately', clearedLoad.outgrown === false && db.profiles.get(7).outgrown === 0, JSON.stringify(clearedLoad));
+    }
+
+    {
+        // A gate clear on load must only touch the gate columns: another request
+        // can record an answer (coins/luck/floor) between the profile read and write.
+        const { db, query: baseQuery, now } = makeDb();
+        addUser(db, 8, 'Racer');
+        db.skills.push({ id: 9, name: 'Grade 9 math', track: 'algebra1', grade_band: 9 });
+        db.profiles.set(8, {
+            user_id: 8,
+            coins: 40,
+            lifetime_coins: 40,
+            luck_streak: 3,
+            ranked_floor: 9,
+            outgrown: 1,
+            outgrown_from: 8,
+            floor_since_id: null,
+            floor_updated_at: new Date(db.clock - 60 * 60 * 1000).toISOString(),
+            last_gate_at: new Date(db.clock - 60 * 60 * 1000).toISOString(),
+            last_gate_session_id: 704,
+            created_at: new Date(db.clock - 60 * 60 * 1000).toISOString()
+        });
+        let raced = false;
+        const query = async (sql, params = []) => {
+            const res = await baseQuery(sql, params);
+            if (!raced && String(sql).toLowerCase().includes('from arena_profiles where user_id = ?')) {
+                raced = true;
+                const row = db.profiles.get(8);
+                row.coins = 250;
+                row.lifetime_coins = 400;
+                row.luck_streak = 7;
+            }
+            return res;
+        };
+        const arena = createArena({ query, now });
+        const summary = await arena.summaryFor(8, { skillId: 9 });
+        const row = db.profiles.get(8);
+        ok(
+            'clearing the gate on load preserves concurrent Arena progress',
+            summary.outgrown === false &&
+                row.outgrown === 0 &&
+                row.coins === 250 &&
+                row.lifetime_coins === 400 &&
+                row.luck_streak === 7,
+            JSON.stringify({ outgrown: summary.outgrown, row })
+        );
     }
 
     // -------------------------------------------------- nextMove higher course

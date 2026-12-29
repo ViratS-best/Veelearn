@@ -2479,7 +2479,18 @@ ok('a finished item advances even if the model asks to stay', createSessionAI.de
         for (let i = 0; i < 6; i += 1) {
             const qid = served[served.length - 1];
             last = await engine.answer(3, 700, { itemId: 56, questionId: qid, answer: 'A' });
-            if (last.question) served.push(Number(last.question.id));
+            if (last.question) {
+                served.push(Number(last.question.id));
+                continue;
+            }
+            if (last.item && last.item.done) break;
+            let card = null;
+            for (let tries = 0; tries < 10 && !card; tries += 1) {
+                await new Promise((r) => setTimeout(r, 20));
+                const next = await engine.state(3, 700, { ensure: true });
+                card = next.question;
+            }
+            if (card) served.push(Number(card.id));
         }
         ok(
             'a small unit review serves six distinct cards',
@@ -2540,6 +2551,38 @@ ok('a finished item advances even if the model asks to stay', createSessionAI.de
             'the generated review card is served on the next state fetch',
             st.question && Number(st.question.id) >= 5000 && ![2001, 2002].includes(Number(st.question.id)),
             JSON.stringify(st.question)
+        );
+    }
+
+    {
+        // State loading must never wait on the model, even when every bank card
+        // is already served: the background writer supplies the next card.
+        const { db, engine } = reviewHarness({
+            reviewPool: [2001, 2002],
+            reviewSkillCode: 'review.generic',
+            reviewSkillId: 99,
+            targetDots: 6,
+            passMark: 4,
+            generateDelayMs: 300
+        });
+        const item = db.items.find((i) => Number(i.id) === 56);
+        item.status = 'active';
+        item.question_ids = JSON.stringify([2001, 2002]);
+        item.current_question_id = null;
+        const started = Date.now();
+        const pending = await engine.state(3, 700, { ensure: true });
+        const elapsed = Date.now() - started;
+        ok(
+            'opening a review with no unseen bank card returns immediately without waiting on AI',
+            elapsed < 120 && pending.question === null,
+            JSON.stringify({ elapsed, question: pending.question })
+        );
+        await new Promise((r) => setTimeout(r, 450));
+        const ready = await engine.state(3, 700, { ensure: true });
+        ok(
+            'the background review top-up supplies the card on a later state fetch',
+            ready.question && Number(ready.question.id) >= 5000 && ![2001, 2002].includes(Number(ready.question.id)),
+            JSON.stringify(ready.question)
         );
     }
 

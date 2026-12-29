@@ -652,7 +652,7 @@ function createSessionEngine({ query, qbank, log, chatStream, impact, visualJobs
                 unitLabel: row.unit_label || item.unit_label,
                 skillName: name
             });
-            const objective = objectiveFit.objectiveOf({ skillName: name, lessonMd: introMd, frameMd });
+            const objective = objectiveFit.objectiveOf({ skillName: name, lessonMd: introMd, frameMd, gradeBand });
             out.push({
                 skillId,
                 name,
@@ -768,8 +768,22 @@ function createSessionEngine({ query, qbank, log, chatStream, impact, visualJobs
         })();
 
         toppingUp.set(key, work);
-        const forget = () => setTimeout(() => toppingUp.delete(key), 5000);
-        work.then(forget, forget);
+        if (write) {
+            const forget = () => {
+                if (toppingUp.get(key) === work) toppingUp.delete(key);
+            };
+            work.then(
+                () => setTimeout(forget, 5000),
+                () => setTimeout(forget, 5000)
+            );
+        } else {
+            // The bank-only pass must see cards written by a background top-up
+            // that finishes a moment later, so it is not kept for five seconds.
+            const clear = () => {
+                if (toppingUp.get(key) === work) toppingUp.delete(key);
+            };
+            work.then(clear, clear);
+        }
         // A failed top-up must not break the review: the bank pass still plays.
         return work.catch((e) => {
             info(`[session] review top-up failed: ${e.message}`);
@@ -812,7 +826,8 @@ function createSessionEngine({ query, qbank, log, chatStream, impact, visualJobs
         const objective = objectiveFit.objectiveOf({
             skillName: item && item.skill_name,
             lessonMd: item && item.intro_md,
-            frameMd: item && item.frame_md
+            frameMd: item && item.frame_md,
+            gradeBand
         });
         return {
             skillName: item && item.skill_name,
@@ -945,10 +960,12 @@ function createSessionEngine({ query, qbank, log, chatStream, impact, visualJobs
             }
         }
         // A review walks its pool once: six distinct cards, never repeating one
-        // already served in this attempt or in a previous retake.
+        // already served in this attempt or in a previous retake. State loading
+        // stays bank-only: fresh cards are written in the background, never while
+        // the learner waits on GET /api/session/:id.
         if (Number(item.is_review)) {
             prefetchReview(item, null, userId);
-            const pool = await topUpReviewPool(item, null, userId, { write: true });
+            const pool = await topUpReviewPool(item, null, userId, { write: false });
             const used = new Set(parseJson(item.review_used_ids, []).map(Number).filter(Boolean));
             const served = ids.map(Number);
             const open = (id) => !served.includes(Number(id)) && !used.has(Number(id)) && Number(id) !== currentId;
