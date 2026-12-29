@@ -4,11 +4,11 @@
 
 ---
 
-
 ### ✅ BACKEND DEPLOYED TO NEST (TTS REMOVED, ARENA TABLES CREATED)
 
 **Status**: LIVE 2026-12-29 — `bash publish-backend-nest.sh` deployed `veelearn-backend/` (master `ec4c7b1`) to Hack Club Nest. Unit `veelearn-api` is active; `https://api.veelearn.org/api/health` returns 200 and `/api/sponsorships` returns 200. The boot `ensureSessionSchema` pass created `arena_profiles`, `arena_pets`, `arena_rolls`, `arena_coin_events` and `arena_answer_events` in production. Checks: `GET /api/arena/me` and `/api/arena/leaderboard` return 401 without auth (routes live); `POST /api/session/1/tts` returns 404 and `tts.js` is absent on the server; the journal has no arena or deploy errors (only the existing SMTP, school-migration-skipped and superadmin warnings). Not done: frontend not redeployed to `gh-pages`; no signed-in session run on the live API.
 
+---
 
 ### ✅ ROUND 2 LIVE-TEST FIXES: PET ART, LEVEL GATE, REVIEW, LATENCY, READING LEVEL, ALIGNMENT
 
@@ -21,7 +21,6 @@
 - **Reading level (`reading-level.js`).** New grade-band resolver (early ≤ 2, elementary ≤ 5, upper) drives reading rules in lesson, question, ask and tool prompts; a readability guard retries once for grades 1–2 and `unit_packs.prompt_version` (2) invalidates old packs. Wired through `unit-pack.js`, `vee-teaching-skill.js` (`READING_SKILL`), `pedagogy-prompts.js`, `board-scene.js`, `qbank.getSkill` (`grade_band`), `outline.js` (`ensureSkill` writes `grade_band`) and `creator-impact.js` generation prompts.
 - **Objective alignment (`objective-fit.js`).** Counting objectives reject explicit add/subtract equations and addition/subtraction wording (`in all`, join/combined) and require a counting signal; early counting rejects numbers over 200; other operations cross-reject. Applied to generated questions in `unit-pack.js` and `creator-impact.js`, to `ensureQuestion` / `answer` / `moveOn` / `topUpReviewPool`, to course packs (never mixing in the shared bank) and to `outline-builder.assignQuestions` and `ingestCourseQuestions` (objective fit plus keyword overlap).
 - **Checks.** Merged-tree backend suites: `test-session-core.js` 73, `test-ai-session.js` 340 (TTS checks removed with master's voice removal; review, latency and Arena answer checks kept), `test-visual-teaching.js` 138, `test-bank-provenance.js` 139, `test-vee-agent.js` 148, `test-phase45.js` 91, `test-arena.js` 213, new `test-round2.js` 64. `node --check` on changed JS; `node scripts/check-secrets.mjs` clean; `diff -rq veelearn-frontend docs` exits 0. Headless-Chrome verification (`~/.capy/work/frontend-verify/verify.js`): 66/66 checks, 0 page errors, 0 console errors, 52 screenshots and report at `~/.capy/artifacts/captain-enhancer/renders/VEEL-2/verification-report.json`. Not verified: live deploy, production DB migration, real mobile devices, screen reader, authenticated end-to-end session, real AI latency through Nest.
-ter
 
 ---
 
