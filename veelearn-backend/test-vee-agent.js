@@ -724,7 +724,7 @@ const VALID_HTML =
             /vee-visual\.js\?v=1/.test(htmlSrc) &&
                 /vee-lesson\.js\?v=5/.test(htmlSrc) &&
                 /session\/vee-fx\.js\?v=1/.test(htmlSrc) &&
-                /session\/arena\.js\?v=1/.test(htmlSrc) &&
+                /session\/arena\.js\?v=2/.test(htmlSrc) &&
                 /session-app\.js\?v=34/.test(htmlSrc)
         );
         ok('VeeVisual renders a sandboxed srcdoc iframe with strict CSP', /setAttribute\('sandbox', 'allow-scripts'\)/.test(visualSrc) && /default-src 'none'/.test(visualSrc) && !/allow-same-origin/.test(visualSrc));
