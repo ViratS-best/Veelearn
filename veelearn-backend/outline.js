@@ -32,7 +32,15 @@ const LETTERS = 'ABCDEFGH';
 // A unit with fewer than four questions used to get no review at all, so a
 // one-skill unit closed and jumped to the next unit with no checkpoint.
 const REVIEW_MIN = 2;
-const REVIEW_TARGET_RATIO = 0.9;
+// A unit review is a short checkpoint, not a re-run of the unit: at most six
+// distinct questions, taken once, 4 of 6 to pass (ceil(need * 2/3), min 2).
+const REVIEW_MAX = 6;
+const REVIEW_PASS_RATIO = 2 / 3;
+
+function reviewPassMark(need) {
+    const n = Math.max(1, Math.floor(Number(need) || 1));
+    return Math.min(n, Math.max(2, Math.ceil(n * REVIEW_PASS_RATIO)));
+}
 
 /**
  * A contents page is not a unit to practise.
@@ -316,24 +324,30 @@ function createOutlines({ query, log } = {}) {
                 });
             }
 
-            // End-of-unit review: the unit's questions, and a 90% bar to clear it.
+            // End-of-unit review: up to six distinct unit questions, taken once.
+            // Pass mark is 4 of 6 (ceil(need * 2/3), min 2); a fail never resets
+            // the unit or re-queues a review, it just schedules the missed skills.
             const pool = [...new Set(unitQuestions)].slice(0, 20);
             if (pool.length >= REVIEW_MIN && unitSkills.length) {
                 const reviewCode = `course.${course.id}.rv${unit.id}`.slice(0, 120);
                 const reviewName = `Review: ${unit.title}`;
-                const reviewBrief =
-                    `Review of ${unit.title}. The learner is checked on every skill in this unit. ` +
-                    `Pass mark: ${Math.round(REVIEW_TARGET_RATIO * 100)}%. Skills missed go back into the plan.`;
-                const reviewSkillId = await ensureSkill(course, reviewCode, reviewName.slice(0, 160), reviewBrief);
+                const reviewSkillId = await ensureSkill(course, reviewCode, reviewName.slice(0, 160), '');
                 if (reviewSkillId) {
                     const ids = await ensureQuestions(reviewSkillId, course.id, []);
                     const all = [...new Set([...pool, ...ids])];
+                    const need = Math.min(all.length, REVIEW_MAX);
+                    const passMark = reviewPassMark(need);
+                    const reviewBrief =
+                        `Review of ${unit.title}. The learner is checked on every skill in this unit. ` +
+                        `Pass mark: ${passMark} of ${need}. Skills missed are scheduled for review tomorrow.`;
+                    await query('UPDATE skills SET intro_md = ? WHERE id = ?', [reviewBrief, reviewSkillId]);
                     items.push({
                         ord: ord++,
                         skillId: reviewSkillId,
                         skillName: reviewName,
                         isReview: 1,
-                        targetDots: Math.max(2, Math.ceil(all.length * REVIEW_TARGET_RATIO)),
+                        targetDots: need,
+                        passMark,
                         startTier: 1,
                         unitIndex: outline.units.indexOf(unit) + 1,
                         // Same label as its skills: the review is the last circle in the unit group.
@@ -361,3 +375,4 @@ module.exports.isMetaUnit = isMetaUnit;
 module.exports.normalise = normalise;
 module.exports.skillCount = skillCount;
 module.exports.questionCount = questionCount;
+module.exports.reviewPassMark = reviewPassMark;

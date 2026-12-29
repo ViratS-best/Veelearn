@@ -1444,6 +1444,8 @@ const createOutlineBuildRoutes = require('./outline-build-routes');
 const createSemanticRoutes = require('./semantic-routes');
 const embeddings = require('./embeddings');
 const sessionRoutes = createSessionRoutes({ query, apiResponse, log: { info, warn }, sendEmail });
+const createArena = require('./arena');
+const arena = createArena({ query, log: { info, warn } });
 
 const createAiEditorHelpHandlers = require('./ai-editor-help-handlers');
 const aiEditorHelpHandlers = createAiEditorHelpHandlers({
@@ -8513,6 +8515,72 @@ app.get('/api/learner/feedback', authenticateToken, (req, res) => {
     });
 });
 
+// ---- Arena: luck rolls, pets, coins, leaderboard, rare-pulls feed ---------
+function arenaFailure(res, out) {
+    return apiResponse(res, out.error, out.message, out.code ? { code: out.code } : null);
+}
+app.get('/api/arena/me', authenticateToken, async (req, res) => {
+    try {
+        return apiResponse(res, 200, 'OK', await arena.me(req.user.id));
+    } catch (e) {
+        console.error('[arena] me:', e);
+        return apiResponse(res, 500, 'Could not load your arena profile');
+    }
+});
+app.get('/api/arena/leaderboard', authenticateToken, async (req, res) => {
+    try {
+        return apiResponse(res, 200, 'OK', await arena.leaderboard(req.user.id, { scope: req.query.scope }));
+    } catch (e) {
+        console.error('[arena] leaderboard:', e);
+        return apiResponse(res, 500, 'Could not load the leaderboard');
+    }
+});
+app.get('/api/arena/feed', authenticateToken, async (req, res) => {
+    try {
+        return apiResponse(res, 200, 'OK', await arena.feed({ limit: req.query.limit }));
+    } catch (e) {
+        console.error('[arena] feed:', e);
+        return apiResponse(res, 500, 'Could not load rare pulls');
+    }
+});
+app.post('/api/arena/roll', writeLimiter, authenticateToken, async (req, res) => {
+    try {
+        const out = await arena.roll(req.user.id, {
+            sessionId: req.body?.sessionId,
+            questionId: req.body?.questionId
+        });
+        if (out && out.error) return arenaFailure(res, out);
+        return apiResponse(res, 200, 'Rolled', out);
+    } catch (e) {
+        console.error('[arena] roll:', e);
+        return apiResponse(res, 500, 'Could not roll right now');
+    }
+});
+app.post('/api/arena/merge', writeLimiter, authenticateToken, async (req, res) => {
+    try {
+        const out = await arena.merge(req.user.id, {
+            creatureId: req.body?.creatureId,
+            variant: req.body?.variant,
+            mode: req.body?.mode
+        });
+        if (out && out.error) return arenaFailure(res, out);
+        return apiResponse(res, 200, 'Merged', out);
+    } catch (e) {
+        console.error('[arena] merge:', e);
+        return apiResponse(res, 500, 'Could not merge that pet');
+    }
+});
+app.post('/api/arena/fuse', writeLimiter, authenticateToken, async (req, res) => {
+    try {
+        const out = await arena.fuse(req.user.id, { rarity: req.body?.rarity });
+        if (out && out.error) return arenaFailure(res, out);
+        return apiResponse(res, 200, 'Fused', out);
+    } catch (e) {
+        console.error('[arena] fuse:', e);
+        return apiResponse(res, 500, 'Could not fuse those pets');
+    }
+});
+
 app.post('/api/ai/tutor/chat', aiTutorLimiter, authenticateToken, (req, res) => {
     aiTutorHandlers.chat(req, res).catch((e) => {
         console.error('ai tutor chat:', e);
@@ -8607,6 +8675,12 @@ app.post('/api/session/:sessionId/resume', writeLimiter, authenticateToken, (req
 app.post('/api/session/:sessionId/extend', writeLimiter, authenticateToken, (req, res) => sessionRoutes.extend(req, res));
 app.post('/api/session/:sessionId/hint', writeLimiter, authenticateToken, (req, res) => sessionRoutes.hint(req, res));
 app.post('/api/session/:sessionId/skip', writeLimiter, authenticateToken, (req, res) => sessionRoutes.skip(req, res));
+app.post('/api/session/:sessionId/move-on', writeLimiter, authenticateToken, (req, res) =>
+    sessionRoutes.moveOn(req, res)
+);
+app.post('/api/session/:sessionId/review/:itemId/retake', writeLimiter, authenticateToken, (req, res) =>
+    sessionRoutes.retakeReview(req, res)
+);
 app.post('/api/session/:sessionId/ai', writeLimiter, authenticateToken, (req, res) =>
     sessionRoutes.aiTurn(req, res)
 );

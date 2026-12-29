@@ -109,7 +109,10 @@
     introSeen: new Set(),
     map: null,
     coach: null,
-    visualReady: false
+    visualReady: false,
+    fx: null,
+    loader: null,
+    helpOpen: false
   };
 
   const TIER_LABEL = { 1: 'recall', 2: 'apply', 3: 'stretch', 4: 'challenge' };
@@ -435,6 +438,62 @@
       box.hidden = true;
       box.textContent = '';
     }
+  }
+
+  // ------------------------------------------------------------------ loader
+  const LOADER_CAPTIONS = [
+    'Warming up Vee…',
+    'Picking your next question…',
+    'Shuffling your focus…',
+    'Charging the arena…',
+    'Almost ready…'
+  ];
+
+  function initLoader() {
+    const host = el('sx-loader');
+    if (!host || state.loader) return;
+    if (window.VeeFX && typeof window.VeeFX.assembleLoader === 'function') {
+      state.loader = window.VeeFX.assembleLoader(host, {
+        captions: LOADER_CAPTIONS,
+        minMs: 1300,
+        onRetry: () => retryBoot()
+      });
+    }
+  }
+
+  function finishLoader() {
+    const loader = state.loader;
+    state.loader = null;
+    if (loader) return loader.finish();
+    const host = el('sx-loader');
+    if (host) host.hidden = true;
+    return Promise.resolve();
+  }
+
+  function failLoader(message) {
+    if (state.loader) {
+      state.loader.fail(message || 'Could not load your session.', () => retryBoot());
+      return;
+    }
+    const host = el('sx-loader');
+    if (host) host.hidden = true;
+    showError(message);
+  }
+
+  function retryBoot() {
+    hideError();
+    if (state.loader) state.loader.retry();
+    else initLoader();
+    boot();
+  }
+
+  function setHelpSheet(open) {
+    const sheet = el('sx-help-sheet');
+    const btn = el('sx-help-btn');
+    if (!sheet) return;
+    state.helpOpen = !!open;
+    sheet.hidden = !open;
+    if (btn) btn.setAttribute('aria-expanded', open ? 'true' : 'false');
   }
 
   function hideCards() {
@@ -982,6 +1041,7 @@
     hideCards();
     el('sx-loading').hidden = true;
     el('sx-intro').hidden = false;
+    if (window.SessionArena) window.SessionArena.paintProgress(sessionState.focus, item);
     el('sx-intro-kicker').textContent = item.isReview ? 'Review' : 'Lesson with Vee';
     el('sx-intro-skill').textContent = item.name;
     el('sx-intro-text').textContent = item.intro || '';
@@ -1226,6 +1286,7 @@
     state.hints = 0;
     state.solved = false;
     state.busy = false;
+    state.rolling = false;
     state.qStart = Date.now();
 
     hideCards();
@@ -1282,6 +1343,8 @@
     el('sx-skip-btn').hidden = false;
 
     renderFocus(state.session ? state.session.focus : [], item.id);
+    if (window.SessionArena) window.SessionArena.paintProgress(state.session ? state.session.focus : [], item);
+    setHelpSheet(false);
   }
 
   // ------------------------------------------------------------------ grading
@@ -1335,11 +1398,17 @@
   function renderFeedback(result, chosenKey) {
     const good = !!result.correct;
     const itemName = (result.item && result.item.name) || (state.item && state.item.name) || 'this skill';
+    const arena = result.arena || null;
+    const arenaApi = window.SessionArena || null;
 
     state.lastAttempts = result.cardAttempts || (result.solution ? 2 : 1);
     state.lastChosen = chosenKey;
     if (window.Annotate) Annotate.clear();
     if (window.Mascot) Mascot.hideBubble();
+    if (arenaApi) {
+      arenaApi.noteAnswer(good);
+      arenaApi.updateFromAnswer(arena, result);
+    }
 
     // Leave the learner's own choice visible while Vee coaches a retry.
     if (good) {
@@ -1353,6 +1422,17 @@
     const parts = [
       `<p class="sx-verdict ${good ? 'is-good' : 'is-bad'}" data-annotate="verdict">${good ? 'Correct.' : 'Not quite.'}</p>`
     ];
+
+    if (result.review) {
+      const rv = result.review;
+      parts.push(
+        `<p class="sx-line sx-review-line"><strong>Review: ${Number(rv.score) || 0} of ${Number(rv.total) || 0}</strong> — ${
+          rv.passed
+            ? 'passed! Your unit is solid.'
+            : `not passed yet (${Number(rv.passMark) || 4} needed). Missed skills are scheduled for tomorrow — no unit progress was lost.`
+        }</p>`
+      );
+    }
 
     if (good) {
       const dots = (result.mastery && result.mastery.dots) || [];
@@ -1377,12 +1457,46 @@
       }
     }
 
+    const chips = [];
+    if (arena) {
+      if (Number(arena.coinsEarned) > 0) {
+        chips.push(`<span class="sx-chip-pill is-coin" data-annotate="coins">+${Number(arena.coinsEarned)} coins</span>`);
+      }
+      if (Number(arena.luckStreak) > 0) {
+        const mult = Number(arena.luckMultiplier || 1);
+        chips.push(
+          `<span class="sx-chip-pill is-luck" data-annotate="luck">Luck ×${mult >= 10 ? Math.round(mult) : mult.toFixed(1).replace(/\.0$/, '')} · streak ${Number(arena.luckStreak)}</span>`
+        );
+      }
+      if (arena.practiceOnly) {
+        chips.push(
+          `<span class="sx-chip-pill is-practice">${
+            arena.reason === 'outgrown' ? "Practice only — you've outgrown this level" : 'Practice only — below your level'
+          }</span>`
+        );
+      }
+      if (arena.outgrown) {
+        chips.push('<span class="sx-chip-pill is-gate">Outgrown gate open</span>');
+      }
+    }
+    if (result.reward && (result.reward.xp || result.reward.gems)) {
+      chips.push(
+        `<span class="sx-chip-pill is-xp">+${result.reward.xp} XP · +${result.reward.gems} gems</span>`
+      );
+    }
+    if (chips.length) parts.push(`<div class="sx-feedback-chips">${chips.join('')}</div>`);
+
     if (!good) {
       parts.push('<button type="button" class="sx-ghost" id="sx-explain-btn">Explain it another way</button>');
     }
 
-    if (result.reward && (result.reward.xp || result.reward.gems)) {
-      parts.push(`<p class="sx-reward-line">+${result.reward.xp} XP · +${result.reward.gems} gems</p>`);
+    if (arena && arena.nextMove && arena.nextMove.outgrown) {
+      const cta = arena.nextMove.cta || {};
+      parts.push(`<div class="sx-feedback-gate" id="sx-feedback-gate">
+        <p>${esc(arena.nextMove.message || "You've outgrown this level — move up to keep earning ranked coins and pets.")}</p>
+        <a class="sx-btn sx-primary" id="sx-fb-gate-move" href="${esc(cta.href || 'session.html?minutes=15')}">${esc(cta.label || 'Move up')}</a>
+        <button type="button" class="sx-ghost" id="sx-fb-gate-keep">Keep practicing</button>
+      </div>`);
     }
 
     const label = good
@@ -1393,7 +1507,20 @@
         ? 'Try again'
         : 'Continue';
 
-    parts.push(`<button type="button" class="sx-btn sx-primary sx-continue" id="sx-continue">${label}</button>`);
+    const actions = [];
+    if (good && arena && arena.rollAvailable) {
+      actions.push('<button type="button" class="sx-btn sx-primary sx-try-luck" id="sx-try-luck">Try your luck</button>');
+      actions.push(`<button type="button" class="sx-ghost sx-continue" id="sx-continue">${label}</button>`);
+    } else {
+      actions.push(`<button type="button" class="sx-btn sx-primary sx-continue" id="sx-continue">${label}</button>`);
+    }
+    if (!good && result.next === 'variant') {
+      actions.push('<button type="button" class="sx-ghost" id="sx-move-on">Move on</button>');
+    }
+    if (result.review && result.review.passed === false) {
+      actions.push('<button type="button" class="sx-ghost" id="sx-retake-review">Retake review</button>');
+    }
+    parts.push(`<div class="sx-feedback-actions">${actions.join('')}</div>`);
 
     const feedback = el('sx-feedback');
     feedback.innerHTML = parts.join('');
@@ -1420,7 +1547,8 @@
       state.item = Object.assign({}, state.item, {
         correctCount: result.item.correctCount,
         attempts: result.item.attempts,
-        needed: result.item.needed
+        needed: result.item.needed,
+        passMark: result.item.passMark
       });
     }
 
@@ -1438,6 +1566,26 @@
       });
       state.session.focus = focus;
       renderFocus(focus, state.item && state.item.id);
+      if (arenaApi) arenaApi.paintProgress(focus, state.item);
+    }
+
+    // Canvas FX: spark/coin burst on a correct answer, a small shake on a miss.
+    if (state.fx) {
+      const picked = el('sx-options').querySelector(`[data-key="${CSS.escape(String(chosenKey))}"]`);
+      const rect = picked ? picked.getBoundingClientRect() : el('sx-stage').getBoundingClientRect();
+      const fxX = rect.left + rect.width / 2;
+      const fxY = rect.top + rect.height / 2;
+      if (good) {
+        state.fx.sparkBurst(fxX, fxY, { color: '#f97316', color2: '#fbbf24', count: 30, ring: 120 });
+        if (arena && Number(arena.coinsEarned) > 0) {
+          state.fx.coinFountain(fxX, fxY, { count: Math.min(8, 3 + Math.floor(Number(arena.coinsEarned) / 8)) });
+        }
+        if (window.VeeFX && window.VeeFX.sfx) window.VeeFX.sfx.correct();
+        if (arenaApi) arenaApi.celebrateSquad();
+      } else {
+        state.fx.shake(4, 220);
+        if (window.VeeFX && window.VeeFX.sfx) window.VeeFX.sfx.wrong();
+      }
     }
 
     // A finished focus item gets the small celebration; confetti is for the goal.
@@ -1448,7 +1596,90 @@
       });
     }
 
-    el('sx-continue').addEventListener('click', () => advance(result));
+    const continueBtn = el('sx-continue');
+    if (continueBtn) continueBtn.addEventListener('click', () => advance(result));
+
+    const luckBtn = el('sx-try-luck');
+    if (luckBtn) {
+      luckBtn.addEventListener('click', async () => {
+        if (state.rolling || !state.question) return;
+        state.rolling = true;
+        luckBtn.disabled = true;
+        const original = luckBtn.textContent;
+        luckBtn.textContent = 'Rolling…';
+        try {
+          const out = await arenaApi.rollForQuestion({
+            sessionId: state.id,
+            questionId: state.question.id,
+            host: el('sx-roll')
+          });
+          if (out && out.action === 'view') return;
+          advance(result);
+        } catch (err) {
+          if (err && err.code === 'ALREADY_ROLLED') {
+            advance(result);
+            return;
+          }
+          luckBtn.disabled = false;
+          luckBtn.textContent = original;
+          showError(err && err.message ? err.message : 'Could not roll right now. Try again.');
+        } finally {
+          state.rolling = false;
+        }
+      });
+    }
+
+    const moveBtn = el('sx-move-on');
+    if (moveBtn) {
+      moveBtn.addEventListener('click', async () => {
+        moveBtn.disabled = true;
+        moveBtn.textContent = 'Finding a fresh card…';
+        try {
+          const out = await api(`/api/session/${state.id}/move-on`, { itemId: state.item.id });
+          if (out && out.state) {
+            state.session = out.state;
+            if (arenaApi) arenaApi.applyState(out.state);
+          }
+          if (out && out.question) {
+            showQuestion(out.question, out.item || state.item);
+            return;
+          }
+          refresh();
+        } catch (err) {
+          moveBtn.disabled = false;
+          moveBtn.textContent = 'Move on';
+          showError(err.message);
+        }
+      });
+    }
+
+    const retakeBtn = el('sx-retake-review');
+    if (retakeBtn) {
+      retakeBtn.addEventListener('click', async () => {
+        retakeBtn.disabled = true;
+        retakeBtn.textContent = 'Resetting review…';
+        try {
+          const out = await api(`/api/session/${state.id}/review/${state.item.id}/retake`, {});
+          if (out && out.state) applyState(out.state);
+          else refresh();
+        } catch (err) {
+          retakeBtn.disabled = false;
+          retakeBtn.textContent = 'Retake review';
+          showError(err.message);
+        }
+      });
+    }
+
+    const fbKeep = el('sx-fb-gate-keep');
+    if (fbKeep) {
+      fbKeep.addEventListener('click', () => {
+        const gate = el('sx-feedback-gate');
+        if (gate) gate.remove();
+        const banner = el('sx-gate');
+        if (banner) banner.hidden = true;
+        if (arenaApi && arenaApi.state) arenaApi.state.gateDismissed = arena && arena.rankedFloor ? arena.rankedFloor - 1 : 'all';
+      });
+    }
   }
 
   function advance(result) {
@@ -1512,6 +1743,8 @@
     el('sx-goal-label').textContent = sessionState.session.goal || 'Practice session';
     el('sx-track').textContent = sessionState.session.courseTitle || trackName(sessionState.session.track);
     el('sx-xp').textContent = `${sessionState.session.xpAwarded || 0} XP`;
+
+    if (window.SessionArena) window.SessionArena.applyState(sessionState);
 
     if (state.map) window.SessionMap && window.SessionMap.render(el('sx-map'), state.map, sessionState.session.track);
 
@@ -1605,6 +1838,8 @@
     el('sx-summary-next').textContent = (summary && summary.nextStep) || '';
 
     if (summary && summary.aiLine) showAiLine(summary.aiLine);
+
+    if (window.SessionArena) window.SessionArena.renderSummary(summary, session);
 
     const earned = state.lastEndReward || { xp: 0, gems: 0 };
     const xp = Number(earned.xp || 0) + Number((session && session.xpAwarded) || 0);
@@ -2081,6 +2316,7 @@
     coach.revision += 1;
     coach.step = step;
     section.hidden = false;
+    setHelpSheet(true);
     el('sx-coach-lead').textContent = coach.why;
     section.querySelectorAll('[data-step]').forEach((button) => {
       button.setAttribute('aria-pressed', String(button.dataset.step === step));
@@ -2518,6 +2754,7 @@
     const log = el(isLesson ? 'sx-lesson-ask-log' : 'sx-ask-log');
     if (!log || asking || !state.id) return;
     if (isLesson && el('sx-intro').hidden) return;
+    if (!isLesson) setHelpSheet(true);
     const card = state.question;
     const question = String(presetText || (input && input.value) || '').trim();
     if (!question) return;
@@ -2685,6 +2922,7 @@
 
   // -------------------------------------------------------------------- boot
   async function boot() {
+    initLoader();
     try {
       // ?session=<id> opens exactly that session, so the dashboard can resume any
       // one of them rather than always starting the newest. It asks the resume
@@ -2699,6 +2937,7 @@
           if (existing && existing.session) {
             applyState(existing);
             initVisual();
+            finishLoader();
             return;
           }
         } catch (_) {
@@ -2716,9 +2955,12 @@
       const sessionState = await api('/api/session/start', body);
       applyState(sessionState);
       initVisual();
+      finishLoader();
     } catch (err) {
       el('sx-loading').hidden = true;
-      showError(err.message || 'Could not start a session.');
+      const message = err.message || 'Could not start a session.';
+      showError(message);
+      failLoader(message);
     }
   }
 
@@ -2741,6 +2983,14 @@
 
   function wire() {
     wireShortcuts();
+    if (window.VeeFX && typeof window.VeeFX.createStage === 'function' && el('sx-fx')) {
+      state.fx = window.VeeFX.createStage(el('sx-fx'));
+    }
+    if (window.SessionArena) window.SessionArena.init();
+    const helpBtn = el('sx-help-btn');
+    if (helpBtn) helpBtn.addEventListener('click', () => setHelpSheet(!state.helpOpen));
+    const helpClose = el('sx-help-close');
+    if (helpClose) helpClose.addEventListener('click', () => setHelpSheet(false));
     const extendBtn = el('sx-extend');
     if (extendBtn) extendBtn.addEventListener('click', extendSession);
     const askBtn = el('sx-ask-btn');
@@ -2803,8 +3053,11 @@
       panel.hidden = !showing;
       mapToggle.setAttribute('aria-expanded', String(showing));
       mapToggle.textContent = showing ? 'Hide map' : 'Where I am';
-      if (showing && state.map) {
-        window.SessionMap && window.SessionMap.render(panel, state.map, state.session && state.session.session ? state.session.session.track : null);
+      if (showing) {
+        if (window.SessionArena) window.SessionArena.closeDrawer();
+        if (state.map) {
+          window.SessionMap && window.SessionMap.render(panel, state.map, state.session && state.session.session ? state.session.session.track : null);
+        }
       }
     });
 
