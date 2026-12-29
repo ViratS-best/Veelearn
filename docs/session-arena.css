@@ -194,7 +194,6 @@
   100% { transform: scale(1); }
 }
 
-.sx-voice,
 .sx-extend,
 .sx-menu-btn {
   min-height: 36px;
@@ -1360,7 +1359,6 @@ body.vfx-roll-open {
   .sx-chip,
   .sx-timer,
   .sx-xp,
-  .sx-voice,
   .sx-extend,
   .sx-menu-btn {
     min-height: 36px;

@@ -4,6 +4,12 @@
 
 ---
 
+### ✅ BACKEND DEPLOYED TO NEST (TTS REMOVED, ARENA TABLES CREATED)
+
+**Status**: LIVE 2026-12-29 — `bash publish-backend-nest.sh` deployed `veelearn-backend/` (master `ec4c7b1`) to Hack Club Nest. Unit `veelearn-api` is active; `https://api.veelearn.org/api/health` returns 200 and `/api/sponsorships` returns 200. The boot `ensureSessionSchema` pass created `arena_profiles`, `arena_pets`, `arena_rolls`, `arena_coin_events` and `arena_answer_events` in production. Checks: `GET /api/arena/me` and `/api/arena/leaderboard` return 401 without auth (routes live); `POST /api/session/1/tts` returns 404 and `tts.js` is absent on the server; the journal has no arena or deploy errors (only the existing SMTP, school-migration-skipped and superadmin warnings). Not done: frontend not redeployed to `gh-pages`; no signed-in session run on the live API.
+
+---
+
 ### ✅ COMPARISON PAGES ON THE SAME WHITE/WARM THEME AND SHARED NAVBAR
 
 **Status**: 2026-12-29 — repo changes only, not committed, not deployed, not live-verified.
@@ -44,7 +50,7 @@
 
 **Frontend**: new zero-dependency `session/vee-fx.js` canvas FX engine (12 pet families, eyes/accessories, flat locked silhouettes, 16-piece loader, luck-roll cinematic with skip, Ultra slow-mo white-out, Secret black hole + INFINITY slam, collect actions, merge/fuse/summary bursts, WebAudio SFX with persisted `veeFxMuted`, reduced-motion paths); new `session/arena.js`; rewritten full-page `session.html` (top HUD with progress/squad/coins/luck/level/timer, focus drawer, outgrown gate, help bottom sheet, bottom-sheet feedback with big verdict and "Try your luck", loader, roll overlay, summary stats/leaderboard); new `session-arena.css` (`session.css` untouched); `session-app.js` wired to FX and Arena with existing static hooks preserved. New `pets.html`/`pets.css`/`pets.js` (Collection of 64 with animated owned pets, locked silhouettes, filters, merge/fuse/auto-merge, milestones; Leaderboard all/week/collectors plus rare-pull feed; How it works odds table, luck curve, rules). `learner-shell.js` gains the Pets nav item (`pets.html`); `index.html` bumps `learner-shell.js?v=17`. Asset versions: `session/vee-fx.js?v=1`, `session/arena.js?v=1`, `session/session-app.js?v=34`, `session-arena.css?v=1`, `pets.js?v=1`, `pets.css?v=1`.
 
-**Not verified**: live backend against a real database (arena schema was not migrated in production), authenticated end-to-end session run, real mobile devices, long-run economy/odds tuning. `veelearn-backend/node_modules` was churned locally by `npm install` (to repair express/path-to-regexp for local tests) and is intentionally not committed.
+**Not verified**: authenticated end-to-end session run against the live backend (arena tables now exist in production; no signed-in session was run), real mobile devices, long-run economy/odds tuning. `veelearn-backend/node_modules` was churned locally by `npm install` (to repair express/path-to-regexp for local tests) and is intentionally not committed.
 
 ---
 

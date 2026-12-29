@@ -1900,10 +1900,6 @@ function createSessionEngine({ query, qbank, log, chatStream, impact, visualJobs
         let nextQuestion = null;
         let reviewResult = null;
 
-        // Cards the learner has actually answered in this session. `question_ids`
-        // is the unit's own question list (an outline unit seeds three of them), so
-        // it cannot be used to decide what was already served.
-        let asked = null;
         if (isReview) {
             // One pass per question: a wrong answer shows the solution and walks
             // on to the next unserved review card. No retry, no re-ask, no loop.
