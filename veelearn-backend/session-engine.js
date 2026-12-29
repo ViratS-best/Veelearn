@@ -16,6 +16,8 @@ const { leaksAnswer } = require('./session-ai');
 const veeSkill = require('./vee-teaching-skill');
 const toolDefs = require('./vee-tools');
 const { runVeeAgent } = require('./vee-agent');
+const createArena = require('./arena');
+const { reviewPassMark } = require('./outline');
 
 const TRACK_FALLBACK = 'math.g8';
 
@@ -30,8 +32,45 @@ const TRACK_FALLBACK = 'math.g8';
 const LESSON_MODEL = String(process.env.VEELEARN_LESSON_MODEL || '').trim() || 'anthropic/claude-haiku-5.5';
 const LESSON_REASONING = /^(openai\/gpt-6-luna|anthropic\/claude-haiku)/i.test(LESSON_MODEL) ? { effort: 'none' } : null;
 
-/** Unit reviews must clear this share of their questions to move on. */
-const REVIEW_PASS = 0.9;
+/** A unit review is at most six questions, taken once; 4 of 6 passes. */
+const REVIEW_MAX_QUESTIONS = 6;
+const REVIEW_DUE_QUESTIONS = 5;
+
+function reviewNeedFor(item) {
+    const stored = Math.max(1, Number((item && item.target_dots) || REVIEW_MAX_QUESTIONS));
+    return Math.min(REVIEW_MAX_QUESTIONS, stored);
+}
+
+function reviewPassMarkFor(item) {
+    const need = reviewNeedFor(item);
+    const stored = Number(item && item.pass_mark);
+    if (Number.isFinite(stored) && stored >= 1 && stored <= need) return stored;
+    return reviewPassMark(need);
+}
+
+function inactiveNextMove() {
+    return { outgrown: false, fromLevel: null, toLevel: null, message: '', cta: null };
+}
+
+function fallbackArenaOutcome(correct, questionLevel) {
+    return {
+        coinsEarned: 0,
+        totalCoins: 0,
+        lifetimeCoins: 0,
+        luckStreak: 0,
+        luckMultiplier: 1,
+        ranked: true,
+        practiceOnly: false,
+        reason: null,
+        questionLevel: questionLevel == null ? null : questionLevel,
+        rankedFloor: 1,
+        levelFit: 'at',
+        outgrown: false,
+        nextMove: inactiveNextMove(),
+        odds: null,
+        rollAvailable: !!correct
+    };
+}
 
 function parseJson(value, fallback) {
     if (value == null) return fallback;
@@ -176,8 +215,9 @@ function stripDrafting(text) {
     return kept.length ? kept.join(' ') : raw;
 }
 
-function createSessionEngine({ query, qbank, log, chatStream, impact, visualJobs, agentStreamChat } = {}) {
+function createSessionEngine({ query, qbank, log, chatStream, impact, visualJobs, agentStreamChat, arena: injectedArena } = {}) {
     const info = (log && log.info) || (() => {});
+    const arena = injectedArena || createArena({ query, log });
 
     // One pack per skill: the lesson the learner reads and the questions written
     // from it. Cached by (skill, mastery level), so a reload or a second learner
@@ -306,12 +346,13 @@ function createSessionEngine({ query, qbank, log, chatStream, impact, visualJobs
         );
         const mById = new Map(masteryRows.map((r) => [Number(r.skill_id), r]));
 
+        // Due reviews: at most one per session, five questions.
         const dueRows = await query(
             `SELECT r.skill_id
              FROM review_queue r
              JOIN skills s ON s.id = r.skill_id
              WHERE r.user_id = ? AND s.track = ? AND r.due_at <= NOW()
-             ORDER BY r.due_at ASC LIMIT 3`,
+             ORDER BY r.due_at ASC LIMIT 1`,
             [userId, track]
         );
         const dueIds = dueRows.map((r) => Number(r.skill_id));
@@ -367,7 +408,8 @@ function createSessionEngine({ query, qbank, log, chatStream, impact, visualJobs
                 skillId: Number(p.skill.id),
                 skill: p.skill,
                 isReview: p.isReview,
-                targetDots: Math.min(4, Number(p.skill.dot_target || 2)),
+                targetDots: p.isReview ? REVIEW_DUE_QUESTIONS : Math.min(4, Number(p.skill.dot_target || 2)),
+                passMark: p.isReview ? reviewPassMark(REVIEW_DUE_QUESTIONS) : null,
                 level: Number(m?.level || 0),
                 startTier: Math.min(4, Math.max(1, Number(m?.level || 0) + 1))
             };
@@ -423,7 +465,7 @@ function createSessionEngine({ query, qbank, log, chatStream, impact, visualJobs
 
     async function focusItems(sessionId) {
         return query(
-            `SELECT f.id, f.session_id, f.skill_id, f.ord, f.is_review, f.target_dots, f.status,
+            `SELECT f.id, f.session_id, f.skill_id, f.ord, f.is_review, f.target_dots, f.pass_mark, f.status,
                     f.correct_count, f.attempts, f.question_ids, f.review_pool, f.frame_md, f.unit_index, f.unit_label, f.current_question_id, f.started_at, f.completed_at,
                     s.name AS skill_name, s.code AS skill_code, s.track, s.intro_md
              FROM session_focus_items f
@@ -558,8 +600,8 @@ function createSessionEngine({ query, qbank, log, chatStream, impact, visualJobs
     const toppingUp = new Map();
     async function topUpReviewPool(item, items, userId, { write = true } = {}) {
         const pool = parseJson(item.review_pool, []).map(Number).filter(Boolean);
-        const need = Math.max(1, Number(item.target_dots || 18));
-        if (pool.length >= need + 4) return pool;
+        const need = reviewNeedFor(item);
+        if (pool.length >= need) return pool;
 
         const key = `${item.id}|${pool.length}|${write ? 'w' : 'b'}`;
         const running = toppingUp.get(key);
@@ -567,14 +609,17 @@ function createSessionEngine({ query, qbank, log, chatStream, impact, visualJobs
 
         const work = (async () => {
             const rows = items && items.length ? items : await focusItems(item.session_id);
-            const skills = [
-                ...new Set(
-                    (rows || [])
-                        .filter((row) => !Number(row.is_review) && Number(row.unit_index || 0) === Number(item.unit_index || 0))
-                        .map((row) => Number(row.skill_id))
-                        .filter(Boolean)
-                )
-            ];
+            const genericReview = !/^course\./.test(String(item.skill_code || ''));
+            const skills = genericReview
+                ? [Number(item.skill_id)].filter(Boolean)
+                : [
+                      ...new Set(
+                          (rows || [])
+                              .filter((row) => !Number(row.is_review) && Number(row.unit_index || 0) === Number(item.unit_index || 0))
+                              .map((row) => Number(row.skill_id))
+                              .filter(Boolean)
+                      )
+                  ];
             if (!skills.length) return pool;
 
             const marks = skills.map(() => '?').join(', ');
@@ -597,12 +642,12 @@ function createSessionEngine({ query, qbank, log, chatStream, impact, visualJobs
             // same skills, so a review is not the same three cards again. This is
             // the slow half, so a caller that must answer immediately passes
             // `write: false` and lets it run while the learner reads the card.
-            if (write && pool.length < need + 2) {
+            if (write && pool.length < need) {
                 try {
                     const writer = impact || require('./creator-impact')({ query, log });
                     if (writer && typeof writer.generateQuestionsForSkill === 'function') {
                         for (const skillId of skills) {
-                            if (pool.length >= need + 4) break;
+                            if (pool.length >= need) break;
                             const made = await writer.generateQuestionsForSkill(skillId, {
                                 count: 4,
                                 avoid: pool.slice(0, 8)
@@ -673,25 +718,21 @@ function createSessionEngine({ query, qbank, log, chatStream, impact, visualJobs
             const current = await qbank.getRaw(currentId);
             if (current) return qbank.toCard(current);
         }
-        if (ids.length) {
+        if (ids.length && !Number(item.is_review)) {
             // The list is the unit's own questions, not a record of what was asked,
             // so resuming a unit lands on a card the learner has not answered yet.
             // Returning the last entry re-asked the question they had just done.
             let asked = new Set();
-            if (!Number(item.is_review)) {
-                try {
-                    const rows = await query(
-                        'SELECT DISTINCT question_id FROM practice_attempts WHERE user_id = ? AND session_id = ?',
-                        [userId, item.session_id]
-                    );
-                    asked = new Set(rows.map((r) => Number(r.question_id)).filter(Boolean));
-                } catch (_) {
-                    asked = new Set();
-                }
+            try {
+                const rows = await query(
+                    'SELECT DISTINCT question_id FROM practice_attempts WHERE user_id = ? AND session_id = ?',
+                    [userId, item.session_id]
+                );
+                asked = new Set(rows.map((r) => Number(r.question_id)).filter(Boolean));
+            } catch (_) {
+                asked = new Set();
             }
-            const nextId = Number(item.is_review)
-                ? ids[ids.length - 1]
-                : ids.find((id) => !asked.has(Number(id)));
+            const nextId = ids.find((id) => !asked.has(Number(id)));
             if (nextId) {
                 const raw = await qbank.getRaw(nextId);
                 if (raw) return serve(raw, item);
@@ -728,27 +769,15 @@ function createSessionEngine({ query, qbank, log, chatStream, impact, visualJobs
                 info(`[session] unit pack skipped: ${e.message}`);
             }
         }
-        // A review serves a card the learner has not met yet, from a pool wider
-        // than the unit's own list — otherwise it is the same three questions again.
+        // A review walks its pool once, never re-asking a card back-to-back.
         if (Number(item.is_review)) {
-            // Bank cards are one quick query; the model's fresh MCQs are written
-            // while the learner reads this card, never before it appears.
             const pool = await topUpReviewPool(item, null, userId, { write: false });
             const served = ids.map(Number);
-            const asked = new Set();
-            try {
-                const rows = await query(
-                    'SELECT DISTINCT question_id FROM practice_attempts WHERE user_id = ? AND session_id = ?',
-                    [userId, item.session_id]
-                );
-                for (const row of rows) asked.add(Number(row.question_id));
-            } catch (_) {
-                /* an empty set only costs freshness, never a card */
-            }
             const open = (id) => !served.includes(Number(id));
-            // A card the learner has not answered in this unit first; a re-ask
-            // only when the widened pool is genuinely spent.
-            const fresh = pool.find((id) => open(id) && !asked.has(Number(id))) || pool.find(open);
+            let fresh = pool.find((id) => open(id) && Number(id) !== currentId);
+            if (!fresh && Number(item.attempts || 0) < reviewNeedFor(item)) {
+                fresh = pool.find((id) => Number(id) !== currentId);
+            }
             if (fresh) {
                 const raw = await qbank.getRaw(fresh);
                 if (raw) {
@@ -756,6 +785,7 @@ function createSessionEngine({ query, qbank, log, chatStream, impact, visualJobs
                     return serve(raw, item);
                 }
             }
+            return null;
         }
 
         let picked = await qbank.pickUnserved({ skillId: item.skill_id, exclude: [] });
@@ -1290,6 +1320,23 @@ function createSessionEngine({ query, qbank, log, chatStream, impact, visualJobs
                   })
                 : await mapFor(userId, track);
 
+        let arenaSummary = null;
+        try {
+            const arenaSkillId = item
+                ? question && question.skillId
+                    ? Number(question.skillId)
+                    : Number(item.skill_id)
+                : null;
+            arenaSummary = await arena.summaryFor(userId, {
+                courseId,
+                track: item && item.track ? item.track : track,
+                skillId: arenaSkillId
+            });
+        } catch (e) {
+            info(`[session] arena summary skipped: ${e.message}`);
+            arenaSummary = null;
+        }
+
         return {
             session: {
                 id: Number(session.id),
@@ -1340,12 +1387,13 @@ function createSessionEngine({ query, qbank, log, chatStream, impact, visualJobs
                       targetDots: Number(item.target_dots || 2),
                       correctCount: Number(item.correct_count || 0),
                       attempts: Number(item.attempts || 0),
-                      // A review stores how many correct answers it wants, not a dot target.
+                      // A review stores how many questions it serves, not a dot target.
                       needed: Number(item.is_review)
-                          ? Math.max(1, Number(item.target_dots || 18))
+                          ? reviewNeedFor(item)
                           : isCourseSkill(item)
                             ? Math.max(4, mastery.correctsNeeded(Number(item.target_dots || 3)))
                             : mastery.correctsNeeded(Number(item.target_dots || 2)),
+                      passMark: Number(item.is_review) ? reviewPassMarkFor(item) : null,
                       gate: GATE_LEVEL,
                       currentQuestionId: Number(item.current_question_id || 0) || null,
                       dots: mastery.dots(levelById.get(Number(item.skill_id)) || 0)
@@ -1355,6 +1403,7 @@ function createSessionEngine({ query, qbank, log, chatStream, impact, visualJobs
             course: frame,
             sprint: !!Number(session.sprint || 0),
             map,
+            arena: arenaSummary,
             summary: summaryRows[0] ? { text: summaryRows[0].summary, nextStep: summaryRows[0].next_step } : null,
             progress: { done, total: items.length }
         };
@@ -1510,14 +1559,15 @@ function createSessionEngine({ query, qbank, log, chatStream, impact, visualJobs
             const frameDigest = p.frame && p.frame.digest ? String(p.frame.digest) : null;
             await query(
                 `INSERT INTO session_focus_items
-                    (session_id, skill_id, ord, is_review, target_dots, status, correct_count, attempts, question_ids, review_pool, frame_md, unit_index, unit_label)
-                 VALUES (?, ?, ?, ?, ?, 'pending', 0, 0, ?, ?, ?, ?, ?)`,
+                    (session_id, skill_id, ord, is_review, target_dots, pass_mark, status, correct_count, attempts, question_ids, review_pool, frame_md, unit_index, unit_label)
+                 VALUES (?, ?, ?, ?, ?, ?, 'pending', 0, 0, ?, ?, ?, ?, ?)`,
                 [
                     sessionId,
                     p.skillId,
                     i,
                     p.isReview ? 1 : 0,
-                    p.targetDots,
+                    p.isReview ? Math.min(REVIEW_MAX_QUESTIONS, Math.max(1, Number(p.targetDots || REVIEW_MAX_QUESTIONS))) : p.targetDots,
+                    p.isReview ? Number(p.passMark || reviewPassMark(Math.min(REVIEW_MAX_QUESTIONS, Number(p.targetDots || REVIEW_MAX_QUESTIONS)))) : null,
                     JSON.stringify(p.isReview ? [] : seeded.length ? seeded.map(Number) : q ? [Number(q.id)] : []),
                     p.isReview && seeded.length ? JSON.stringify(seeded.map(Number)) : null,
                     frameDigest,
@@ -1636,6 +1686,72 @@ function createSessionEngine({ query, qbank, log, chatStream, impact, visualJobs
         };
     }
 
+    /** Skills whose review questions were answered wrong (latest attempt per card). */
+    async function missedSkillsForReview(userId, sessionId, servedIds) {
+        const ids = [...new Set((servedIds || []).map(Number).filter(Boolean))];
+        if (!ids.length) return [];
+        const marks = ids.map(() => '?').join(', ');
+        let rows = [];
+        try {
+            rows = await query(
+                `SELECT question_id, correct FROM practice_attempts
+                 WHERE user_id = ? AND session_id = ? AND question_id IN (${marks})
+                 ORDER BY id ASC`,
+                [userId, sessionId, ...ids]
+            );
+        } catch (e) {
+            info(`[session] review misses skipped: ${e.message}`);
+            return [];
+        }
+        const latest = new Map();
+        for (const row of rows || []) latest.set(Number(row.question_id), Number(row.correct) ? 1 : 0);
+        const missedIds = [...latest.entries()].filter(([, ok]) => !ok).map(([id]) => id);
+        if (!missedIds.length) return [];
+        const qmarks = missedIds.map(() => '?').join(', ');
+        let qrows = [];
+        try {
+            qrows = await query(`SELECT id, skill_id FROM qbank_items WHERE id IN (${qmarks})`, missedIds);
+        } catch (_) {
+            qrows = [];
+        }
+        const skillIds = [...new Set((qrows || []).map((r) => Number(r.skill_id)).filter(Boolean))];
+        if (!skillIds.length) return [];
+        const smarks = skillIds.map(() => '?').join(', ');
+        let srows = [];
+        try {
+            srows = await query(`SELECT id, name FROM skills WHERE id IN (${smarks})`, skillIds);
+        } catch (_) {
+            srows = [];
+        }
+        const nameById = new Map((srows || []).map((r) => [Number(r.id), r.name]));
+        return skillIds.map((id) => ({ skillId: id, name: nameById.get(id) || `Skill ${id}` }));
+    }
+
+    /** Missed review skills come back tomorrow; nothing else is reset. */
+    async function scheduleMissedReviews(userId, missedSkills) {
+        if (!missedSkills || !missedSkills.length) return;
+        const dueAt = new Date(Date.now() + 86400000).toISOString();
+        for (const skill of missedSkills) {
+            try {
+                const existing = await query('SELECT id FROM review_queue WHERE user_id = ? AND skill_id = ? LIMIT 1', [
+                    userId,
+                    skill.skillId
+                ]);
+                if (existing && existing.length) {
+                    await query('UPDATE review_queue SET due_at = ?, reps = 0 WHERE id = ?', [dueAt, existing[0].id]);
+                } else {
+                    await query(
+                        `INSERT INTO review_queue (user_id, skill_id, due_at, ease, reps, verify_independently)
+                         VALUES (?, ?, ?, 2.5, 0, 0)`,
+                        [userId, skill.skillId, dueAt]
+                    );
+                }
+            } catch (e) {
+                info(`[session] missed review schedule skipped: ${e.message}`);
+            }
+        }
+    }
+
     // ----------------------------------------------------------------- answer
     async function answer(userId, sessionId, { itemId, questionId, answer, ms, hints } = {}) {
         const session = await sessionRow(userId, sessionId);
@@ -1695,27 +1811,55 @@ function createSessionEngine({ query, qbank, log, chatStream, impact, visualJobs
 
         const m = await applyMastery(userId, raw.skill_id, { correct, tier: raw.tier, assistance });
 
+        // ---- arena: streak, level gate, coins (server-authoritative)
+        let arenaCtx = { questionLevel: null, track: item.track || null };
+        try {
+            arenaCtx = await arena.questionContext({
+                courseId: session.course_id != null ? Number(session.course_id) : null,
+                rawSkillId: raw.skill_id,
+                track: item.track || null
+            });
+        } catch (e) {
+            info(`[session] arena level lookup skipped: ${e.message}`);
+        }
+        let arenaOutcome;
+        try {
+            arenaOutcome = await arena.recordAnswer(userId, {
+                sessionId,
+                questionId: raw.id,
+                level: arenaCtx.questionLevel,
+                correct,
+                ms: Number(ms) || 0,
+                hints: hintsUsed,
+                track: item.track || null,
+                courseId: session.course_id != null ? Number(session.course_id) : null
+            });
+        } catch (e) {
+            info(`[session] arena record skipped: ${e.message}`);
+            arenaOutcome = fallbackArenaOutcome(correct, arenaCtx.questionLevel);
+        }
+
         // ---- item progression
-        // A review item stores the number of correct answers it wants (about 90% of
-        // its pool) rather than a dot target, so it can ask for ~18 of 20.
-        // A course unit closes on mastery, not on a count of easy corrects: four
-        // corrects at the unit's own difficulty *and* level 3 of 4. Three tier-1
-        // answers used to finish a unit at 2/4 dots and move the learner on.
+        // A review is a short checkpoint: up to six distinct questions, one pass
+        // each, 4 of 6 to pass. A course unit closes on mastery, not on a count of
+        // easy corrects: four corrects at the unit's own difficulty *and* level 3
+        // of 4. Three tier-1 answers used to finish a unit at 2/4 dots.
         const courseItem = isCourseSkill(item);
-        // A unit review is a test of the unit, not of its synthetic skill: gating it
-        // on that skill's mastery would mean a review could never close.
+        const isReview = !!Number(item.is_review);
         const gateApplies = courseItem && !Number(item.is_review);
-        const need = Number(item.is_review)
-            ? Math.max(1, Number(item.target_dots || 18))
+        const need = isReview
+            ? reviewNeedFor(item)
             : courseItem
               ? Math.max(4, mastery.correctsNeeded(Number(item.target_dots || 3)))
               : mastery.correctsNeeded(Number(item.target_dots || 2));
+        const passMark = isReview ? reviewPassMarkFor(item) : null;
         const correctCount = Number(item.correct_count || 0) + (correct ? 1 : 0);
         const attempts = Number(item.attempts || 0) + 1;
-        let itemDone = correct && correctCount >= need && (!gateApplies || m.levelAfter >= GATE_LEVEL);
+        let itemDone = false;
 
         let next = 'retry';
         let nextQuestion = null;
+        let reviewResult = null;
 
         // Cards the learner has actually answered in this session. `question_ids`
         // is the unit's own question list (an outline unit seeds three of them), so
@@ -1732,44 +1876,67 @@ function createSessionEngine({ query, qbank, log, chatStream, impact, visualJobs
             return asked;
         };
 
-        if (correct) {
+        if (isReview) {
+            // One pass per question: a wrong answer shows the solution and walks
+            // on to the next unserved review card. No retry, no re-ask, no loop.
+            const storedPool = parseJson(item.review_pool, []).map(Number).filter(Boolean);
+            let pool = storedPool.length ? storedPool : parseJson(item.question_ids, []).map(Number).filter(Boolean);
+            const isOpen = (id) => !servedIds.includes(Number(id)) && Number(id) !== Number(raw.id);
+            let unserved = pool.filter(isOpen);
+            if (!unserved.length && attempts < need) {
+                const grown = await topUpReviewPool(item, items, userId, { write: false });
+                const grownIds = (grown || []).map(Number).filter(Boolean);
+                if (grownIds.length) pool = grownIds;
+                unserved = pool.filter(isOpen);
+                Promise.resolve(topUpReviewPool(item, items, userId)).catch(() => {});
+            }
+            if (unserved.length && attempts < need) {
+                const rawNext = await qbank.getRaw(unserved[0]);
+                if (rawNext) nextQuestion = rawNext;
+            }
+            if (nextQuestion) {
+                next = 'more';
+                itemDone = false;
+            } else {
+                // Attempts reached the target or the pool is spent: done either way.
+                itemDone = true;
+                next = 'advance';
+            }
+            if (itemDone) {
+                const passed = correctCount >= passMark;
+                let missedSkills = [];
+                if (!passed) {
+                    missedSkills = await missedSkillsForReview(userId, sessionId, servedIds);
+                    await scheduleMissedReviews(userId, missedSkills);
+                }
+                reviewResult = {
+                    passed,
+                    score: correctCount,
+                    total: attempts,
+                    needed: need,
+                    passMark,
+                    missedSkills
+                };
+                // A finished unit review must not leave a duplicate review card behind.
+                try {
+                    await query(
+                        `UPDATE session_focus_items
+                         SET status = 'done', completed_at = COALESCE(completed_at, NOW())
+                         WHERE session_id = ? AND unit_index = ? AND is_review = 1 AND id <> ?
+                           AND status IN ('pending', 'active')`,
+                        [sessionId, Number(item.unit_index || 0), item.id]
+                    );
+                } catch (err) {
+                    info(`[session] stale review cleanup skipped: ${err.message}`);
+                }
+                info(
+                    `[session] unit ${Number(item.unit_index || 0)} review ${passed ? 'passed' : 'failed'} ${correctCount}/${attempts}`
+                );
+            }
+        } else if (correct) {
+            itemDone = correctCount >= need && (!gateApplies || m.levelAfter >= GATE_LEVEL);
             if (itemDone) {
                 next = 'advance';
-            } else if (Number(item.is_review)) {
-                // A review walks its own pool, so twenty correct answers mean twenty
-                // different questions instead of one skill on repeat.
-                const storedPool = parseJson(item.review_pool, []).map(Number);
-                const pool = storedPool.length ? storedPool : parseJson(item.question_ids, []).map(Number);
-                const answered = await answeredCards();
-                const isOpen = (id) => !servedIds.includes(Number(id));
-                let unserved = pool.filter((id) => isOpen(id) && !answered.has(Number(id)));
-                if (!unserved.length) {
-                    // Every card in the pool has been served: widen it from the bank
-                    // now, and ask the model for more while the learner works, so
-                    // the next card is fresh without this answer waiting on a model.
-                    const grown = await topUpReviewPool(item, items, userId, { write: false });
-                    unserved = grown.filter((id) => isOpen(id) && !answered.has(Number(id)));
-                    Promise.resolve(topUpReviewPool(item, items, userId)).catch(() => {});
-                }
-                if (!unserved.length) unserved = pool.filter(isOpen);
-                if (unserved.length) {
-                    const rawNext = await qbank.getRaw(unserved[0]);
-                    nextQuestion = rawNext ? qbank.toCard(rawNext) : null;
-                }
-                if (nextQuestion) {
-                    next = 'more';
-                } else if (correctCount < need) {
-                    // Every pool card has been seen but the bar is not met yet, so
-                    // re-ask one rather than ending the review early or deadlocking.
-                    const again = pool.find((id) => Number(id) !== Number(raw.id));
-                    const rawAgain = again ? await qbank.getRaw(again) : null;
-                    nextQuestion = rawAgain ? qbank.toCard(rawAgain) : null;
-                    next = nextQuestion ? 'more' : 'retry';
-                } else {
-                    // The pool is spent and the bar is met: score it against 90%.
-                    itemDone = true;
-                    next = 'advance';
-                }
             } else {
                 next = 'more';
                 // Only the cards the learner actually answered are off the table, so
@@ -1821,101 +1988,16 @@ function createSessionEngine({ query, qbank, log, chatStream, impact, visualJobs
         } else if (priorAttempts > 0) {
             // Taught once already — hand back a variant one tier easier.
             next = 'variant';
-            nextQuestion = await qbank.pick({ skillId: raw.skill_id, tier: Math.max(1, Number(raw.tier) - 1), userId });
-        }
-
-        // The 90% gate. Passing closes any review left over from an earlier failure;
-        // failing puts the unit's skills back and re-queues exactly one review,
-        // reusing a pending one instead of stacking a fresh card each time.
-        let reviewRetry = false;
-        if (correct && itemDone && Number(item.is_review)) {
-            const accuracy = attempts ? correctCount / attempts : 1;
-            const unitIndex = Number(item.unit_index || 0);
-            if (accuracy < REVIEW_PASS) {
-                reviewRetry = true;
-                next = 'review';
-                try {
-                    await query(
-                        `UPDATE session_focus_items
-                         SET status = 'pending', correct_count = 0, attempts = 0, completed_at = NULL
-                         WHERE session_id = ? AND unit_index = ? AND is_review = 0`,
-                        [sessionId, unitIndex]
-                    );
-                    const pending = await query(
-                        `SELECT id FROM session_focus_items
-                         WHERE session_id = ? AND unit_index = ? AND is_review = 1 AND id <> ?
-                           AND status IN ('pending', 'active')
-                         ORDER BY ord ASC LIMIT 1`,
-                        [sessionId, unitIndex, item.id]
-                    );
-                    if (pending.length) {
-                        await query(
-                            `UPDATE session_focus_items
-                             SET status = 'pending', correct_count = 0, attempts = 0, completed_at = NULL
-                             WHERE id = ?`,
-                            [pending[0].id]
-                        );
-                    } else {
-                        const maxRows = await query(
-                            'SELECT COALESCE(MAX(ord), 0) AS m FROM session_focus_items WHERE session_id = ?',
-                            [sessionId]
-                        );
-                        const nextOrd = Number(maxRows[0] && maxRows[0].m ? maxRows[0].m : 0) + 1;
-                        // A retake draws from the whole unit again, not only the cards the
-                        // failed attempt happened to serve, and asks for 90% of that pool.
-                        const unitRows = await query(
-                            `SELECT question_ids FROM session_focus_items
-                             WHERE session_id = ? AND unit_index = ? AND is_review = 0
-                             ORDER BY ord ASC`,
-                            [sessionId, unitIndex]
-                        );
-                        let retakePool = [];
-                        for (const row of unitRows) {
-                            for (const qid of parseJson(row.question_ids, [])) {
-                                if (!retakePool.includes(Number(qid))) retakePool.push(Number(qid));
-                            }
-                        }
-                        retakePool = retakePool.slice(0, 20);
-                        if (!retakePool.length) retakePool = parseJson(item.question_ids, []).map(Number);
-                        const retakeTarget = Math.max(
-                            1,
-                            Math.min(retakePool.length, Math.ceil(retakePool.length * REVIEW_PASS))
-                        );
-                        await query(
-                            `INSERT INTO session_focus_items
-                                (session_id, skill_id, ord, is_review, target_dots, status, correct_count, attempts, question_ids, review_pool, frame_md, unit_index, unit_label)
-                             VALUES (?, ?, ?, 1, ?, 'pending', 0, 0, ?, ?, ?, ?, ?)`,
-                            [
-                                sessionId,
-                                item.skill_id,
-                                nextOrd,
-                                retakeTarget,
-                                JSON.stringify([]),
-                                JSON.stringify(retakePool),
-                                item.frame_md,
-                                unitIndex,
-                                item.unit_label || null
-                            ]
-                        );
-                    }
-                    info(`[session] unit ${unitIndex} review failed at ${Math.round(accuracy * 100)}% — skills reset`);
-                } catch (err) {
-                    info(`[session] review reset skipped: ${err.message}`);
-                }
-            } else {
-                // A passed unit must not leave a duplicate review card behind.
-                try {
-                    await query(
-                        `UPDATE session_focus_items
-                         SET status = 'done', completed_at = COALESCE(completed_at, NOW())
-                         WHERE session_id = ? AND unit_index = ? AND is_review = 1 AND id <> ?
-                           AND status IN ('pending', 'active')`,
-                        [sessionId, unitIndex, item.id]
-                    );
-                } catch (err) {
-                    info(`[session] stale review cleanup skipped: ${err.message}`);
-                }
-            }
+            const variantRaw = await qbank.pick({
+                skillId: raw.skill_id,
+                tier: Math.max(1, Number(raw.tier) - 1),
+                userId
+            });
+            const seen = await answeredCards();
+            nextQuestion =
+                variantRaw && Number(variantRaw.id) !== Number(raw.id) && !seen.has(Number(variantRaw.id))
+                    ? variantRaw
+                    : null;
         }
 
         if (nextQuestion && !Number(item.is_review) && (await answeredCards()).has(Number(nextQuestion.id))) {
@@ -1974,10 +2056,26 @@ function createSessionEngine({ query, qbank, log, chatStream, impact, visualJobs
             (o) => String(o.k).toUpperCase() === given
         );
 
-        const showSolution = !correct && priorAttempts > 0;
+        const showSolution = !correct && (priorAttempts > 0 || isReview);
         const why = correct ? '' : qbank.whyFor(raw, given);
         const nextCard = nextQuestion ? qbank.toCard(nextQuestion) : null;
         const hintsForCard = hintLadder(raw);
+        const arenaPayload = {
+            coinsEarned: Number(arenaOutcome.coinsEarned || 0),
+            totalCoins: Number(arenaOutcome.totalCoins || 0),
+            lifetimeCoins: Number(arenaOutcome.lifetimeCoins || 0),
+            luckStreak: Number(arenaOutcome.luckStreak || 0),
+            luckMultiplier: Number(arenaOutcome.luckMultiplier || 1),
+            rollAvailable: !!(arenaOutcome.ranked && correct),
+            practiceOnly: !!arenaOutcome.practiceOnly,
+            reason: arenaOutcome.reason || null,
+            questionLevel: arenaOutcome.questionLevel == null ? null : Number(arenaOutcome.questionLevel),
+            rankedFloor: Number(arenaOutcome.rankedFloor || 1),
+            levelFit: arenaOutcome.levelFit || 'at',
+            outgrown: !!arenaOutcome.outgrown,
+            nextMove: arenaOutcome.nextMove || inactiveNextMove(),
+            odds: arenaOutcome.odds || null
+        };
 
         return {
             ok: true,
@@ -1993,6 +2091,8 @@ function createSessionEngine({ query, qbank, log, chatStream, impact, visualJobs
             solution: showSolution ? qbank.solutionFor(raw) : null,
             next,
             question: nextCard,
+            review: reviewResult,
+            arena: arenaPayload,
             item: {
                 id: Number(item.id),
                 skillId: Number(raw.skill_id),
@@ -2000,10 +2100,12 @@ function createSessionEngine({ query, qbank, log, chatStream, impact, visualJobs
                 correctCount,
                 attempts,
                 needed: need,
+                passMark,
                 done: itemDone
             },
             trace: {
                 need,
+                passMark,
                 correctCount,
                 attempts,
                 served: servedIds.length,
@@ -2064,6 +2166,163 @@ function createSessionEngine({ query, qbank, log, chatStream, impact, visualJobs
         const done = items.filter((i) => i.status === 'done').length;
         const pending = items.filter((i) => i.status === 'pending' || i.status === 'active').length - 1;
         return { ok: true, remaining: Math.max(0, pending), done, total: items.length, state: await state(userId, sessionId) };
+    }
+
+    /**
+     * "Move on" after a second miss: serve a fresh card while the item stays
+     * active. Never loops the same card; if nothing fresh exists the page refreshes.
+     */
+    async function moveOn(userId, sessionId, { itemId } = {}) {
+        const session = await sessionRow(userId, sessionId);
+        if (!session) return { error: 404, message: 'Session not found' };
+        if (session.status !== 'active') return { error: 409, message: 'This session is not active' };
+        await touch(session);
+        const items = await focusItems(sessionId);
+        const item = items.find((i) => Number(i.id) === Number(itemId));
+        if (!item) return { error: 400, message: 'Unknown focus item' };
+        if (item.status !== 'pending' && item.status !== 'active') {
+            return { error: 409, message: 'That focus item is already done' };
+        }
+
+        const servedIds = parseJson(item.question_ids, []).map(Number).filter(Boolean);
+        const currentId = Number(item.current_question_id || 0);
+        let seen = new Set();
+        try {
+            const rows = await query(
+                'SELECT DISTINCT question_id FROM practice_attempts WHERE user_id = ? AND session_id = ?',
+                [userId, sessionId]
+            );
+            seen = new Set(rows.map((r) => Number(r.question_id)).filter(Boolean));
+        } catch (_) {
+            seen = new Set();
+        }
+
+        let nextRaw = null;
+        if (Number(item.is_review)) {
+            const pool = parseJson(item.review_pool, [])
+                .map(Number)
+                .filter(Boolean)
+                .concat(parseJson(item.question_ids, []).map(Number).filter(Boolean));
+            const freshId = [...new Set(pool)].find((id) => id !== currentId && !seen.has(id)) ||
+                [...new Set(pool)].find((id) => id !== currentId && !servedIds.includes(id));
+            if (freshId) nextRaw = await qbank.getRaw(freshId);
+        } else {
+            const pending = servedIds.filter((id) => !seen.has(id) && id !== currentId);
+            if (pending.length) nextRaw = await qbank.getRaw(pending[0]);
+            if (!nextRaw) {
+                nextRaw = await qbank.pickUnserved({
+                    skillId: Number(item.skill_id),
+                    exclude: [...new Set([...seen, ...servedIds, currentId])].filter(Boolean)
+                });
+            }
+            if (!nextRaw) nextRaw = await qbank.pick({ skillId: Number(item.skill_id), tier: 1, userId });
+            if (nextRaw && (seen.has(Number(nextRaw.id)) || Number(nextRaw.id) === currentId)) nextRaw = null;
+            if (!nextRaw && isCourseSkill(item)) {
+                try {
+                    const madeIds = await packs.moreQuestions({
+                        skillId: item.skill_id,
+                        learnerLevel: await learnerLevelFor(userId, item.skill_id),
+                        title: item.skill_name,
+                        scope: item.frame_md || item.intro_md || '',
+                        unitLabel: item.unit_label || '',
+                        targetTier: Math.min(4, Math.max(2, Number(item.target_dots || 3))),
+                        count: 3,
+                        force: true
+                    });
+                    const freshId = (madeIds || []).find((id) => !seen.has(Number(id)) && Number(id) !== currentId);
+                    if (freshId) nextRaw = await qbank.getRaw(freshId);
+                } catch (e) {
+                    info(`[session] move-on pack questions skipped: ${e.message}`);
+                }
+            }
+        }
+
+        if (!nextRaw) {
+            const st = await state(userId, sessionId, { ensure: false });
+            return { ok: true, next: 'refresh', question: null, state: st };
+        }
+        const card = await serve(nextRaw, item);
+        await query("UPDATE session_focus_items SET status = 'active' WHERE id = ?", [item.id]);
+        const seq = await nextSeq(sessionId);
+        await logEvent(sessionId, seq, 'move_on', item.skill_id, Number(nextRaw.id), { itemId: Number(item.id) });
+        const st = await state(userId, sessionId, { ensure: false });
+        return {
+            ok: true,
+            next: 'more',
+            question: card,
+            item: {
+                id: Number(item.id),
+                skillId: Number(item.skill_id),
+                name: item.skill_name,
+                done: false
+            },
+            state: st
+        };
+    }
+
+    /**
+     * Optional review retake: resets only that review item (fresh pool subset).
+     * Unit skills are never touched, and no new review row is inserted.
+     */
+    async function retakeReview(userId, sessionId, itemId) {
+        const session = await sessionRow(userId, sessionId);
+        if (!session) return { error: 404, message: 'Session not found' };
+        if (session.status !== 'active') return { error: 409, message: 'This session is not active' };
+        await touch(session);
+        const items = await focusItems(sessionId);
+        const item = items.find((i) => Number(i.id) === Number(itemId));
+        if (!item) return { error: 400, message: 'Unknown focus item' };
+        if (!Number(item.is_review)) return { error: 400, message: 'Only a review can be retaken' };
+
+        const unitIndex = Number(item.unit_index || 0);
+        let pool = [];
+        if (/^course\./.test(String(item.skill_code || ''))) {
+            for (const row of items) {
+                if (Number(row.is_review) || Number(row.unit_index || 0) !== unitIndex) continue;
+                for (const qid of parseJson(row.question_ids, [])) {
+                    const n = Number(qid);
+                    if (n && !pool.includes(n)) pool.push(n);
+                }
+            }
+        } else {
+            try {
+                const rows = await query(
+                    'SELECT id FROM qbank_items WHERE skill_id = ? AND live = TRUE ORDER BY tier ASC, id ASC LIMIT 60',
+                    [item.skill_id]
+                );
+                pool = (rows || []).map((r) => Number(r.id)).filter(Boolean);
+            } catch (_) {
+                pool = [];
+            }
+        }
+        if (pool.length < 2) {
+            pool = [
+                ...new Set([
+                    ...pool,
+                    ...parseJson(item.review_pool, []).map(Number).filter(Boolean),
+                    ...parseJson(item.question_ids, []).map(Number).filter(Boolean)
+                ])
+            ];
+        }
+        const offset = pool.length ? (Number(item.attempts || 0) + 1) % pool.length : 0;
+        const rotated = pool.slice(offset).concat(pool.slice(0, offset));
+        const need = Math.min(rotated.length, REVIEW_MAX_QUESTIONS);
+        if (!need) return { error: 409, message: 'This review has no questions to retake' };
+        const passMark = reviewPassMark(need);
+        await query(
+            `UPDATE session_focus_items
+             SET status = 'pending', correct_count = 0, attempts = 0, question_ids = '[]', review_pool = ?,
+                 target_dots = ?, pass_mark = ?, current_question_id = NULL, completed_at = NULL, started_at = NULL
+             WHERE id = ?`,
+            [JSON.stringify(rotated.slice(0, 20)), need, passMark, item.id]
+        );
+        await query('UPDATE sessions SET last_active_at = NOW() WHERE id = ?', [sessionId]);
+        await logEvent(sessionId, await nextSeq(sessionId), 'review.retake', item.skill_id, null, {
+            itemId: Number(item.id),
+            need
+        });
+        const st = await state(userId, sessionId);
+        return { ok: true, item: { id: Number(item.id), needed: need, passMark }, state: st };
     }
 
     // -------------------------------------------------------------------- end
@@ -2223,7 +2482,7 @@ function createSessionEngine({ query, qbank, log, chatStream, impact, visualJobs
         }));
     }
 
-    return { active, answer, end, extend, hint, history, mapFor, rate, resume, skip, start, state, teach };
+    return { active, answer, end, extend, hint, history, mapFor, moveOn, rate, resume, retakeReview, skip, start, state, teach };
 }
 
 module.exports = createSessionEngine;

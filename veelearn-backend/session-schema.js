@@ -331,6 +331,76 @@ const TABLES = [
         created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
         INDEX idx_assign_teacher (teacher_id, created_at),
         INDEX idx_assign_class (class_code, status)
+    )`,
+
+    // ---- Arena: coins, luck streaks, pets, rolls, leaderboard ledger --------
+    `CREATE TABLE IF NOT EXISTS arena_profiles (
+        user_id INT PRIMARY KEY,
+        coins BIGINT DEFAULT 0,
+        lifetime_coins BIGINT DEFAULT 0,
+        luck_streak INT DEFAULT 0,
+        ranked_floor SMALLINT DEFAULT 1,
+        outgrown SMALLINT DEFAULT 0,
+        outgrown_from SMALLINT NULL,
+        floor_since_id BIGINT NULL,
+        floor_updated_at TIMESTAMP NULL,
+        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+        updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+        INDEX idx_arena_coins (lifetime_coins)
+    )`,
+
+    `CREATE TABLE IF NOT EXISTS arena_pets (
+        id INT AUTO_INCREMENT PRIMARY KEY,
+        user_id INT NOT NULL,
+        creature_id VARCHAR(48) NOT NULL,
+        variant VARCHAR(16) DEFAULT 'normal',
+        stars SMALLINT DEFAULT 1,
+        copies INT DEFAULT 1,
+        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+        updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+        UNIQUE KEY uniq_arena_pet (user_id, creature_id, variant),
+        INDEX idx_arena_pets_user (user_id)
+    )`,
+
+    `CREATE TABLE IF NOT EXISTS arena_rolls (
+        id INT AUTO_INCREMENT PRIMARY KEY,
+        user_id INT NOT NULL,
+        session_id INT NULL,
+        question_id INT NOT NULL,
+        creature_id VARCHAR(48) NOT NULL,
+        rarity VARCHAR(16) NOT NULL,
+        variant VARCHAR(16) DEFAULT 'normal',
+        base_odds INT NOT NULL,
+        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+        UNIQUE KEY uniq_arena_roll (user_id, question_id),
+        INDEX idx_arena_rolls_rarity (rarity, created_at),
+        INDEX idx_arena_rolls_user (user_id, created_at)
+    )`,
+
+    `CREATE TABLE IF NOT EXISTS arena_coin_events (
+        id INT AUTO_INCREMENT PRIMARY KEY,
+        user_id INT NOT NULL,
+        amount INT NOT NULL,
+        source VARCHAR(24) DEFAULT 'ranked_answer',
+        session_id INT NULL,
+        question_id INT NULL,
+        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+        INDEX idx_arena_coin_user (user_id, created_at),
+        INDEX idx_arena_coin_week (created_at)
+    )`,
+
+    `CREATE TABLE IF NOT EXISTS arena_answer_events (
+        id INT AUTO_INCREMENT PRIMARY KEY,
+        user_id INT NOT NULL,
+        session_id INT NULL,
+        question_id INT NULL,
+        level SMALLINT NULL,
+        correct SMALLINT DEFAULT 0,
+        ms INT DEFAULT 0,
+        hints SMALLINT DEFAULT 0,
+        ranked SMALLINT DEFAULT 0,
+        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+        INDEX idx_arena_answer_user (user_id, id)
     )`
 ];
 
@@ -345,7 +415,14 @@ const INDEXES = [
     'CREATE INDEX IF NOT EXISTS idx_attempts_unseen2 ON practice_attempts (user_id, question_id)',
     'CREATE INDEX IF NOT EXISTS idx_review_due2 ON review_queue (user_id, due_at)',
     'CREATE INDEX IF NOT EXISTS idx_cards_due2 ON session_flashcards (user_id, due_at)',
-    'CREATE INDEX IF NOT EXISTS idx_impact_course2 ON creator_impact_ledger (course_id, created_at)'
+    'CREATE INDEX IF NOT EXISTS idx_impact_course2 ON creator_impact_ledger (course_id, created_at)',
+    'CREATE INDEX IF NOT EXISTS idx_arena_coins ON arena_profiles (lifetime_coins)',
+    'CREATE INDEX IF NOT EXISTS idx_arena_pets_user ON arena_pets (user_id)',
+    'CREATE INDEX IF NOT EXISTS idx_arena_rolls_rarity ON arena_rolls (rarity, created_at)',
+    'CREATE INDEX IF NOT EXISTS idx_arena_rolls_user ON arena_rolls (user_id, created_at)',
+    'CREATE INDEX IF NOT EXISTS idx_arena_coin_user ON arena_coin_events (user_id, created_at)',
+    'CREATE INDEX IF NOT EXISTS idx_arena_coin_week ON arena_coin_events (created_at)',
+    'CREATE INDEX IF NOT EXISTS idx_arena_answer_user ON arena_answer_events (user_id, id)'
 ];
 
 const ALTERS = [
@@ -375,7 +452,11 @@ const ALTERS = [
     "ALTER TABLE qbank_items ADD COLUMN IF NOT EXISTS attribution VARCHAR(200) NULL",
     // Ordered teaching blocks (markdown + visual refs) for lessons written by
     // the tool agent. `lesson_md` stays as the derived plain-text view.
-    "ALTER TABLE unit_packs ADD COLUMN IF NOT EXISTS lesson_blocks LONGTEXT NULL"
+    "ALTER TABLE unit_packs ADD COLUMN IF NOT EXISTS lesson_blocks LONGTEXT NULL",
+    'ALTER TABLE arena_profiles ADD COLUMN IF NOT EXISTS outgrown SMALLINT DEFAULT 0',
+    'ALTER TABLE arena_profiles ADD COLUMN IF NOT EXISTS outgrown_from SMALLINT NULL',
+    'ALTER TABLE arena_profiles ADD COLUMN IF NOT EXISTS floor_since_id BIGINT NULL',
+    'ALTER TABLE session_focus_items ADD COLUMN IF NOT EXISTS pass_mark SMALLINT NULL'
 ];
 
 function loadSeed() {

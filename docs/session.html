@@ -18,6 +18,7 @@
     <script defer src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-svg.js"></script>
     <link rel="stylesheet" href="styles-learner-shell.css?v=24">
     <link rel="stylesheet" href="session.css?v=26">
+    <link rel="stylesheet" href="session-arena.css?v=1">
     <script>
       // Match the dashboard theme the learner bought in the gem store.
       (function () {
@@ -32,23 +33,45 @@
 </head>
 <body class="sx-body">
     <div class="sx-app" id="sx-app" aria-busy="true">
-        <header class="sx-top">
+        <header class="sx-top" id="sx-top">
             <a class="sx-back" id="sx-back" href="index.html">← Dashboard</a>
             <div class="sx-goal">
                 <span class="sx-goal-label" id="sx-goal-label">Getting your session ready…</span>
-                <span class="sx-track" id="sx-track"></span>
+                <div class="sx-goal-row">
+                    <span class="sx-track" id="sx-track"></span>
+                    <div class="sx-progress" id="sx-progress" role="progressbar" aria-label="Session progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"></div>
+                </div>
             </div>
             <div class="sx-top-right">
+                <div class="sx-squad" id="sx-squad" aria-label="Your top pets"></div>
+                <div class="sx-chip sx-chip-coin" id="sx-coins" title="Arena coins">
+                    <span class="sx-chip-ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 7v10M9.5 9.5h4a2 2 0 0 1 0 4h-4"/></svg></span>
+                    <span id="sx-coins-value">0</span><span class="sx-chip-label"> coins</span>
+                </div>
+                <div class="sx-chip sx-chip-luck" id="sx-luck" title="Luck streak — keeps rolling on correct answers">
+                    <span class="sx-chip-ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3l1.9 5.3L19 10l-5.1 1.7L12 17l-1.9-5.3L5 10l5.1-1.7L12 3z"/></svg></span>
+                    <span id="sx-luck-value">×1</span><span class="sx-chip-label" id="sx-luck-label"> luck</span>
+                </div>
+                <div class="sx-chip sx-chip-level" id="sx-level" title="Your detected level">
+                    <span class="sx-chip-ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 19l6-8 4 5 3-4 5 7"/></svg></span>
+                    <span id="sx-level-value">Level —</span>
+                </div>
                 <div class="sx-timer" id="sx-timer" role="timer" aria-label="Time left">--:--</div>
                 <button type="button" class="sx-ghost sx-extend" id="sx-extend" title="Add 10 minutes to this session">+10 min</button>
                 <div class="sx-xp" id="sx-xp">0 XP</div>
                 <button type="button" class="sx-ghost sx-voice" id="sx-voice-btn" aria-pressed="true" title="Mute Vee's voice"><span class="sx-voice-ico" data-voice-icon aria-hidden="true"></span><span data-voice-label>Voice on</span></button>
+                <button type="button" class="sx-ghost sx-menu-btn" id="sx-menu-btn" aria-controls="sx-rail" aria-expanded="false" title="Today's focus and session menu">☰ Focus</button>
             </div>
         </header>
 
+        <div class="sx-drawer-scrim" id="sx-drawer-scrim" hidden></div>
+
         <main class="sx-main">
-            <aside class="sx-rail" aria-label="This session's focus">
-                <h2 class="sx-rail-title">Today's focus</h2>
+            <aside class="sx-rail" id="sx-rail" aria-label="This session's focus">
+                <div class="sx-rail-head">
+                    <h2 class="sx-rail-title">Today's focus</h2>
+                    <button type="button" class="sx-drawer-close" id="sx-rail-close" aria-label="Close focus drawer">✕</button>
+                </div>
                 <ol class="sx-focus" id="sx-focus"></ol>
                 <div class="sx-rail-actions">
                     <button type="button" class="sx-ghost" id="sx-map-toggle" aria-expanded="false" aria-controls="sx-map">Where I am</button>
@@ -57,7 +80,19 @@
             </aside>
 
             <section class="sx-stage" id="sx-stage" aria-live="polite">
-                <div class="sx-loading" id="sx-loading">Loading your session…</div>
+                <div class="sx-gate" id="sx-gate" hidden>
+                    <span class="sx-gate-ico" aria-hidden="true">🚀</span>
+                    <div class="sx-gate-body">
+                        <p class="sx-gate-title" id="sx-gate-title">You've outgrown this level</p>
+                        <p class="sx-gate-text" id="sx-gate-text"></p>
+                    </div>
+                    <div class="sx-gate-actions">
+                        <a class="sx-btn sx-primary" id="sx-gate-move" href="session.html">Move up</a>
+                        <button type="button" class="sx-ghost" id="sx-gate-keep">Keep practicing</button>
+                    </div>
+                </div>
+
+                <div class="sx-loading" id="sx-loading" hidden>Loading your session…</div>
 
                 <article class="sx-card sx-card-lesson" id="sx-intro" hidden>
                     <p class="sx-kicker" id="sx-intro-kicker">Learning</p>
@@ -94,39 +129,46 @@
                     <h2 class="sx-stem" id="sx-stem"></h2>
                     <div class="sx-figure" id="sx-figure" hidden></div>
                     <div class="sx-options" id="sx-options" role="group" aria-label="Answer choices"></div>
-                    <div class="sx-q-actions">
+                    <div class="sx-q-actions" id="sx-q-actions">
                         <button type="button" class="sx-ghost" id="sx-hint-btn">Need a hint</button>
                         <button type="button" class="sx-ghost" id="sx-sketch-btn" aria-controls="sx-coach">Explore a sketch</button>
                         <button type="button" class="sx-ghost" id="sx-teach-step">Teach me this step</button>
                         <button type="button" class="sx-ghost" id="sx-teach-example">Show me a similar example</button>
                         <button type="button" class="sx-ghost" id="sx-skip-btn">Skip for now</button>
+                        <button type="button" class="sx-ghost" id="sx-help-btn" aria-controls="sx-help-sheet" aria-expanded="false">Ask Vee &amp; more help</button>
                     </div>
-                    <section class="sx-coach" id="sx-coach" aria-labelledby="sx-coach-title" tabindex="-1" hidden>
-                        <header class="sx-coach-head">
-                            <h3 id="sx-coach-title">Work it out with Vee</h3>
-                            <p id="sx-coach-lead"></p>
-                        </header>
-                        <div class="sx-coach-steps" role="group" aria-label="How Vee can help">
-                            <button type="button" data-step="reread" aria-pressed="false">Reread the clue</button>
-                            <button type="button" data-step="plan" aria-pressed="false">Plan a move</button>
-                            <button type="button" data-step="sketch" aria-pressed="false">Try a sketch</button>
+                    <section class="sx-help-sheet" id="sx-help-sheet" aria-label="More help" hidden>
+                        <div class="sx-help-head">
+                            <h3>Work it out with Vee</h3>
+                            <button type="button" class="sx-help-close" id="sx-help-close">Close</button>
                         </div>
-                        <div class="sx-coach-content">
-                            <p id="sx-hintbox" class="sx-coach-copy"></p>
-                            <div class="sx-coach-sketch" id="sx-coach-sketch" hidden></div>
-                            <p id="sx-coach-status" class="sx-coach-status" role="status" hidden></p>
+                        <section class="sx-coach" id="sx-coach" aria-labelledby="sx-coach-title" tabindex="-1" hidden>
+                            <header class="sx-coach-head">
+                                <h3 id="sx-coach-title">Work it out with Vee</h3>
+                                <p id="sx-coach-lead"></p>
+                            </header>
+                            <div class="sx-coach-steps" role="group" aria-label="How Vee can help">
+                                <button type="button" data-step="reread" aria-pressed="false">Reread the clue</button>
+                                <button type="button" data-step="plan" aria-pressed="false">Plan a move</button>
+                                <button type="button" data-step="sketch" aria-pressed="false">Try a sketch</button>
+                            </div>
+                            <div class="sx-coach-content">
+                                <p id="sx-hintbox" class="sx-coach-copy"></p>
+                                <div class="sx-coach-sketch" id="sx-coach-sketch" hidden></div>
+                                <p id="sx-coach-status" class="sx-coach-status" role="status" hidden></p>
+                            </div>
+                        </section>
+                        <div class="sx-ask" id="sx-ask">
+                            <label class="sx-ask-label" for="sx-ask-input">Ask Vee about this</label>
+                            <div class="sx-ask-row">
+                                <input id="sx-ask-input" class="sx-ask-input" type="text" maxlength="400"
+                                       placeholder="Why does the sign flip here?" autocomplete="off" />
+                                <button type="button" class="sx-ghost" id="sx-ask-btn">Ask</button>
+                            </div>
+                            <div class="sx-ask-log" id="sx-ask-log" hidden></div>
                         </div>
                     </section>
                     <div class="sx-feedback" id="sx-feedback" hidden></div>
-                    <div class="sx-ask" id="sx-ask">
-                        <label class="sx-ask-label" for="sx-ask-input">Ask Vee about this</label>
-                        <div class="sx-ask-row">
-                            <input id="sx-ask-input" class="sx-ask-input" type="text" maxlength="400"
-                                   placeholder="Why does the sign flip here?" autocomplete="off" />
-                            <button type="button" class="sx-ghost" id="sx-ask-btn">Ask</button>
-                        </div>
-                        <div class="sx-ask-log" id="sx-ask-log" hidden></div>
-                    </div>
                 </article>
 
                 <article class="sx-card sx-done" id="sx-summary" hidden>
@@ -134,9 +176,12 @@
                     <h2 class="sx-skill" id="sx-summary-title">Nice work.</h2>
                     <p class="sx-intro" id="sx-summary-text"></p>
                     <p class="sx-next" id="sx-summary-next"></p>
+                    <div class="sx-summary-stats" id="sx-summary-stats"></div>
+                    <div class="sx-summary-pets" id="sx-summary-pets"></div>
                     <div class="sx-rewards" id="sx-summary-rewards"></div>
                     <div class="sx-done-actions">
                         <button type="button" class="sx-btn sx-primary" id="sx-summary-continue">Continue learning (+10 min)</button>
+                        <a class="sx-btn sx-ghost" id="sx-summary-leaderboard" href="pets.html#leaderboard">View leaderboard</a>
                         <a class="sx-btn sx-ghost" href="index.html">Back to dashboard</a>
                     </div>
                 </article>
@@ -148,6 +193,12 @@
             <aside class="sx-map" id="sx-map" hidden aria-label="Where you are"></aside>
         </main>
     </div>
+
+    <div class="sx-loader" id="sx-loader">
+        <div class="sx-loading" id="sx-loader-fallback">Getting your session ready…</div>
+    </div>
+    <div class="sx-roll" id="sx-roll" hidden></div>
+    <canvas class="sx-fx-canvas" id="sx-fx" aria-hidden="true"></canvas>
 
     <div class="sx-modal" id="sx-modal" hidden>
         <div class="sx-modal-panel" role="dialog" aria-modal="true" aria-labelledby="sx-modal-title">
@@ -168,7 +219,9 @@
     <script src="board.js?v=8"></script>
     <script src="celebrate.js"></script>
     <script src="qbank-provenance.js?v=3"></script>
-    <script src="session/session-app.js?v=33"></script>
+    <script src="session/vee-fx.js?v=1"></script>
+    <script src="session/arena.js?v=1"></script>
+    <script src="session/session-app.js?v=34"></script>
   <script src="mobile-responsive.js?v=2" defer></script>
 </body>
 </html>

@@ -372,6 +372,32 @@ function createSessionRoutes({
             }
         },
 
+        /** POST /api/session/:sessionId/move-on { itemId } — fresh card, item stays active */
+        async moveOn(req, res) {
+            try {
+                const out = await engine.moveOn(req.user.id, sessionIdFrom(req), { itemId: req.body?.itemId });
+                if (out.error) return apiResponse(res, out.error, out.message);
+                return apiResponse(res, 200, 'Next card', out);
+            } catch (e) {
+                return fail(res, e, 'Could not load the next card');
+            }
+        },
+
+        /** POST /api/session/:sessionId/review/:itemId/retake — resets only that review */
+        async retakeReview(req, res) {
+            try {
+                const out = await engine.retakeReview(
+                    req.user.id,
+                    sessionIdFrom(req),
+                    parseInt(req.params.itemId, 10)
+                );
+                if (out.error) return apiResponse(res, out.error, out.message);
+                return apiResponse(res, 200, 'Review reset', out);
+            } catch (e) {
+                return fail(res, e, 'Could not reset that review');
+            }
+        },
+
         /**
          * POST /api/session/:sessionId/board { questionId, ask }
          *

@@ -1890,6 +1890,532 @@ ok('a finished item advances even if the model asks to stay', createSessionAI.de
         else process.env.VEELEARN_TTS_LANGUAGE = savedLanguage;
     }
 
+    // -------------------------------------------- unit review checkpoint (v2)
+    // A review is at most six distinct cards, taken once, 4 of 6 to pass. A
+    // wrong answer shows the method and moves to the next unserved card (no
+    // retry, no re-ask, no loop); a failed review comes back tomorrow without
+    // resetting the unit or inserting a second review row.
+    function reviewHarness({
+        reviewPool = [1001, 1002, 1003, 1004, 1005, 1006, 1007, 1008],
+        reviewSkillCode = 'course.1.o2.review',
+        reviewSkillId = 99,
+        targetDots = 6,
+        passMark = 4,
+        unitStatus = 'done',
+        extraQbank = {}
+    } = {}) {
+        const skillNames = { 7: 'Linear Equations & Graphing', 8: 'Slope & Intercept', 99: 'Unit 2 review' };
+        const card = (id, skillId) => ({
+            id,
+            skill_id: skillId,
+            tier: 1,
+            qtype: 'mcq',
+            stem: `Solve 2x = ${id}`,
+            options: JSON.stringify([{ k: 'A', t: 'x = 3' }, { k: 'B', t: 'x = 4' }]),
+            answer: 'A',
+            hints: JSON.stringify(['Divide both sides']),
+            solution_steps: JSON.stringify(['2x = 6', 'x = 3']),
+            visual: null
+        });
+        const rowList = [
+            card(901, 7),
+            card(902, 7),
+            card(903, 7),
+            card(904, 7),
+            ...reviewPool.map((id, i) => card(id, reviewSkillCode.startsWith('course.') ? (i % 2 ? 8 : 7) : reviewSkillId))
+        ];
+        const rows = new Map(rowList.map((r) => [Number(r.id), r]));
+        for (const [id, r] of Object.entries(extraQbank)) rows.set(Number(id), r);
+        const db = {
+            session: {
+                id: 700,
+                user_id: 3,
+                course_id: 1,
+                mode: 'course',
+                minutes: 20,
+                goal_text: 'Unit 2: Linear Equations & Graphing',
+                status: 'active',
+                item_index: 0,
+                xp_awarded: 0,
+                gems_awarded: 0,
+                started_at: new Date().toISOString(),
+                ended_at: null,
+                last_active_at: null,
+                turn_buffer: null,
+                sprint: 0,
+                rating: null,
+                elapsed_s: 0
+            },
+            items: [
+                {
+                    id: 55,
+                    session_id: 700,
+                    skill_id: 7,
+                    ord: 0,
+                    is_review: 0,
+                    target_dots: 2,
+                    pass_mark: null,
+                    status: unitStatus,
+                    correct_count: 0,
+                    attempts: 0,
+                    question_ids: JSON.stringify([901, 902, 903, 904]),
+                    review_pool: null,
+                    frame_md: 'Keep both sides balanced.',
+                    unit_index: 2,
+                    unit_label: 'Unit 2: Linear Equations & Graphing',
+                    current_question_id: 901,
+                    started_at: null,
+                    completed_at: null,
+                    skill_name: 'Linear Equations & Graphing',
+                    skill_code: 'course.1.o2.s1',
+                    track: 'course',
+                    intro_md: ''
+                },
+                {
+                    id: 56,
+                    session_id: 700,
+                    skill_id: reviewSkillId,
+                    ord: 1,
+                    is_review: 1,
+                    target_dots: targetDots,
+                    pass_mark: passMark,
+                    status: 'pending',
+                    correct_count: 0,
+                    attempts: 0,
+                    question_ids: '[]',
+                    review_pool: JSON.stringify(reviewPool),
+                    frame_md: null,
+                    unit_index: 2,
+                    unit_label: 'Unit 2: Linear Equations & Graphing',
+                    current_question_id: null,
+                    started_at: null,
+                    completed_at: null,
+                    skill_name: 'Unit 2 review',
+                    skill_code: reviewSkillCode,
+                    track: 'course',
+                    intro_md: ''
+                }
+            ],
+            attempts: [],
+            events: [],
+            reviewQueue: [],
+            missedSchedules: 0,
+            masteryUpdates: 0,
+            sql: []
+        };
+        const query = async (sql, params = []) => {
+            const s = String(sql).toLowerCase().replace(/\s+/g, ' ').trim();
+            const par = params;
+            db.sql.push(s);
+            if (s.startsWith('select id, user_id, course_id, mode')) return [db.session];
+            if (s.includes('from session_focus_items f') && s.includes('join skills s')) {
+                return db.items.map((i) => ({ ...i, skill_name: skillNames[i.skill_id] || i.skill_name }));
+            }
+            if (s.startsWith('select distinct question_id from practice_attempts')) {
+                const ids = db.attempts
+                    .filter((a) => Number(a.user_id) === Number(par[0]) && Number(a.session_id) === Number(par[1]))
+                    .map((a) => Number(a.question_id));
+                return [...new Set(ids)].map((question_id) => ({ question_id }));
+            }
+            if (s.includes("kind = 'hint'")) return [{ c: 0 }];
+            if (s.startsWith('select count(*) as c from practice_attempts')) {
+                const c = db.attempts.filter(
+                    (a) =>
+                        Number(a.user_id) === Number(par[0]) &&
+                        Number(a.session_id) === Number(par[1]) &&
+                        Number(a.question_id) === Number(par[2])
+                ).length;
+                return [{ c }];
+            }
+            if (s.startsWith('select question_id, correct from practice_attempts')) {
+                const ids = new Set(par.slice(2).map(Number));
+                return db.attempts
+                    .filter(
+                        (a) =>
+                            Number(a.user_id) === Number(par[0]) &&
+                            Number(a.session_id) === Number(par[1]) &&
+                            ids.has(Number(a.question_id))
+                    )
+                    .map((a) => ({ question_id: a.question_id, correct: a.correct }));
+            }
+            if (s.startsWith('insert into practice_attempts')) {
+                db.attempts.push({
+                    id: db.attempts.length + 1,
+                    user_id: par[0],
+                    question_id: par[1],
+                    skill_id: par[2],
+                    session_id: par[3],
+                    correct: par[4]
+                });
+                return { affectedRows: 1 };
+            }
+            if (s.includes('from skill_mastery')) return [{ skill_id: 7, p: 0.8, level: 3, ease: 2.5, seen: 3, correct: 3, last_seen: null }];
+            if (s.startsWith('insert into skill_mastery') || s.startsWith('update skill_mastery')) {
+                db.masteryUpdates += 1;
+                return { affectedRows: 1 };
+            }
+            if (s.startsWith('select id from qbank_items where skill_id in (')) {
+                const skills = new Set(par.map(Number));
+                return rowList
+                    .filter((r) => skills.has(Number(r.skill_id)))
+                    .sort((a, b) => Number(a.tier) - Number(b.tier) || Number(a.id) - Number(b.id))
+                    .map((r) => ({ id: r.id }));
+            }
+            if (s.startsWith('select id from qbank_items where skill_id = ?')) {
+                return rowList
+                    .filter((r) => Number(r.skill_id) === Number(par[0]))
+                    .sort((a, b) => Number(a.tier) - Number(b.tier) || Number(a.id) - Number(b.id))
+                    .map((r) => ({ id: r.id }));
+            }
+            if (s.startsWith('select id, skill_id from qbank_items where id in (')) {
+                const ids = new Set(par.map(Number));
+                return rowList.filter((r) => ids.has(Number(r.id))).map((r) => ({ id: r.id, skill_id: r.skill_id }));
+            }
+            if (s.startsWith('select id, name from skills where id in (')) {
+                return par.map((id) => ({ id: Number(id), name: skillNames[Number(id)] || `Skill ${id}` }));
+            }
+            if (s.startsWith('select id from review_queue where user_id = ? and skill_id = ?')) {
+                const hit = db.reviewQueue.find((r) => Number(r.user_id) === Number(par[0]) && Number(r.skill_id) === Number(par[1]));
+                return hit ? [{ id: hit.id }] : [];
+            }
+            if (s.startsWith('insert into review_queue')) {
+                if (s.includes('values (?, ?, ?, 2.5, 0, 0)')) db.missedSchedules += 1;
+                db.reviewQueue.push({
+                    id: db.reviewQueue.length + 1,
+                    user_id: Number(par[0]),
+                    skill_id: Number(par[1]),
+                    due_at: par[2],
+                    ease: par[3],
+                    reps: par[4]
+                });
+                return { affectedRows: 1 };
+            }
+            if (s.startsWith('update review_queue set due_at = ?')) {
+                if (s.includes('reps = 0')) db.missedSchedules += 1;
+                const hit = db.reviewQueue.find((r) => Number(r.id) === Number(par[1]));
+                if (hit) {
+                    hit.due_at = par[0];
+                    hit.reps = 0;
+                }
+                return { affectedRows: hit ? 1 : 0 };
+            }
+            if (s.startsWith('select id, question_ids, review_pool') && s.includes('from session_focus_items where session_id = ?')) {
+                return db.items.slice();
+            }
+            if (s.startsWith('update session_focus_items set question_ids = ?, current_question_id = ?')) {
+                const item = db.items.find((i) => Number(i.id) === Number(par[2]));
+                if (item) {
+                    item.question_ids = par[0];
+                    item.current_question_id = par[1];
+                }
+                return { affectedRows: 1 };
+            }
+            if (s.startsWith('update session_focus_items set review_pool = ? where id = ?')) {
+                const item = db.items.find((i) => Number(i.id) === Number(par[1]));
+                if (item) item.review_pool = par[0];
+                return { affectedRows: 1 };
+            }
+            if (s.startsWith('update session_focus_items set correct_count = ?, attempts = ?, status = ?')) {
+                const item = db.items.find((i) => Number(i.id) === Number(par[5]));
+                if (item) {
+                    item.correct_count = par[0];
+                    item.attempts = par[1];
+                    item.status = par[2];
+                    item.question_ids = par[3];
+                    item.current_question_id = par[4];
+                    if (par[2] === 'done') item.completed_at = new Date().toISOString();
+                }
+                return { affectedRows: 1 };
+            }
+            if (s.startsWith("update session_focus_items set status = 'done', completed_at")) {
+                for (const it of db.items) {
+                    if (
+                        Number(it.session_id) === Number(par[0]) &&
+                        Number(it.unit_index) === Number(par[1]) &&
+                        Number(it.is_review) === 1 &&
+                        Number(it.id) !== Number(par[2]) &&
+                        (it.status === 'pending' || it.status === 'active')
+                    ) {
+                        it.status = 'done';
+                    }
+                }
+                return { affectedRows: 1 };
+            }
+            if (s.startsWith("update session_focus_items set status = 'active' where id = ?")) {
+                const item = db.items.find((i) => Number(i.id) === Number(par[0]));
+                if (item) item.status = 'active';
+                return { affectedRows: 1 };
+            }
+            if (s.startsWith("update session_focus_items set status = 'pending', correct_count = 0, attempts = 0, question_ids = '[]', review_pool = ?, target_dots = ?, pass_mark = ?")) {
+                const item = db.items.find((i) => Number(i.id) === Number(par[3]));
+                if (item) {
+                    item.status = 'pending';
+                    item.correct_count = 0;
+                    item.attempts = 0;
+                    item.question_ids = '[]';
+                    item.review_pool = par[0];
+                    item.target_dots = par[1];
+                    item.pass_mark = par[2];
+                    item.current_question_id = null;
+                    item.completed_at = null;
+                    item.started_at = null;
+                }
+                return { affectedRows: 1 };
+            }
+            if (s.startsWith('insert into session_focus_items')) {
+                db.items.push({ id: 999, is_review: 1, status: 'pending' });
+                return { affectedRows: 1 };
+            }
+            if (s.startsWith('update session_focus_items')) {
+                const item = db.items.find((i) => Number(i.id) === Number(par[par.length - 1]));
+                if (item) {
+                    item.correct_count = par[0];
+                    item.attempts = par[1];
+                    item.status = par[2];
+                    item.question_ids = par[3];
+                    item.current_question_id = par[4];
+                }
+                return { affectedRows: 1 };
+            }
+            if (s.startsWith('insert ignore into user_xp_events')) return { affectedRows: 1 };
+            if (s.startsWith('update users')) return { affectedRows: 1 };
+            if (s.includes('coalesce(max(seq)')) return [{ s: db.events.length + 1 }];
+            if (s.startsWith('insert into session_events')) {
+                db.events.push({ kind: par[2], question_id: par[3] });
+                return { affectedRows: 1 };
+            }
+            if (s.startsWith('update sessions')) {
+                if (s.includes('item_index = item_index + 1')) db.session.item_index += 1;
+                return { affectedRows: 1 };
+            }
+            if (s.startsWith('select id, skill_id, learner_level')) return [];
+            if (s.startsWith('select xp, gems from users')) return [{ xp: 0, gems: 0 }];
+            return [];
+        };
+        const qbank = {
+            getRaw: async (id) => rows.get(Number(id)) || null,
+            toCard: (row) => ({ id: row.id, skillId: row.skill_id, tier: row.tier, stem: row.stem }),
+            whyFor: () => '',
+            solutionFor: (row) => ({ steps: ['2x = 6', 'x = 3'], answer: row.answer }),
+            listSkills: async () => [],
+            pick: async () => null,
+            pickUnserved: async ({ skillId, exclude }) => {
+                const skip = new Set((exclude || []).map(Number));
+                return rowList.find((r) => Number(r.skill_id) === Number(skillId) && !skip.has(Number(r.id))) || null;
+            }
+        };
+        const engine = sessionEngine({ query, qbank, log: { info() {} }, chatStream: async () => '' });
+        return { db, engine };
+    }
+
+    {
+        const { db, engine } = reviewHarness();
+        const first = await engine.state(3, 700, { ensure: true });
+        ok(
+            'a review state reports six questions and a 4-of-6 pass mark',
+            first.item && first.item.isReview === true && first.item.needed === 6 && first.item.passMark === 4,
+            JSON.stringify(first.item)
+        );
+        ok('a review opens on the first pool card', first.question && Number(first.question.id) === 1001, JSON.stringify(first.question));
+
+        const r1 = await engine.answer(3, 700, { itemId: 56, questionId: 1001, answer: 'A' });
+        ok(
+            'a correct review answer moves to the next unserved card',
+            r1.next === 'more' && r1.question && Number(r1.question.id) === 1002 && r1.item.done === false,
+            JSON.stringify({ next: r1.next, q: r1.question && r1.question.id })
+        );
+        const r2 = await engine.answer(3, 700, { itemId: 56, questionId: 1002, answer: 'B' });
+        ok(
+            'a wrong review answer shows the method and moves on (no retry)',
+            r2.next === 'more' &&
+                r2.correct === false &&
+                r2.cardAttempts === 1 &&
+                Boolean(r2.solution) &&
+                r2.question &&
+                Number(r2.question.id) === 1003,
+            JSON.stringify({ next: r2.next, attempts: r2.cardAttempts, solution: !!r2.solution, q: r2.question && r2.question.id })
+        );
+        const r3 = await engine.answer(3, 700, { itemId: 56, questionId: 1003, answer: 'B' });
+        ok('a second wrong review answer walks to the next card', r3.next === 'more' && r3.question && Number(r3.question.id) === 1004);
+        const r4 = await engine.answer(3, 700, { itemId: 56, questionId: 1004, answer: 'A' });
+        ok('the review keeps going through distinct cards', r4.next === 'more' && r4.question && Number(r4.question.id) === 1005);
+        const r5 = await engine.answer(3, 700, { itemId: 56, questionId: 1005, answer: 'B' });
+        ok('the fifth review answer serves the sixth card', r5.next === 'more' && r5.question && Number(r5.question.id) === 1006);
+        const r6 = await engine.answer(3, 700, { itemId: 56, questionId: 1006, answer: 'A' });
+        const rev = r6.review || {};
+        ok(
+            'a 3-of-6 review fails at the pass mark of 4',
+            r6.item.done === true && r6.next === 'advance' && rev.passed === false && rev.score === 3 && rev.total === 6 && rev.passMark === 4,
+            JSON.stringify(rev)
+        );
+        const missedIds = (rev.missedSkills || []).map((s) => s.skillId).sort().join(',');
+        ok('missed review skills are the ones answered wrong', missedIds === '7,8', missedIds);
+        const dueTomorrow = (skillId) => {
+            const row = db.reviewQueue.find((r) => Number(r.skill_id) === Number(skillId));
+            if (!row) return false;
+            const due = new Date(row.due_at).getTime();
+            return row.reps === 0 && due > Date.now() + 23 * 3600000 && due < Date.now() + 25 * 3600000;
+        };
+        ok(
+            'missed review skills come back tomorrow',
+            db.missedSchedules === 2 && dueTomorrow(7) && dueTomorrow(8),
+            JSON.stringify({ schedules: db.missedSchedules, queue: db.reviewQueue })
+        );
+        ok('a finished review inserts no second review row', db.items.length === 2 && db.items[1].status === 'done');
+        ok(
+            'a failed review does not reset the unit item',
+            db.items[0].status === 'done' && db.items[0].correct_count === 0 && db.items[0].attempts === 0
+        );
+        const servedOrder = JSON.parse(db.items[1].question_ids);
+        ok(
+            'the review served six distinct cards in order',
+            JSON.stringify(servedOrder) === JSON.stringify([1001, 1002, 1003, 1004, 1005, 1006]),
+            JSON.stringify(servedOrder)
+        );
+
+        // Retake resets only that review row and rotates the pool.
+        const unitBefore = JSON.stringify({
+            status: db.items[0].status,
+            correct: db.items[0].correct_count,
+            attempts: db.items[0].attempts,
+            qids: db.items[0].question_ids
+        });
+        const retake = await engine.retakeReview(3, 700, 56);
+        ok(
+            'a review can be retaken with a fresh rotated pool',
+            retake.ok === true && retake.item.id === 56 && retake.item.needed === 4 && retake.item.passMark === 3,
+            JSON.stringify(retake.item || retake)
+        );
+        ok(
+            'retake resets the review counters and keeps one review row',
+            db.items[1].status === 'pending' &&
+                db.items[1].correct_count === 0 &&
+                db.items[1].attempts === 0 &&
+                JSON.parse(db.items[1].review_pool).join(',') === '904,901,902,903' &&
+                JSON.parse(db.items[1].question_ids).join(',') === '904' &&
+                db.items.length === 2 &&
+                !db.sql.some((q) => q.startsWith('insert into session_focus_items')),
+            JSON.stringify(db.items[1])
+        );
+        ok(
+            'retake never touches the unit item',
+            JSON.stringify({
+                status: db.items[0].status,
+                correct: db.items[0].correct_count,
+                attempts: db.items[0].attempts,
+                qids: db.items[0].question_ids
+            }) === unitBefore
+        );
+        ok(
+            'retake starts the review on a card from the rotated pool',
+            retake.state && retake.state.question && JSON.parse(db.items[1].review_pool).includes(Number(retake.state.question.id)),
+            JSON.stringify(retake.state && retake.state.question)
+        );
+        const retakeUnit = await engine.retakeReview(3, 700, 55);
+        ok('a non-review item cannot be retaken', retakeUnit.error === 400, JSON.stringify(retakeUnit));
+    }
+
+    {
+        // 4 of 6 passes; no missed skills are scheduled.
+        const { db, engine } = reviewHarness();
+        await engine.state(3, 700, { ensure: true });
+        const plan = [
+            [1001, 'A'],
+            [1002, 'B'],
+            [1003, 'A'],
+            [1004, 'A'],
+            [1005, 'B'],
+            [1006, 'A']
+        ];
+        let last = null;
+        for (const [qid, ans] of plan) last = await engine.answer(3, 700, { itemId: 56, questionId: qid, answer: ans });
+        const rev = last.review || {};
+        ok(
+            '4 of 6 passes the review',
+            last.item.done === true && rev.passed === true && rev.score === 4 && rev.total === 6 && rev.passMark === 4,
+            JSON.stringify(rev)
+        );
+        ok(
+            'a passed review schedules no missed-skill review',
+            (rev.missedSkills || []).length === 0 && db.missedSchedules === 0,
+            JSON.stringify({ missedSchedules: db.missedSchedules, missed: rev.missedSkills, passed: rev.passed })
+        );
+    }
+
+    {
+        // Pool exhausted before six cards: it ends once, never repeats a card.
+        const { db, engine } = reviewHarness({
+            reviewPool: [2001, 2002],
+            reviewSkillCode: 'review.generic',
+            reviewSkillId: 99,
+            targetDots: 6,
+            passMark: 4
+        });
+        const st = await engine.state(3, 700, { ensure: true });
+        ok('a short review opens on its first card', st.question && Number(st.question.id) === 2001);
+        const a = await engine.answer(3, 700, { itemId: 56, questionId: 2001, answer: 'A' });
+        ok('a short review moves to its only other card', a.next === 'more' && a.question && Number(a.question.id) === 2002);
+        const b = await engine.answer(3, 700, { itemId: 56, questionId: 2002, answer: 'A' });
+        ok(
+            'a spent review pool ends the review instead of looping cards',
+            b.item.done === true && b.next === 'advance' && b.question === null && b.review && b.review.total === 2,
+            JSON.stringify({ next: b.next, q: b.question && b.question.id, review: b.review })
+        );
+        ok(
+            'a short review still reports the 4-of-6 pass mark and does not pass',
+            b.review.needed === 6 && b.review.passMark === 4 && b.review.passed === false,
+            JSON.stringify(b.review)
+        );
+        ok(
+            'the short review served each card exactly once',
+            JSON.parse(db.items[1].question_ids).join(',') === '2001,2002',
+            db.items[1].question_ids
+        );
+    }
+
+    {
+        // Second miss on a normal card: move on serves a fresh card, item stays active.
+        const { db, engine } = reviewHarness({ unitStatus: 'active' });
+        await engine.answer(3, 700, { itemId: 55, questionId: 901, answer: 'A' });
+        const miss = { itemId: 55, questionId: 902, answer: 'B' };
+        const firstMiss = await engine.answer(3, 700, miss);
+        ok('the first miss still offers a retry', firstMiss.next === 'retry' && !firstMiss.solution);
+        const secondMiss = await engine.answer(3, 700, miss);
+        ok(
+            'the second miss releases the solution and offers a variant',
+            secondMiss.next === 'variant' && secondMiss.cardAttempts === 2 && Boolean(secondMiss.solution),
+            JSON.stringify({ next: secondMiss.next, attempts: secondMiss.cardAttempts })
+        );
+        const moved = await engine.moveOn(3, 700, { itemId: 55 });
+        ok(
+            'move on serves a fresh card without closing the item',
+            moved.ok === true &&
+                moved.next === 'more' &&
+                moved.question &&
+                Number(moved.question.id) === 903 &&
+                moved.item.done === false &&
+                db.items[0].status === 'active',
+            JSON.stringify({ next: moved.next, q: moved.question && moved.question.id, status: db.items[0].status })
+        );
+        const movedAgain = await engine.moveOn(3, 700, { itemId: 55 });
+        ok(
+            'move on never re-serves an answered card',
+            movedAgain.ok === true && movedAgain.next === 'more' && Number(movedAgain.question.id) === 904,
+            JSON.stringify(movedAgain.question && movedAgain.question.id)
+        );
+    }
+
+    {
+        const { engine } = reviewHarness();
+        await engine.state(3, 700, { ensure: true });
+        const skipped = await engine.moveOn(3, 700, { itemId: 56 });
+        ok(
+            'move on in a review serves the next unserved card',
+            skipped.ok === true && skipped.next === 'more' && Number(skipped.question.id) === 1002,
+            JSON.stringify(skipped.question && skipped.question.id)
+        );
+    }
+
     // ------------------------------------------------------------- the report
     if (failures.length) {
         console.error(`\n${failures.length} FAILED of ${pass + failures.length}:`);
