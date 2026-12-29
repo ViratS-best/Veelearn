@@ -1227,7 +1227,7 @@ ok('a finished item advances even if the model asks to stay', createSessionAI.de
     // It also used to close on three tier-1 corrects — a unit showed a tick at 2 of
     // 4 dots and moved the learner on. The gate is now four corrects AND level 3 of
     // 4 mastery, and a unit below the gate keeps asking.
-    function unitHarness({ level, p, chatStream, itemOverrides = {}, packQuestionIds = null } = {}) {
+    function unitHarness({ level, p, chatStream, itemOverrides = {}, packQuestionIds = null, arena } = {}) {
         const db = {
             session: {
                 id: 700,
@@ -1389,7 +1389,7 @@ ok('a finished item advances even if the model asks to stay', createSessionAI.de
                 return [...rows.values()].find((r) => r.skill_id === skillId && !skip.has(Number(r.id))) || null;
             }
         };
-        return { db, engine: sessionEngine({ query, qbank, log: { info() {} }, chatStream }) };
+        return { db, engine: sessionEngine({ query, qbank, log: { info() {} }, chatStream, arena }) };
     }
 
     {
@@ -1438,6 +1438,72 @@ ok('a finished item advances even if the model asks to stay', createSessionAI.de
         const secondMiss = await engine.answer(3, 700, miss);
         ok('the second miss releases the method and offers another card',
             secondMiss.next === 'variant' && secondMiss.cardAttempts === 2 && secondMiss.solution?.answer === 'A');
+    }
+
+    {
+        // The graded answer must reach the injected Arena, and its payload must
+        // come back to the client; an Arena failure must not break grading.
+        const calls = [];
+        const arena = {
+            questionContext: async (ctx) => {
+                calls.push(['context', ctx]);
+                return { questionLevel: 6, track: ctx.track };
+            },
+            recordAnswer: async (userId, payload) => {
+                calls.push(['answer', userId, payload]);
+                return {
+                    coinsEarned: 14,
+                    totalCoins: 114,
+                    lifetimeCoins: 114,
+                    luckStreak: 1,
+                    luckMultiplier: 1,
+                    ranked: true,
+                    practiceOnly: false,
+                    reason: null,
+                    questionLevel: 6,
+                    rankedFloor: 1,
+                    levelFit: 'at',
+                    outgrown: false,
+                    nextMove: null,
+                    odds: null
+                };
+            }
+        };
+        const { engine } = unitHarness({ level: 3, p: 0.8, arena });
+        const res = await engine.answer(3, 700, { itemId: 55, questionId: 901, answer: 'A', ms: 4200, hints: 0 });
+        const record = calls.find((c) => c[0] === 'answer');
+        ok(
+            'answer records the graded result with the arena',
+            !!record &&
+                record[1] === 3 &&
+                record[2].questionId === 901 &&
+                record[2].correct === true &&
+                record[2].level === 6 &&
+                record[2].ms === 4200,
+            JSON.stringify(record)
+        );
+        ok(
+            'answer returns the arena payload to the client',
+            !!res.arena && res.arena.coinsEarned === 14 && res.arena.totalCoins === 114 && res.arena.questionLevel === 6,
+            JSON.stringify(res.arena)
+        );
+
+        const failing = unitHarness({
+            level: 3,
+            p: 0.8,
+            arena: {
+                questionContext: async () => ({ questionLevel: null }),
+                recordAnswer: async () => {
+                    throw new Error('arena offline');
+                }
+            }
+        });
+        const res2 = await failing.engine.answer(3, 700, { itemId: 55, questionId: 901, answer: 'A' });
+        ok(
+            'an arena failure does not block grading',
+            res2.ok === true && res2.verdict === 'correct' && !!res2.arena && res2.arena.coinsEarned === 0,
+            JSON.stringify(res2.arena)
+        );
     }
 
     {
