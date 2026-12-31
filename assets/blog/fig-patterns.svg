@@ -1,0 +1,54 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 480" role="img" aria-labelledby="t d">
+  <title id="t">A block pattern that grows by three each step</title>
+  <desc id="d">Step 1 has eight blocks, step 2 has eleven, and step 3 has fourteen. Each step keeps a base row of five blocks and adds three more blocks, so the rule is 3n plus 5.</desc>
+  <rect width="800" height="480" rx="36" fill="#FBF3E1"/>
+  <circle cx="724" cy="408" r="70" fill="#F8E3BC"/>
+  <circle cx="66" cy="70" r="46" fill="#F8E8C8"/>
+
+  <g font-family="Segoe UI, system-ui, sans-serif">
+    <!-- step 1 -->
+    <text x="60" y="104" font-size="16" font-weight="700" letter-spacing="1.6" fill="#9A6B1F">STEP 1</text>
+    <text x="60" y="142" font-family="Georgia, 'Times New Roman', serif" font-size="34" fill="#2A1B12">8 blocks</text>
+    <!-- base row -->
+    <g fill="#F6BA45" stroke="#DA961E" stroke-width="2.5">
+      <rect x="60" y="350" width="26" height="26" rx="6"/><rect x="90" y="350" width="26" height="26" rx="6"/><rect x="120" y="350" width="26" height="26" rx="6"/><rect x="150" y="350" width="26" height="26" rx="6"/><rect x="180" y="350" width="26" height="26" rx="6"/>
+    </g>
+    <!-- 3 extra above last column -->
+    <g fill="#F28B1E" stroke="#C96C0C" stroke-width="2.5">
+      <rect x="180" y="320" width="26" height="26" rx="6"/><rect x="180" y="290" width="26" height="26" rx="6"/><rect x="180" y="260" width="26" height="26" rx="6"/>
+    </g>
+    <path d="M170 252h46" stroke="#C96C0C" stroke-width="2.5" stroke-dasharray="4 5" stroke-linecap="round"/>
+    <text x="196" y="238" text-anchor="middle" font-size="15" font-weight="700" fill="#9A3412">+3</text>
+
+    <!-- step 2 -->
+    <text x="300" y="104" font-size="16" font-weight="700" letter-spacing="1.6" fill="#9A6B1F">STEP 2</text>
+    <text x="300" y="142" font-family="Georgia, 'Times New Roman', serif" font-size="34" fill="#2A1B12">11 blocks</text>
+    <g fill="#F6BA45" stroke="#DA961E" stroke-width="2.5">
+      <rect x="300" y="350" width="26" height="26" rx="6"/><rect x="330" y="350" width="26" height="26" rx="6"/><rect x="360" y="350" width="26" height="26" rx="6"/><rect x="390" y="350" width="26" height="26" rx="6"/><rect x="420" y="350" width="26" height="26" rx="6"/>
+    </g>
+    <g fill="#F28B1E" stroke="#C96C0C" stroke-width="2.5">
+      <rect x="390" y="320" width="26" height="26" rx="6"/><rect x="390" y="290" width="26" height="26" rx="6"/><rect x="390" y="260" width="26" height="26" rx="6"/>
+      <rect x="420" y="320" width="26" height="26" rx="6"/><rect x="420" y="290" width="26" height="26" rx="6"/><rect x="420" y="260" width="26" height="26" rx="6"/>
+    </g>
+    <path d="M380 252h76" stroke="#C96C0C" stroke-width="2.5" stroke-dasharray="4 5" stroke-linecap="round"/>
+    <text x="418" y="238" text-anchor="middle" font-size="15" font-weight="700" fill="#9A3412">+6</text>
+
+    <!-- step 3 -->
+    <text x="540" y="104" font-size="16" font-weight="700" letter-spacing="1.6" fill="#9A6B1F">STEP 3</text>
+    <text x="540" y="142" font-family="Georgia, 'Times New Roman', serif" font-size="34" fill="#2A1B12">14 blocks</text>
+    <g fill="#F6BA45" stroke="#DA961E" stroke-width="2.5">
+      <rect x="540" y="350" width="26" height="26" rx="6"/><rect x="570" y="350" width="26" height="26" rx="6"/><rect x="600" y="350" width="26" height="26" rx="6"/><rect x="630" y="350" width="26" height="26" rx="6"/><rect x="660" y="350" width="26" height="26" rx="6"/>
+    </g>
+    <g fill="#F28B1E" stroke="#C96C0C" stroke-width="2.5">
+      <rect x="600" y="320" width="26" height="26" rx="6"/><rect x="600" y="290" width="26" height="26" rx="6"/><rect x="600" y="260" width="26" height="26" rx="6"/>
+      <rect x="630" y="320" width="26" height="26" rx="6"/><rect x="630" y="290" width="26" height="26" rx="6"/><rect x="630" y="260" width="26" height="26" rx="6"/>
+      <rect x="660" y="320" width="26" height="26" rx="6"/><rect x="660" y="290" width="26" height="26" rx="6"/><rect x="660" y="260" width="26" height="26" rx="6"/>
+    </g>
+    <path d="M590 252h106" stroke="#C96C0C" stroke-width="2.5" stroke-dasharray="4 5" stroke-linecap="round"/>
+    <text x="643" y="238" text-anchor="middle" font-size="15" font-weight="700" fill="#9A3412">+9</text>
+  </g>
+
+  <line x1="48" y1="402" x2="752" y2="402" stroke="#D9B77E" stroke-width="3" stroke-linecap="round"/>
+  <rect x="524" y="420" width="228" height="40" rx="20" fill="#FFFDF9" stroke="#E8D2A8" stroke-width="2.5"/>
+  <text x="638" y="448" text-anchor="middle" font-family="Georgia, 'Times New Roman', serif" font-style="italic" font-size="25" fill="#2A1B12">blocks = 3n + 5</text>
+</svg>

@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Pets &amp; Arena | Veelearn</title>
+    <meta name="description" content="Your Veelearn pet collection, luck streak, Arena coins, leaderboard and rare pulls.">
+    <meta name="robots" content="noindex, nofollow">
+    <link rel="icon" type="image/png" href="VEELEARN.png">
+    <link rel="stylesheet" href="styles-learner-shell.css?v=24">
+    <link rel="stylesheet" href="session-arena.css?v=1">
+    <link rel="stylesheet" href="pets.css?v=1">
+    <script>
+      (function () {
+        try {
+          document.documentElement.setAttribute('data-learner-theme', localStorage.getItem('learnerDashboardTheme') || 'warm');
+        } catch (_) {
+          document.documentElement.setAttribute('data-learner-theme', 'warm');
+        }
+      })();
+    </script>
+</head>
+<body class="pets-body">
+    <header class="pets-top">
+        <div class="pets-top-left">
+            <a class="pets-back" href="index.html">← Dashboard</a>
+            <div class="pets-brand">
+                <h1>Pets &amp; Arena</h1>
+                <p>Answer ranked questions, grow your luck streak, roll for pets.</p>
+            </div>
+        </div>
+        <div class="pets-top-right">
+            <div class="sx-chip sx-chip-coin" id="pets-coins" title="Arena coins">
+                <span class="sx-chip-ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 7v10M9.5 9.5h4a2 2 0 0 1 0 4h-4"/></svg></span>
+                <span id="pets-coins-value">0</span><span class="sx-chip-label"> coins</span>
+            </div>
+            <div class="sx-chip sx-chip-level" id="pets-level" title="Detected level">
+                <span class="sx-chip-ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 19l6-8 4 5 3-4 5 7"/></svg></span>
+                <span id="pets-level-value">Grade —</span>
+            </div>
+            <div class="sx-chip sx-chip-luck" id="pets-luck" title="Luck streak">
+                <span class="sx-chip-ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3l1.9 5.3L19 10l-5.1 1.7L12 17l-1.9-5.3L5 10l5.1-1.7L12 3z"/></svg></span>
+                <span id="pets-luck-value">×1</span><span class="sx-chip-label" id="pets-luck-label"> luck</span>
+            </div>
+            <div class="sx-chip" id="pets-rank-chip" title="Leaderboard rank">
+                <span class="sx-chip-ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0V4z"/><path d="M7 6H4a3 3 0 0 0 3 3M17 6h3a3 3 0 0 1-3 3"/></svg></span>
+                <span id="pets-rank-value">Rank —</span>
+            </div>
+            <a class="pets-start-btn" href="session.html?minutes=15">Start a session</a>
+        </div>
+    </header>
+
+    <nav class="pets-tabs" role="tablist" aria-label="Arena sections">
+        <button type="button" class="pets-tab is-active" id="pets-tab-collection" role="tab" aria-selected="true" aria-controls="pets-panel-collection" data-tab="collection">Collection</button>
+        <button type="button" class="pets-tab" id="pets-tab-leaderboard" role="tab" aria-selected="false" aria-controls="pets-panel-leaderboard" data-tab="leaderboard">Leaderboard</button>
+        <button type="button" class="pets-tab" id="pets-tab-how" role="tab" aria-selected="false" aria-controls="pets-panel-how" data-tab="how">How it works</button>
+    </nav>
+
+    <main class="pets-main">
+        <div class="pets-loading" id="pets-loading">Loading your collection…</div>
+        <div class="pets-error" id="pets-error" hidden></div>
+
+        <section class="pets-panel" id="pets-panel-collection" role="tabpanel" aria-labelledby="pets-tab-collection">
+            <div class="pets-index-card" id="pets-index"></div>
+            <div class="pets-fuse-row" id="pets-fuse-row" hidden></div>
+            <div class="pets-toolbar">
+                <div class="pets-filter-group" id="pets-rarity-filters" role="group" aria-label="Filter by rarity"></div>
+                <div class="pets-toolbar-right">
+                    <div class="pets-seg" role="group" aria-label="Owned filter">
+                        <button type="button" class="pets-seg-btn is-active" data-owned="all">All</button>
+                        <button type="button" class="pets-seg-btn" data-owned="owned">Owned</button>
+                        <button type="button" class="pets-seg-btn" data-owned="missing">Missing</button>
+                    </div>
+                    <label class="pets-toggle" title="Automatically merge any pet with 3 copies">
+                        <input type="checkbox" id="pets-auto-merge" />
+                        <span>Auto-merge</span>
+                    </label>
+                    <button type="button" class="pets-btn" id="pets-merge-all">Merge all ready</button>
+                </div>
+            </div>
+            <div class="pets-grid" id="pets-grid"></div>
+            <p class="pets-empty" id="pets-empty" hidden>No pets match this filter yet. Keep practicing to roll more!</p>
+        </section>
+
+        <section class="pets-panel" id="pets-panel-leaderboard" role="tabpanel" aria-labelledby="pets-tab-leaderboard" hidden>
+            <div class="pets-panel-head">
+                <h2>Leaderboard</h2>
+                <div class="pets-seg" role="group" aria-label="Leaderboard scope">
+                    <button type="button" class="pets-seg-btn is-active" data-scope="all">All-time</button>
+                    <button type="button" class="pets-seg-btn" data-scope="week">This week</button>
+                    <button type="button" class="pets-seg-btn" data-scope="collectors">Top collectors</button>
+                </div>
+            </div>
+            <p class="pets-note" id="pets-week-note" hidden></p>
+            <div class="pets-board" id="pets-board"></div>
+            <div class="pets-viewer-pin" id="pets-viewer-pin" hidden></div>
+            <section class="pets-feed" aria-labelledby="pets-feed-title">
+                <h3 id="pets-feed-title">Rare pulls</h3>
+                <p class="pets-note">Mythic and above, newest first. Secret pulls are announced to everyone.</p>
+                <div id="pets-feed-list"></div>
+            </section>
+        </section>
+
+        <section class="pets-panel" id="pets-panel-how" role="tabpanel" aria-labelledby="pets-tab-how" hidden>
+            <div class="pets-how-grid">
+                <section class="pets-how-card">
+                    <h2>Roll odds at your luck</h2>
+                    <p class="pets-note" id="pets-odds-note"></p>
+                    <div class="pets-odds-wrap">
+                        <table class="pets-odds-table">
+                            <thead><tr><th>Rarity</th><th>Base odds</th><th>Your odds</th><th>Luck weight</th></tr></thead>
+                            <tbody id="pets-odds-body"></tbody>
+                        </table>
+                    </div>
+                    <p class="pets-note" id="pets-prismatic-note"></p>
+                </section>
+                <section class="pets-how-card">
+                    <h2>Luck streak</h2>
+                    <p>Every ranked correct answer adds +1 to your luck streak; a wrong answer resets it to 0. The streak is capped at 40.</p>
+                    <div class="pets-luck-curve" id="pets-luck-curve"></div>
+                    <p>Rarity floors: streak 10 guarantees Uncommon or better, 20 guarantees Rare+, 30 guarantees Epic+. Higher rarities scale faster with luck, so a long streak makes even Secret (<em>Infinity</em>) possible.</p>
+                </section>
+                <section class="pets-how-card">
+                    <h2>Coins</h2>
+                    <p>Ranked correct answers earn <strong>10 coins</strong> plus a streak bonus of <strong>2 × min(streak, 30)</strong>, plus the income of your <strong>top 5 pets</strong> (your squad).</p>
+                    <p>Coins are a separate Arena currency for now — they are not spendable in the Gem Store. XP, gems and badges work as before.</p>
+                </section>
+                <section class="pets-how-card">
+                    <h2>Merge &amp; fuse</h2>
+                    <p><strong>Merge:</strong> 3 copies of the same pet become +1 star, up to 5★. Each star multiplies income by 1.8× (1★ 1×, 2★ 1.8×, 3★ 3.24×, 4★ 5.83×, 5★ 10.5×).</p>
+                    <p><strong>Fuse:</strong> three 5★ pets of the same rarity become one random pet of the next rarity (normal variant). Secret pets cannot be fused further.</p>
+                    <p><strong>Prismatic:</strong> a rare variant with doubled income. Base chance is 1 in 100, rising with luck to about 1 in 15.</p>
+                </section>
+                <section class="pets-how-card">
+                    <h2>Your detected level</h2>
+                    <p>Veelearn estimates your level (Grade 1–13) from your recent answers. Four correct answers at 75%+ accuracy raise your floor. If you answer quickly and accurately at or below your floor for a while, Veelearn marks the level as <strong>outgrown</strong> and offers a Move up.</p>
+                    <p>Content below your floor is <strong>practice only</strong>: no coins and no roll, so grinding easy questions cannot farm pets. Answering correctly at or above your floor clears the gate.</p>
+                </section>
+                <section class="pets-how-card">
+                    <h2>Collection index</h2>
+                    <div id="pets-how-milestones"></div>
+                </section>
+            </div>
+        </section>
+    </main>
+
+    <div class="pets-toast" id="pets-toast" role="status" aria-live="polite" hidden></div>
+    <div class="pets-overlay" id="pets-overlay" hidden></div>
+
+    <script src="session/vee-fx.js?v=2"></script>
+    <script src="pets.js?v=2"></script>
+</body>
+</html>

@@ -1,0 +1,59 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 640" role="img" aria-labelledby="t d">
+  <title id="t">Physics illustrations: a projectile, an orbit and a wave</title>
+  <desc id="d">A projectile follows a curved path across a main card, with an orbiting planet, a wave graph and force arrows arranged around it.</desc>
+  <rect width="1200" height="640" rx="40" fill="#E7F3F1"/>
+  <circle cx="176" cy="492" r="172" fill="#D3EAE4"/>
+  <circle cx="1048" cy="122" r="150" fill="#D9EDE7"/>
+  <g fill="#A6CEC5" opacity=".55"><circle cx="64" cy="66" r="5"/><circle cx="102" cy="66" r="5"/><circle cx="64" cy="104" r="5"/><circle cx="102" cy="104" r="5"/><circle cx="1096" cy="532" r="5"/><circle cx="1134" cy="532" r="5"/><circle cx="1096" cy="570" r="5"/><circle cx="1134" cy="570" r="5"/></g>
+
+  <!-- orbit card -->
+  <g transform="rotate(-5 242 176)">
+    <rect x="74" y="56" width="338" height="228" rx="32" fill="#FFFDF9" stroke="#CFE3DD" stroke-width="4"/>
+    <ellipse cx="242" cy="170" rx="116" ry="46" fill="none" stroke="#0F766E" stroke-width="4" transform="rotate(-18 242 170)"/>
+    <ellipse cx="242" cy="170" rx="116" ry="46" fill="none" stroke="#9CC7BE" stroke-width="3" transform="rotate(40 242 170)" stroke-dasharray="4 8"/>
+    <circle cx="242" cy="170" r="36" fill="#F59E0B" stroke="#2A1B12" stroke-width="4"/>
+    <circle cx="232" cy="160" r="8" fill="#FDE68A"/>
+    <circle cx="348" cy="142" r="12" fill="#C2410C" stroke="#2A1B12" stroke-width="3"/>
+    <circle cx="132" cy="208" r="7" fill="#2A1B12"/>
+    <text x="104" y="92" font-family="Segoe UI, system-ui, sans-serif" font-size="14" font-weight="700" letter-spacing="1.6" fill="#0F766E">ORBITS &amp; GRAVITY</text>
+  </g>
+
+  <!-- main projectile card -->
+  <g>
+    <rect x="326" y="168" width="640" height="400" rx="36" fill="#FFFDF9" stroke="#CFE3DD" stroke-width="4"/>
+    <path d="M392 500h506" stroke="#2A1B12" stroke-width="5" stroke-linecap="round"/>
+    <g stroke="#C6DED8" stroke-width="2.5" stroke-linecap="round"><path d="M420 512v12M490 512v12M560 512v12M630 512v12M700 512v12M770 512v12M840 512v12"/></g>
+    <line x1="396" y1="500" x2="396" y2="290" stroke="#B2D3CB" stroke-width="3" stroke-dasharray="6 8"/>
+    <path d="M396 500Q500 300 632 500" fill="none" stroke="#D97706" stroke-width="5" stroke-dasharray="3 13" stroke-linecap="round"/>
+    <path d="M396 500Q646 150 896 500" fill="none" stroke="#C2410C" stroke-width="7" stroke-linecap="round"/>
+    <circle cx="396" cy="500" r="13" fill="#2A1B12"/>
+    <circle cx="652" cy="326" r="8" fill="#F59E0B"/>
+    <text x="664" y="250" font-family="Georgia, 'Times New Roman', serif" font-style="italic" font-size="28" fill="#9A3412">projectile motion</text>
+    <text x="404" y="212" font-family="Segoe UI, system-ui, sans-serif" font-size="15" font-weight="700" letter-spacing="2" fill="#0F766E">CHAPTER 01 / KINEMATICS</text>
+    <g transform="translate(780 504)">
+      <rect x="0" y="-34" width="130" height="48" rx="24" fill="#FCE3D2"/>
+      <text x="65" y="-3" text-anchor="middle" font-family="Segoe UI, system-ui, sans-serif" font-size="17" font-weight="800" fill="#9A3412">45° wins</text>
+    </g>
+  </g>
+
+  <!-- force chip -->
+  <g transform="rotate(-4 918 146)">
+    <rect x="790" y="54" width="262" height="172" rx="30" fill="#FFFDF9" stroke="#CFE3DD" stroke-width="4"/>
+    <rect x="868" y="102" width="76" height="62" rx="12" fill="#FCE3D2" stroke="#2A1B12" stroke-width="4"/>
+    <g fill="none" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M906 94V64" stroke="#0F766E"/><path d="M897 74l9-12 9 12" stroke="#0F766E"/>
+      <path d="M956 132h46" stroke="#C2410C"/><path d="M992 122l12 10-12 10" stroke="#C2410C"/>
+      <path d="M858 180v22" stroke="#C2410C"/><path d="M849 192l9 12 9-12" stroke="#C2410C"/>
+    </g>
+    <text x="906" y="197" text-anchor="middle" font-family="Georgia, 'Times New Roman', serif" font-style="italic" font-size="23" fill="#2A1B12">F = ma</text>
+  </g>
+
+  <!-- wave card bottom left -->
+  <g transform="rotate(4 216 518)">
+    <rect x="66" y="424" width="308" height="150" rx="28" fill="#FFFDF9" stroke="#CFE3DD" stroke-width="4"/>
+    <line x1="96" y1="500" x2="344" y2="500" stroke="#B2D3CB" stroke-width="2.5" stroke-dasharray="5 7"/>
+    <path d="M96 500C120 440 144 440 168 500S216 560 240 500S288 440 312 500S342 530 348 518" fill="none" stroke="#0F766E" stroke-width="6" stroke-linecap="round"/>
+    <circle cx="312" cy="446" r="8" fill="#F59E0B"/>
+    <text x="96" y="452" font-family="Segoe UI, system-ui, sans-serif" font-size="13" font-weight="700" letter-spacing="1.4" fill="#0F766E">WAVES &amp; SOUND</text>
+  </g>
+</svg>

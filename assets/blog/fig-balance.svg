@@ -1,0 +1,66 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 480" role="img" aria-labelledby="t d">
+  <title id="t">A balanced scale showing 3x plus 5 equals 11</title>
+  <desc id="d">Three orange triangles marked x and a weight marked 5 sit on the left pan. A weight marked 11 sits on the right pan. Beside the scale is the equation 3x + 5 = 11 and the answer x = 2.</desc>
+  <rect width="800" height="480" rx="36" fill="#FAF4E9"/>
+  <circle cx="686" cy="88" r="72" fill="#FBE3CE"/>
+  <circle cx="86" cy="390" r="54" fill="#F6E8D6"/>
+  <g opacity=".55" fill="#D9C3AA">
+    <circle cx="68" cy="86" r="4"/><circle cx="100" cy="86" r="4"/><circle cx="68" cy="118" r="4"/><circle cx="100" cy="118" r="4"/>
+    <circle cx="716" cy="366" r="4"/><circle cx="748" cy="366" r="4"/><circle cx="716" cy="398" r="4"/><circle cx="748" cy="398" r="4"/>
+  </g>
+
+  <!-- stand and beam -->
+  <rect x="236" y="406" width="180" height="20" rx="10" fill="#8F7C6A"/>
+  <path d="M306 406V318h40v88z" fill="#B6A28D"/>
+  <circle cx="326" cy="306" r="18" fill="#7B6755"/>
+  <circle cx="326" cy="306" r="7" fill="#F3E7D8"/>
+  <rect x="142" y="296" width="368" height="16" rx="8" fill="#4B3A2E"/>
+  <rect x="142" y="296" width="368" height="5" rx="2.5" fill="#6B5544" opacity=".7"/>
+
+  <!-- left pan -->
+  <g stroke="#BCA791" stroke-width="4" stroke-linecap="round">
+    <path d="M170 312V380"/><path d="M226 312V380"/>
+  </g>
+  <rect x="86" y="376" width="214" height="15" rx="7.5" fill="#D9C8B6"/>
+  <path d="M100 391h186c-10 26-48 42-93 42s-83-16-93-42z" fill="#EFE2D2"/>
+  <circle cx="170" cy="381" r="8" fill="#B6A28D"/>
+
+  <!-- right pan -->
+  <g stroke="#BCA791" stroke-width="4" stroke-linecap="round">
+    <path d="M442 312V380"/><path d="M498 312V380"/>
+  </g>
+  <rect x="402" y="376" width="136" height="15" rx="7.5" fill="#D9C8B6"/>
+  <path d="M414 391h112c-8 24-32 38-56 38s-48-14-56-38z" fill="#EFE2D2"/>
+  <circle cx="470" cy="381" r="8" fill="#B6A28D"/>
+
+  <!-- three x triangles on the left pan -->
+  <g font-family="Georgia, 'Times New Roman', serif" font-style="italic" font-weight="700" font-size="30" text-anchor="middle" fill="#3E2408">
+    <path d="M140 376L170 322l30 54z" fill="#F59E0B" stroke="#C8780B" stroke-width="3" stroke-linejoin="round"/>
+    <text x="170" y="364">x</text>
+    <path d="M140 326L170 272l30 54z" fill="#F59E0B" stroke="#C8780B" stroke-width="3" stroke-linejoin="round"/>
+    <text x="170" y="314">x</text>
+    <path d="M140 276L170 222l30 54z" fill="#F59E0B" stroke="#C8780B" stroke-width="3" stroke-linejoin="round"/>
+    <text x="170" y="264">x</text>
+  </g>
+
+  <!-- weight 5 on left pan -->
+  <g>
+    <path d="M207 338v-10a8 8 0 0 1 8-8h10a8 8 0 0 1 8 8v10" fill="none" stroke="#9D9387" stroke-width="4"/>
+    <path d="M199 338h42l7 38h-56z" fill="#DDD7CE" stroke="#9D9387" stroke-width="3" stroke-linejoin="round"/>
+    <text x="220" y="366" text-anchor="middle" font-family="Georgia, 'Times New Roman', serif" font-weight="700" font-size="25" fill="#4B4036">5</text>
+  </g>
+
+  <!-- weight 11 on right pan -->
+  <g>
+    <path d="M455 316v-12a9 9 0 0 1 9-9h12a9 9 0 0 1 9 9v12" fill="none" stroke="#9D9387" stroke-width="4"/>
+    <path d="M438 316h64l8 60h-80z" fill="#DDD7CE" stroke="#9D9387" stroke-width="3" stroke-linejoin="round"/>
+    <text x="470" y="357" text-anchor="middle" font-family="Georgia, 'Times New Roman', serif" font-weight="700" font-size="30" fill="#4B4036">11</text>
+  </g>
+
+  <!-- equation card -->
+  <rect x="566" y="152" width="200" height="176" rx="26" fill="#FFFDF9" stroke="#E8D6C1" stroke-width="3"/>
+  <text x="666" y="230" text-anchor="middle" font-family="Georgia, 'Times New Roman', serif" font-style="italic" font-size="30" fill="#2A1B12">3x + 5 = 11</text>
+  <rect x="612" y="258" width="108" height="38" rx="19" fill="#FCE3D2"/>
+  <text x="666" y="285" text-anchor="middle" font-family="Georgia, 'Times New Roman', serif" font-style="italic" font-weight="700" font-size="24" fill="#9A3412">x = 2</text>
+  <text x="666" y="190" text-anchor="middle" font-family="Segoe UI, system-ui, sans-serif" font-size="14" font-weight="700" letter-spacing="2" fill="#9A7B63">BALANCED</text>
+</svg>

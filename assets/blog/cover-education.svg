@@ -1,0 +1,65 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 640" role="img" aria-labelledby="t d">
+  <title id="t">Study notes, a pencil and a three-step learning loop</title>
+  <desc id="d">An open notebook, a pencil, a mini Vee character and three cards reading Try, Hint and Retry make a study scene.</desc>
+  <rect width="1200" height="640" rx="40" fill="#EEF3DE"/>
+  <circle cx="178" cy="140" r="160" fill="#DFEACB"/>
+  <circle cx="1030" cy="512" r="172" fill="#E4EDD3"/>
+  <g fill="#B9CB9C" opacity=".55"><circle cx="72" cy="70" r="5"/><circle cx="112" cy="70" r="5"/><circle cx="72" cy="110" r="5"/><circle cx="112" cy="110" r="5"/><circle cx="1086" cy="80" r="5"/><circle cx="1126" cy="80" r="5"/><circle cx="1086" cy="120" r="5"/><circle cx="1126" cy="120" r="5"/></g>
+
+  <!-- Vee badge -->
+  <g transform="rotate(-4 230 140)">
+    <circle cx="230" cy="140" r="86" fill="#FFFDF9" stroke="#C9D9B1" stroke-width="4"/>
+    <circle cx="230" cy="146" r="58" fill="#F7972B"/>
+    <path d="M204 86q12-20 26-4 14-18 28 2-28-8-54 2z" fill="#F7972B"/>
+    <ellipse cx="210" cy="132" rx="13" ry="15" fill="#FFF8EF"/><ellipse cx="250" cy="132" rx="13" ry="15" fill="#FFF8EF"/>
+    <circle cx="213" cy="134" r="6" fill="#2A1B12"/><circle cx="247" cy="134" r="6" fill="#2A1B12"/>
+    <path d="M214 160q16 14 32 0" fill="none" stroke="#2A1B12" stroke-width="5" stroke-linecap="round"/>
+    <ellipse cx="190" cy="154" rx="10" ry="6" fill="#FF7A59" opacity=".45"/><ellipse cx="270" cy="154" rx="10" ry="6" fill="#FF7A59" opacity=".45"/>
+  </g>
+
+  <!-- main notebook -->
+  <g transform="rotate(-3 640 316)">
+    <rect x="384" y="86" width="548" height="452" rx="34" fill="#FFFDF9" stroke="#2A1B12" stroke-width="6"/>
+    <path d="M482 86v452" stroke="#C2410C" stroke-width="6"/>
+    <g fill="none" stroke="#D6D2C3" stroke-width="6" stroke-linecap="round">
+      <path d="M516 174h188M516 224h324M516 274h324M516 324h270M516 374h314M516 424h180"/>
+    </g>
+    <rect x="514" y="154" width="130" height="16" rx="8" fill="#F59E0B" transform="rotate(-1 579 162)"/>
+    <rect x="514" y="304" width="176" height="16" rx="8" fill="#4D7C0F" opacity=".9"/>
+    <text x="442" y="144" text-anchor="middle" font-family="Segoe UI, system-ui, sans-serif" font-size="13" font-weight="800" letter-spacing="1.6" fill="#9A7B63" transform="rotate(-90 442 300)">TODAY'S ATTEMPT</text>
+  </g>
+
+  <!-- pencil -->
+  <g transform="rotate(28 958 392)">
+    <rect x="902" y="238" width="42" height="242" rx="14" fill="#F59E0B" stroke="#2A1B12" stroke-width="5"/>
+    <rect x="902" y="238" width="42" height="36" rx="12" fill="#FCA5A5" stroke="#2A1B12" stroke-width="5"/>
+    <path d="M902 480l21 54 21-54z" fill="#F3D9B5" stroke="#2A1B12" stroke-width="5" stroke-linejoin="round"/>
+    <path d="M923 534l-7 10h14z" fill="#2A1B12"/>
+    <line x1="923" y1="274" x2="923" y2="480" stroke="#D97706" stroke-width="4"/>
+  </g>
+
+  <!-- step cards -->
+  <g font-family="Segoe UI, system-ui, sans-serif">
+    <g transform="rotate(-2 222 384)">
+      <rect x="66" y="316" width="288" height="114" rx="26" fill="#FFFDF9" stroke="#CDD9B8" stroke-width="4"/>
+      <circle cx="118" cy="373" r="28" fill="#FCE3D2"/>
+      <text x="118" y="383" text-anchor="middle" font-size="26" font-weight="800" fill="#9A3412">1</text>
+      <text x="164" y="365" font-size="22" font-weight="800" fill="#2A1B12">Try it</text>
+      <text x="164" y="396" font-size="16" fill="#6E5A49">One question, alone.</text>
+    </g>
+    <g transform="rotate(2 1018 356)">
+      <rect x="880" y="290" width="250" height="114" rx="26" fill="#FFFDF9" stroke="#CDD9B8" stroke-width="4"/>
+      <circle cx="932" cy="347" r="28" fill="#E3F1EE"/>
+      <text x="932" y="357" text-anchor="middle" font-size="26" font-weight="800" fill="#0F766E">2</text>
+      <text x="978" y="339" font-size="22" font-weight="800" fill="#2A1B12">Hint</text>
+      <text x="978" y="370" font-size="16" fill="#6E5A49">Just the next step.</text>
+    </g>
+    <g transform="rotate(-2 250 548)">
+      <rect x="92" y="478" width="296" height="112" rx="26" fill="#2A1B12" stroke="#2A1B12" stroke-width="4"/>
+      <circle cx="144" cy="534" r="28" fill="#F59E0B"/>
+      <text x="144" y="544" text-anchor="middle" font-size="26" font-weight="800" fill="#2A1B12">3</text>
+      <text x="190" y="526" font-size="22" font-weight="800" fill="#FFF7EC">Retry fresh</text>
+      <text x="190" y="557" font-size="16" fill="#E5CFBC">Make it stick tomorrow.</text>
+    </g>
+  </g>
+</svg>
